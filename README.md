@@ -8,14 +8,34 @@
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![GitHub Release](https://img.shields.io/github/v/release/Yonyuan123/Tovi-Play?label=Release)](https://github.com/Yonyuan123/Tovi-Play/releases/latest)
 [![CI](https://github.com/Yonyuan123/Tovi-Play/actions/workflows/ci.yml/badge.svg)](https://github.com/Yonyuan123/Tovi-Play/actions/workflows/ci.yml)
-[![Live Storefront](https://img.shields.io/badge/Live_Site-play.tovistudio.top-10b981.svg)](https://play.tovistudio.top)
+[![Live Storefront](https://img.shields.io/badge/Live_Site-play.tovistudio.top-10b981.svg)](https://play.tovistudio.top/v2?lang=en)
+
+[![Registered Watches](https://img.shields.io/endpoint?url=https%3A%2F%2Fplay.tovistudio.top%2Fapi%2Fv1%2Fpublic-stats%2Fbadge%2Fwatches)](https://play.tovistudio.top/api/v1/public-stats)
+[![RPK QuickApps](https://img.shields.io/endpoint?url=https%3A%2F%2Fplay.tovistudio.top%2Fapi%2Fv1%2Fpublic-stats%2Fbadge%2Fapps)](https://play.tovistudio.top/v2?lang=en#/apps)
+[![Themes & DIY](https://img.shields.io/endpoint?url=https%3A%2F%2Fplay.tovistudio.top%2Fapi%2Fv1%2Fpublic-stats%2Fbadge%2Fthemes)](https://play.tovistudio.top/v2?lang=en#/themes)
+[![Total Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fplay.tovistudio.top%2Fapi%2Fv1%2Fpublic-stats%2Fbadge%2Fdownloads)](https://play.tovistudio.top/v2?lang=en#/ranks)
 
 ---
 
-### Quick Links
-- **Live Storefront**: [https://play.tovistudio.top](https://play.tovistudio.top) *(auto-adapts to your browser language: English, Simplified/Traditional Chinese, Japanese, Korean)*
-- **Download Watch Client (`.rpk`)**: [GitHub Releases](https://github.com/Yonyuan123/Tovi-Play/releases) *(includes SHA-256 checksums for every release)*
-- **Roadmap & Feedback**: [GitHub Issues](https://github.com/Yonyuan123/Tovi-Play/issues)
+### Quick Links & Independent Verification
+- **Live Storefront (Auto-English)**: [https://play.tovistudio.top/v2?lang=en](https://play.tovistudio.top/v2?lang=en) *(auto-adapts to browser system language: EN / ZH-CN / ZH-HK / JA / KO)*
+- **Browse Live Community Works**: [RPK Apps](https://play.tovistudio.top/v2?lang=en#/apps) · [Themes & Fonts](https://play.tovistudio.top/v2?lang=en#/themes) · [Top Charts & Reviews](https://play.tovistudio.top/v2?lang=en#/ranks)
+- **Live Zero-PII Telemetry JSON**: [`GET /api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats) *(real-time aggregate counts + anonymized watch model share; zero personal records)*
+- **Download Watch Client (`.rpk`)**: [GitHub Releases](https://github.com/Yonyuan123/Tovi-Play/releases) *(includes SHA-256 checksums matching `play.tovistudio.top/rpk/latest.rpk`)*
+- **Roadmap & Issues**: [GitHub Issues](https://github.com/Yonyuan123/Tovi-Play/issues)
+
+---
+
+## Live Ecosystem & Verifiable Proof (Privacy-Preserving)
+
+Rather than claiming static user counts without evidence—or exposing any personal user data—every public metric of Tovi Play can be independently inspected in real time:
+
+| Verification Dimension | How to Verify Live | Privacy & Authenticity Guarantee |
+| :--- | :--- | :--- |
+| **Live Community Catalog** | Open [RPK Apps](https://play.tovistudio.top/v2?lang=en#/apps) / [Themes](https://play.tovistudio.top/v2?lang=en#/themes) or query [`/api/v1/rpk/catalog`](https://play.tovistudio.top/api/v1/rpk/catalog) | 58+ downloadable third-party RPK apps, 80+ compiled watch fonts, 115+ DIY watch faces, real multi-version changelogs & 230+ community comments |
+| **Anonymized Device Distribution** | Query [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats) | Aggregates real watch hardware families (`ND02`, `I31`, `I23`, `ND06A`, `ND02-SN`, `I31-Z`, `I27`, etc.) with `<2` singletons merged into `Other` — **zero tokens, emails, nicknames, or IPs** |
+| **Binary Checksum Cross-Check** | Compare `sha256` of [`play.tovistudio.top/rpk/latest.rpk`](https://play.tovistudio.top/rpk/latest.rpk) against [GitHub Release v5.7.9](https://github.com/Yonyuan123/Tovi-Play/releases/tag/v5.7.9) | Both serve the exact signed release binary (`65aac4d18e4c887b961f939ff66ebdf0e023ee0e7b9c2bce2f0540b99f5966ae`) |
+| **Open CI Verification** | Inspect [GitHub Actions CI](https://github.com/Yonyuan123/Tovi-Play/actions/workflows/ci.yml) | Every push runs automated Python smoke tests, RPK static OOM/firmware analyzer unit tests, JS syntax checks & 37-page watch RPK builds |
 
 ---
 

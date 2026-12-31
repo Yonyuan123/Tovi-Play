@@ -1166,6 +1166,130 @@ async def handle_health(request):
     })
 
 
+_PUBLIC_STATS_CACHE = {"ts": 0.0, "data": None}
+
+
+def _compute_public_aggregate_stats():
+    """
+    Zero-PII public aggregate ecosystem metrics (60s cached).
+    Contains ONLY anonymized aggregate counts, hardware model bucket percentages,
+    and latest RPK SHA-256 checksum for independent verification.
+    """
+    now = time.time()
+    if _PUBLIC_STATS_CACHE["data"] and (now - _PUBLIC_STATS_CACHE["ts"]) < 60.0:
+        return _PUBLIC_STATS_CACHE["data"]
+
+    items = _public_catalog_pool()
+    diy_items = _public_diy_pool()
+    counts = _category_counts(items, diy_items)
+    rpk_st = rpk_engine.load_rpk_state(STORAGE_DIR) or {}
+    rpk_apps = [
+        a for a in ((rpk_st.get("apps") or {}).values())
+        if isinstance(a, dict) and a.get("status", "published") == "published"
+    ]
+    wmap = watch_store.load_watches_map(STORAGE_DIR) or {}
+    stats_map = watch_store.get_all_stats(STORAGE_DIR) or {}
+    cmap = watch_store.get_comments_map(STORAGE_DIR) or {}
+
+    total_downloads = sum(int((v or {}).get("downloads") or 0) for v in stats_map.values() if isinstance(v, dict))
+    total_likes = sum(len((v or {}).get("likedBy") or []) for v in stats_map.values() if isinstance(v, dict))
+    total_comments = sum(len(v) for v in cmap.values() if isinstance(v, list))
+
+    # Anonymized hardware model family distribution (suppress singleton models <2 into "Other")
+    model_buckets = {}
+    for w in wmap.values():
+        if not isinstance(w, dict):
+            continue
+        raw_m = str(w.get("model") or "").strip()
+        if not raw_m or raw_m.lower() in ("unknown", "watch", "手表", "default"):
+            continue
+        # Keep only safe alphanumeric/dash/space hardware model code (<=20 chars)
+        clean_m = re.sub(r"[^A-Za-z0-9 _-]", "", raw_m).strip()[:20]
+        if clean_m:
+            model_buckets[clean_m] = model_buckets.get(clean_m, 0) + 1
+    total_modeled = sum(model_buckets.values())
+    top_models = []
+    other_cnt = 0
+    for m_name, cnt in sorted(model_buckets.items(), key=lambda kv: (-kv[1], kv[0])):
+        if cnt >= 2 and len(top_models) < 8:
+            top_models.append({
+                "model": m_name,
+                "sharePct": round((cnt * 100.0) / max(1, total_modeled), 1),
+            })
+        else:
+            other_cnt += cnt
+    if other_cnt > 0 and total_modeled > 0:
+        top_models.append({
+            "model": "Other",
+            "sharePct": round((other_cnt * 100.0) / max(1, total_modeled), 1),
+        })
+
+    rpk_path = _resolve_latest_rpk_path()
+    rpk_sha256 = ""
+    rpk_size = 0
+    if os.path.isfile(rpk_path):
+        try:
+            rb = open(rpk_path, "rb").read()
+            rpk_size = len(rb)
+            rpk_sha256 = hashlib.sha256(rb).hexdigest()
+        except Exception:
+            pass
+
+    payload = {
+        "ok": True,
+        "privacyNotice": "Aggregated ecosystem counts only; zero personal user records, tokens, emails, or IP addresses.",
+        "updatedAt": int(now),
+        "ecosystem": {
+            "registeredWatches": len(wmap),
+            "publishedRpkApps": len(rpk_apps),
+            "publishedThemes": len(items),
+            "publishedDiyWorks": len(diy_items),
+            "totalPublishedWorks": len(rpk_apps) + len(items) + len(diy_items),
+            "totalDownloads": total_downloads,
+            "totalLikes": total_likes,
+            "totalComments": total_comments,
+        },
+        "categoryBreakdown": counts,
+        "anonymizedModelDistribution": top_models,
+        "latestWatchClient": {
+            "versionName": STORE_VERSION,
+            "versionCode": STORE_VERSION_CODE,
+            "sizeBytes": rpk_size,
+            "sha256": rpk_sha256,
+        },
+    }
+    _PUBLIC_STATS_CACHE["ts"] = now
+    _PUBLIC_STATS_CACHE["data"] = payload
+    return payload
+
+
+async def handle_public_stats(request):
+    return web.json_response(
+        _compute_public_aggregate_stats(),
+        headers={"Cache-Control": "public, max-age=60"},
+    )
+
+
+async def handle_public_stats_badge(request):
+    metric = (request.match_info.get("metric") or "").strip().lower()
+    st = _compute_public_aggregate_stats()
+    eco = st.get("ecosystem") or {}
+    mapping = {
+        "watches": ("Registered Watches", f"{eco.get('registeredWatches', 0)}", "10b981"),
+        "apps": ("RPK QuickApps", f"{eco.get('publishedRpkApps', 0)}", "2563eb"),
+        "themes": ("Themes & DIY", f"{int(eco.get('publishedThemes', 0)) + int(eco.get('publishedDiyWorks', 0))}", "7c3aed"),
+        "downloads": ("Total Downloads", f"{eco.get('totalDownloads', 0):,}", "f59e0b"),
+        "comments": ("Community Comments", f"{eco.get('totalComments', 0)}", "0ea5e9"),
+    }
+    if metric not in mapping:
+        return web.json_response({"schemaVersion": 1, "label": "Tovi Play", "message": "unknown", "color": "lightgrey"}, status=404)
+    lbl, msg, clr = mapping[metric]
+    return web.json_response(
+        {"schemaVersion": 1, "label": lbl, "message": msg, "color": clr},
+        headers={"Cache-Control": "public, max-age=300"},
+    )
+
+
 async def handle_meta(request):
     items = _public_catalog_pool()
     diy_items = _public_diy_pool()
@@ -7359,6 +7483,8 @@ def create_app():
 
     # Reserved v1 Web APIs for redesigned Web frontend
     app.router.add_get("/api/v1/meta", handle_meta)
+    app.router.add_get("/api/v1/public-stats", handle_public_stats)
+    app.router.add_get("/api/v1/public-stats/badge/{metric}", handle_public_stats_badge)
     app.router.add_post("/api/internal/v1/relay-health", handle_internal_relay_health)
     app.router.add_get("/api/v1/schema", handle_schema)
     app.router.add_get("/api/v1/compat-guide", handle_compat_guide)

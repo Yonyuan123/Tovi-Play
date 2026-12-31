@@ -78,6 +78,8 @@ jobs:
                   ("/api/v1/legal/all", 200),
                   ("/api/v1/ai/status", 200),
                   ("/api/v1/minor-protection/status", 200),
+                  ("/api/v1/public-stats", 200),
+                  ("/api/v1/public-stats/badge/watches", 200),
                   ("/api/diag/recent", 403),
               ]
               for path, want in checks:

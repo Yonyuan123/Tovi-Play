@@ -10,9 +10,16 @@
 [![CI](https://github.com/Yonyuan123/Tovi-Play/actions/workflows/ci.yml/badge.svg)](https://github.com/Yonyuan123/Tovi-Play/actions/workflows/ci.yml)
 [![官方在线站](https://img.shields.io/badge/Official_Site-play.tovistudio.top-10b981.svg)](https://play.tovistudio.top)
 
-### 快捷入口
+[![Registered Watches](https://img.shields.io/endpoint?url=https%3A%2F%2Fplay.tovistudio.top%2Fapi%2Fv1%2Fpublic-stats%2Fbadge%2Fwatches)](https://play.tovistudio.top/api/v1/public-stats)
+[![RPK QuickApps](https://img.shields.io/endpoint?url=https%3A%2F%2Fplay.tovistudio.top%2Fapi%2Fv1%2Fpublic-stats%2Fbadge%2Fapps)](https://play.tovistudio.top/v2#/apps)
+[![Themes & DIY](https://img.shields.io/endpoint?url=https%3A%2F%2Fplay.tovistudio.top%2Fapi%2Fv1%2Fpublic-stats%2Fbadge%2Fthemes)](https://play.tovistudio.top/v2#/themes)
+[![Total Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fplay.tovistudio.top%2Fapi%2Fv1%2Fpublic-stats%2Fbadge%2Fdownloads)](https://play.tovistudio.top/v2#/ranks)
+
+### 快捷入口与可独立核验数据（零个人隐私泄露）
 - **官方网站**：[https://play.tovistudio.top](https://play.tovistudio.top)（首页与登录页自动跟随浏览器系统语言切换 简体中文 / 繁體中文 / English / 日本語 / 한국어）
-- **直接下载手表端安装包（`.rpk`）**：前往 **[GitHub Releases 下载页](https://github.com/Yonyuan123/Tovi-Play/releases)** 获取最新及近期历史版本的 `.rpk` 安装包与 SHA-256 校验值。
+- **实时公开脱敏统计 JSON**：[`GET /api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats)（仅输出聚合总量、匿名机型硬件分布比例及最新版 `.rpk` SHA-256，绝不含任何用户标识、邮箱、昵称或 IP）
+- **直接浏览真实线上社区作品**：[RPK 应用频道](https://play.tovistudio.top/v2#/apps) · [主题与字体频道](https://play.tovistudio.top/v2#/themes) · [实时热度榜](https://play.tovistudio.top/v2#/ranks)
+- **直接下载手表端安装包（`.rpk`）**：前往 **[GitHub Releases 下载页](https://github.com/Yonyuan123/Tovi-Play/releases)** 获取最新及近期历史版本安装包，其 `SHA-256` 与官网 `/rpk/latest.rpk` 完全一致。
 
 ---
 
