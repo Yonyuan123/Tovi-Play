@@ -20,6 +20,7 @@
 ### Quick Links & Independent Verification
 - **Live Storefront (Auto-English)**: [https://play.tovistudio.top/v2?lang=en](https://play.tovistudio.top/v2?lang=en) *(auto-adapts to browser system language: EN / ZH-CN / ZH-HK / JA / KO)*
 - **Real-Device Test Matrix (10+ Models / 267 Field Reports)**: [docs/DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBILITY.md)
+- **Historical Build Provenance (87 Builds / SHA-256 & Timestamps)**: [docs/BUILD_PROVENANCE.md](docs/BUILD_PROVENANCE.md)
 - **Browse Live Community Works**: [RPK Apps](https://play.tovistudio.top/v2?lang=en#/apps) · [Themes & Fonts](https://play.tovistudio.top/v2?lang=en#/themes) · [Top Charts & Reviews](https://play.tovistudio.top/v2?lang=en#/ranks)
 - **Live Zero-PII Telemetry JSON**: [`GET /api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats) *(real-time aggregate counts + anonymized watch model share; zero personal records)*
 - **Download Watch Client (`.rpk`)**: [GitHub Releases](https://github.com/Yonyuan123/Tovi-Play/releases) *(includes SHA-256 checksums matching `play.tovistudio.top/rpk/latest.rpk`)*

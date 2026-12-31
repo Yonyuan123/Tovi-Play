@@ -18,6 +18,7 @@
 ### 快捷入口与可独立核验数据（零个人隐私泄露）
 - **官方网站**：[https://play.tovistudio.top](https://play.tovistudio.top)（首页与登录页自动跟随浏览器系统语言切换 简体中文 / 繁體中文 / English / 日本語 / 한국어）
 - **真机实测与兼容报告（10+ 机型 / 267 条实测）**：[docs/DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBILITY.md)
+- **历史构建溯源与 SHA-256 清单（87 次迭代 / 立项首个文件与 `v1.0.0` 归档）**：[docs/BUILD_PROVENANCE.md](docs/BUILD_PROVENANCE.md)
 - **实时公开脱敏统计 JSON**：[`GET /api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats)（仅输出聚合总量、匿名机型硬件分布比例及最新版 `.rpk` SHA-256，绝不含任何用户标识、邮箱、昵称或 IP；**诚实说明：当前总注册手表账号中包含 3 个维护者内部测试账号**）
 - **直接浏览真实线上社区作品**：[RPK 应用频道](https://play.tovistudio.top/v2#/apps) · [主题与字体频道](https://play.tovistudio.top/v2#/themes) · [实时热度榜](https://play.tovistudio.top/v2#/ranks)
 - **直接下载手表端安装包（`.rpk`）**：前往 **[GitHub Releases 下载页](https://github.com/Yonyuan123/Tovi-Play/releases)** 获取最新及近期历史版本安装包，其 `SHA-256` 与官网 `/rpk/latest.rpk` 完全一致。
