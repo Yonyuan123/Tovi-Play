@@ -80,6 +80,8 @@ jobs:
       - name: Check Web & Tooling JavaScript syntax
         run: |
           find server/web tools -type f \( -name "*.js" -o -name "*.cjs" \) -print0 | xargs -0 -n1 node --check
+      - name: Install esbuild for ES5 minification
+        run: npm install --no-save esbuild
       - name: Build Watch RPK & run 37-page VM integrity check
         run: |
           node tools/build_rpk.cjs

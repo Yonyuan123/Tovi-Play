@@ -59,6 +59,7 @@ docker compose up -d --build
 需 Node.js 18+：
 ```bash
 # 按需将 watch-app/src/common/cache.js 中的 API 地址修改为你的服务器域名后执行：
+npm install --no-save esbuild
 node tools/build_rpk.cjs
 node tools/check_rpk.cjs dist/com.tovi.themestore.release.5.7.9.rpk
 ```

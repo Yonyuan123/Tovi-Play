@@ -86,6 +86,7 @@ docker compose up -d --build
 ### 3. Build & Verify the Watch `.rpk` Package (Node.js 18+)
 ```bash
 # Point watch-app/src/common/cache.js to your server URL if self-hosting, then run:
+npm install --no-save esbuild
 node tools/build_rpk.cjs
 node tools/check_rpk.cjs dist/com.tovi.themestore.release.5.7.9.rpk
 ```
