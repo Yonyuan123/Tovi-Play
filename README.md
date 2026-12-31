@@ -3,7 +3,7 @@
 **English** | [简体中文](README_CN.md)
 
 > **Open-Source RTOS Smartwatch App & Theme Store**
-> A full-stack independent QuickApp (`.rpk`) and watch theme ecosystem built for constrained RTOS smartwatches — featuring a pure-ES5 37-page watch client, a zero-framework Web V2 storefront with automatic multi-language localization, an async Python `aiohttp` backend with watch dial & font compilers, and a zero-dependency RPK build/verification toolchain.
+> A full-stack independent QuickApp (`.rpk`) and watch theme ecosystem built for constrained RTOS smartwatches — featuring a pure-ES5 zero-runtime-dependency 37-page watch client, a framework-free Web V2 storefront with automatic multi-language localization, an async Python `aiohttp` backend with watch dial & font compilers, and a deterministic RPK build/verification toolchain.
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![GitHub Release](https://img.shields.io/github/v/release/Yonyuan123/Tovi-Play?label=Release)](https://github.com/Yonyuan123/Tovi-Play/releases/latest)
@@ -19,6 +19,7 @@
 
 ### Quick Links & Independent Verification
 - **Live Storefront (Auto-English)**: [https://play.tovistudio.top/v2?lang=en](https://play.tovistudio.top/v2?lang=en) *(auto-adapts to browser system language: EN / ZH-CN / ZH-HK / JA / KO)*
+- **Real-Device Test Matrix (10+ Models / 267 Field Reports)**: [docs/DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBILITY.md)
 - **Browse Live Community Works**: [RPK Apps](https://play.tovistudio.top/v2?lang=en#/apps) · [Themes & Fonts](https://play.tovistudio.top/v2?lang=en#/themes) · [Top Charts & Reviews](https://play.tovistudio.top/v2?lang=en#/ranks)
 - **Live Zero-PII Telemetry JSON**: [`GET /api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats) *(real-time aggregate counts + anonymized watch model share; zero personal records)*
 - **Download Watch Client (`.rpk`)**: [GitHub Releases](https://github.com/Yonyuan123/Tovi-Play/releases) *(includes SHA-256 checksums matching `play.tovistudio.top/rpk/latest.rpk`)*
@@ -33,9 +34,11 @@ Rather than claiming static user counts without evidence—or exposing any perso
 | Verification Dimension | How to Verify Live | Privacy & Authenticity Guarantee |
 | :--- | :--- | :--- |
 | **Live Community Catalog** | Open [RPK Apps](https://play.tovistudio.top/v2?lang=en#/apps) / [Themes](https://play.tovistudio.top/v2?lang=en#/themes) or query [`/api/v1/rpk/catalog`](https://play.tovistudio.top/api/v1/rpk/catalog) | 58+ downloadable third-party RPK apps, 80+ compiled watch fonts, 115+ DIY watch faces, real multi-version changelogs & 230+ community comments |
-| **Anonymized Device Distribution** | Query [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats) | Aggregates real watch hardware families (`ND02`, `I31`, `I23`, `ND06A`, `ND02-SN`, `I31-Z`, `I27`, etc.) with `<2` singletons merged into `Other` — **zero tokens, emails, nicknames, or IPs** |
-| **Binary Checksum Cross-Check** | Compare `sha256` of [`play.tovistudio.top/rpk/latest.rpk`](https://play.tovistudio.top/rpk/latest.rpk) against [GitHub Release v5.7.9](https://github.com/Yonyuan123/Tovi-Play/releases/tag/v5.7.9) | Both serve the exact signed release binary (`65aac4d18e4c887b961f939ff66ebdf0e023ee0e7b9c2bce2f0540b99f5966ae`) |
+| **Real-Device Field Testing** | Read [docs/DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBILITY.md) & query [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats) | Aggregated from **65 physical watches (1,343 telemetry events)** and **267 compatibility votes** across 10+ RTOS hardware models (`ND02`, `ND06A`, `I31`, `I23`, `W317`, etc.) — **zero PII** |
+| **Binary Checksum Cross-Check** | Compare `sha256` of [`play.tovistudio.top/rpk/latest.rpk`](https://play.tovistudio.top/rpk/latest.rpk) against [GitHub Release v5.7.9](https://github.com/Yonyuan123/Tovi-Play/releases/tag/v5.7.9) | Both serve the exact release binary (`65aac4d18e4c887b961f939ff66ebdf0e023ee0e7b9c2bce2f0540b99f5966ae`) |
 | **Open CI Verification** | Inspect [GitHub Actions CI](https://github.com/Yonyuan123/Tovi-Play/actions/workflows/ci.yml) | Every push runs automated Python smoke tests, RPK static OOM/firmware analyzer unit tests, JS syntax checks & 37-page watch RPK builds |
+
+> **Development History Note**: Tovi Play was developed privately from `v1.0` through `v5.7.8` (recent release binaries `v5.7.5`–`v5.7.9` are archived under [Releases](https://github.com/Yonyuan123/Tovi-Play/releases)) and formally open-sourced under **GNU AGPL-3.0** at `v5.7.9`. All ongoing development, bug fixes, and roadmap milestones are now published openly via incremental commits and CI.
 
 ---
 
@@ -54,9 +57,20 @@ Low-RAM RTOS smartwatches (`240×240` to `240×360` screens) run legacy ES5 Quic
   - **Classic V1.0 (`server/web/index.html`)**: Backwards-compatible storefront for older mobile browsers + visual Watch Dial DIY Studio.
   - **Desensitized Admin Panel (`server/web/admin.html`)**: Content moderation, version control, creator verification badges, reports/appeals, announcements, and analytics.
 
-- **Backend & RPK Compiler Toolchain (`server/`, `tools/`)**
-  - **Async `aiohttp` Backend**: Built-in RPK/theme/font/dial validation & compilation (`sfon_compiler.py`, `dial_scaler.py`, `diy_engine.py`, `rpk_engine.py`), S3-compatible object storage adapter, credits/check-in, and beta channels.
-  - **Zero-Dependency RPK Toolchain (`tools/build_rpk.cjs`, `tools/check_rpk.cjs`)**: Enforces ES5 compliance, clean ZIP flags, SHA-256 package signing (`META-INF/CERT`), and a 37-page VM runtime smoke test in seconds.
+- **Backend & RPK Build Toolchain (`server/`, `tools/`)**
+  - **Async `aiohttp` Backend**: Built-in RPK/theme/font/dial validation & compilation (`sfon_compiler.py`, `dial_scaler.py`, `diy_engine.py`, `rpk_engine.py`), static OOM/firmware analyzer, S3-compatible object storage adapter, credits/check-in, and beta channels.
+  - **RPK Build & Verification CLI (`tools/build_rpk.cjs`, `tools/check_rpk.cjs`)**: Enforces ES5 compliance, clean ZIP flags, generates a **SHA-256 integrity manifest** (`META-INF/CERT`, for file-integrity verification rather than PKI public-key signing), and executes a 37-page VM smoke check in seconds.
+
+---
+
+## Dependencies Overview (Runtime vs. Build-Time)
+
+| Module | Runtime Dependencies | Optional / Build-Time Dependencies |
+| :--- | :--- | :--- |
+| **Watch Client (`watch-app/`)** | **None** (pure ES5 shipped to watch) | — |
+| **Web V2 Storefront (`server/web/v2/`)** | **None** (Vanilla JS + CSS tokens) | — |
+| **RPK Toolchain (`tools/`)** | **Node.js 18+** (built-in pure-Node ZIP packer, SHA-256 manifest builder & fallback ES5 minifier) | **`esbuild`** (optional for small apps; **recommended/required** to minify the full 37-page production `app.js` under the RTOS 200 KB single-file ceiling) |
+| **Backend Server (`server/`)** | Python 3.10+, `aiohttp`, `Pillow`, `qrcode`, `fonttools` (`requirements.txt`) | Docker / S3-compatible storage / SMTP (optional) |
 
 ---
 
@@ -69,13 +83,14 @@ Tovi-Play/
 │   └── src/                   # Pages (home, rpkdetail, filemgr, settings, watchauth, ...)
 ├── server/                    # Async Python (aiohttp) API & Compilers
 │   ├── app.py                 # Core HTTP API & storefront router
-│   ├── rpk_engine.py          # RPK parser, multi-version store & static validator
+│   ├── rpk_engine.py          # RPK parser, multi-version store & static OOM/firmware analyzer
 │   ├── sfon_compiler.py       # TTF/OTF -> smartwatch font subset compiler
 │   ├── diy_engine.py          # Visual watch dial compiler & multi-res scaler
 │   └── web/                   # V2.0 Storefront, Classic V1.0, Admin Panel & auto-i18n
-├── tools/                     # RPK Build, Sign & 37-Page VM Verification CLI
-│   ├── build_rpk.cjs          # Deterministic ES5 RPK bundler & signer
-│   └── check_rpk.cjs          # 13-point package & VM integrity checker
+├── tools/                     # RPK Build, Integrity Manifest & 37-Page VM Verification CLI
+│   ├── build_rpk.cjs          # Deterministic ES5 RPK bundler & SHA-256 integrity manifest generator
+│   └── check_rpk.cjs          # 13-point package, digest & VM integrity checker
+├── docs/                      # Real-device test matrix & technical documentation
 ├── .github/                   # CI workflows & community issue/PR templates
 ├── Dockerfile                 # Container image definition
 └── docker-compose.yml         # One-command self-hosted deployment
@@ -105,8 +120,10 @@ docker compose up -d --build
 
 ### 3. Build & Verify the Watch `.rpk` Package (Node.js 18+)
 ```bash
-# Point watch-app/src/common/cache.js to your server URL if self-hosting, then run:
+# Optional/recommended build dependency to keep the full 37-page app.js under 200 KB:
 npm install --no-save esbuild
+
+# Point watch-app/src/common/cache.js to your server URL if self-hosting, then run:
 node tools/build_rpk.cjs
 node tools/check_rpk.cjs dist/com.tovi.themestore.release.5.7.9.rpk
 ```
