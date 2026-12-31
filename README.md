@@ -4,6 +4,10 @@
 > 面向 RTOS 智能手表的独立快应用（RPK）与主题生态商店，包含手表端客户端、全新 V2.0 官网、管理后台面板、轻量异步后端及零依赖 RPK 编译工具链。
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
+[![GitHub Release](https://img.shields.io/github/v/release/Yonyuan123/Tovi-Play?label=Release)](https://github.com/Yonyuan123/Tovi-Play/releases/latest)
+
+### 直接下载手表端安装包（`.rpk`）
+前往 **[GitHub Releases 下载页](https://github.com/Yonyuan123/Tovi-Play/releases)** 获取最新及近期历史版本的 `.rpk` 安装包与 SHA-256 校验值。
 
 ---
 
