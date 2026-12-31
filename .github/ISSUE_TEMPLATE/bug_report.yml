@@ -1,0 +1,41 @@
+name: Bug Report
+description: Report a bug in the Watch Client, Web Storefront, Backend, or RPK Toolchain
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Component
+      options:
+        - Watch Client (watch-app/)
+        - Web Storefront V2 (server/web/v2/)
+        - Web Storefront V1 / Admin (server/web/)
+        - Backend Server (server/)
+        - RPK Build / Check Toolchain (tools/)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version & Environment
+      placeholder: "e.g., v5.7.9, 240x285 watch / Chrome 131 / Python 3.12"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Go to '...'
+        2. Tap '...'
+        3. Observe error
+    validations:
+      required: true

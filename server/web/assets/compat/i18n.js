@@ -168,13 +168,42 @@ var __async = (__this, __arguments, generator) => {
   let observer = null;
   let muteUntil = 0;
   let origDocTitle = document.title || "Tovi Play";
+  function detectSystemLang() {
+    try {
+      const qs = new URLSearchParams(window.location.search).get("lang");
+      if (qs) {
+        const q = qs.trim().toLowerCase();
+        if (q === "zh" || q === "zh-cn" || q === "zh-hans") return "zh-CN";
+        if (q === "zh-hk" || q === "zh-tw" || q === "zh-hant") return "zh-HK";
+        if (q.startsWith("ja")) return "ja";
+        if (q.startsWith("ko")) return "ko";
+        if (q.startsWith("en")) return "en";
+      }
+    } catch (_) {}
+    const prefs = (Array.isArray(navigator.languages) && navigator.languages.length)
+      ? navigator.languages
+      : [navigator.language || navigator.userLanguage || "zh-CN"];
+    for (const raw of prefs) {
+      const l = String(raw || "").trim().toLowerCase();
+      if (!l) continue;
+      if (l === "zh-tw" || l === "zh-hk" || l === "zh-mo" || l.includes("hant")) return "zh-HK";
+      if (l.startsWith("zh")) return "zh-CN";
+      if (l.startsWith("ja")) return "ja";
+      if (l.startsWith("ko")) return "ko";
+      if (l.startsWith("en")) return "en";
+    }
+    return "en";
+  }
   try {
+    const qsLang = new URLSearchParams(window.location.search).get("lang");
     let saved = localStorage.getItem(LS_LANG);
     if (saved === "zh-TW") {
       saved = "zh-HK";
       localStorage.setItem(LS_LANG, "zh-HK");
     }
-    if (saved && LANGS.some((l) => l.code === saved)) curLang = saved;
+    if (qsLang) curLang = detectSystemLang();
+    else if (saved && LANGS.some((l) => l.code === saved)) curLang = saved;
+    else curLang = detectSystemLang();
     showOriginal = localStorage.getItem(LS_SHOW_ORIG) === "1";
     const rawCache = localStorage.getItem(LS_TR_CACHE);
     if (rawCache) {

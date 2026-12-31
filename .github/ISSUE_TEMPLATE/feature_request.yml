@@ -1,0 +1,19 @@
+name: Feature Request
+description: Propose a new feature or compatibility improvement for Tovi Play
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Need
+      description: Describe the real-world watch or creator workflow problem this solves.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision the feature working (keeping low-RAM watch constraints in mind).
+    validations:
+      required: true
