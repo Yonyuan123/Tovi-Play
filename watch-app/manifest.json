@@ -1,0 +1,111 @@
+{
+  "package": "com.tovi.themestore",
+  "name": "Tovi Play",
+  "versionName": "5.7.9",
+  "versionCode": 579,
+  "minPlatformVersion": 1050,
+  "icon": "/common/img/icon.png",
+  "smallIcon": "/common/img/small_icon.png",
+  "forbiddenIcon": "/common/img/forbidden_icon.png",
+  "permissions": [
+    { "0": "访问网络" },
+    { "3": "拍摄照片和视频" },
+    { "4": "读写设备上的文件" },
+    { "11": "访问媒体影音数据" }
+  ],
+  "permissionConfig": {
+    "0": {
+      "title": "访问网络",
+      "desc": "用于连接 Tovi Play 服务器下载主题、快应用及同步账号",
+      "required": true
+    },
+    "4": {
+      "title": "读写设备上的文件",
+      "desc": "用于读取已安装快应用清单、打包上传 RPK 与目录直写安装",
+      "required": true
+    },
+    "3": {
+      "title": "拍摄照片和视频",
+      "desc": "允许应用调用手表摄像头拍摄头像、截图或个人中心背景",
+      "required": false
+    },
+    "11": {
+      "title": "访问媒体影音数据",
+      "desc": "允许应用读取媒体影音数据，用于头像、应用截图或个人中心背景",
+      "required": false
+    }
+  },
+  "features": [
+    { "name": "system.router" },
+    { "name": "system.shortcut" },
+    { "name": "system.fetch" },
+    { "name": "system.storage" },
+    { "name": "system.file" },
+    { "name": "system.request" },
+    { "name": "system.media" },
+    { "name": "system.prompt" },
+    { "name": "system.device" },
+    { "name": "system.network" },
+    { "name": "system.package" },
+    { "name": "system.xtc" },
+    { "name": "system.input" },
+    { "name": "system.app" },
+    { "name": "system.brightness" },
+    { "name": "system.volume" },
+    { "name": "system.battery" },
+    { "name": "system.space" },
+    { "name": "system.zip" },
+    { "name": "system.audio" }
+  ],
+  "config": {
+    "logLevel": "warn",
+    "designWidth": 240,
+    "debug": false
+  },
+  "display": {
+    "fullScreen": true,
+    "titleBar": false
+  },
+  "router": {
+    "entry": "home",
+    "pages": {
+      "home": { "component": "index" },
+      "bind": { "component": "index" },
+      "detail": { "component": "index" },
+      "diy": { "component": "index" },
+      "mine": { "component": "index" },
+      "clean": { "component": "index" },
+      "settings": { "component": "index" },
+      "preview": { "component": "index" },
+      "guide": { "component": "index" },
+      "author": { "component": "index" },
+      "messages": { "component": "index" },
+      "notice": { "component": "index" },
+      "rpkdetail": { "component": "index" },
+      "rpkhistory": { "component": "index" },
+      "rpkinstall": { "component": "index" },
+      "about": { "component": "index" },
+      "device": { "component": "index" },
+      "checkin": { "component": "index" },
+      "album": { "component": "index" },
+      "rpkup": { "component": "index" },
+      "rank": { "component": "index" },
+      "picker": { "component": "index" },
+      "nickedit": { "component": "index" },
+      "tutorial": { "component": "index" },
+      "composer": { "component": "index" },
+      "watchauth": { "component": "index" },
+      "report": { "component": "index" },
+      "appeal": { "component": "index" },
+      "pagejump": { "component": "index" },
+      "legal": { "component": "index" },
+      "credits": { "component": "index" },
+      "cfeedback": { "component": "index" },
+      "suspended": { "component": "index" },
+      "beta": { "component": "index" },
+      "filemgr": { "component": "index" },
+      "fileview": { "component": "index" },
+      "filezip": { "component": "index" }
+    }
+  }
+}

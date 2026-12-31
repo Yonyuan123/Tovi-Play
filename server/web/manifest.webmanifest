@@ -1,0 +1,17 @@
+{
+  "name": "Tovi Play",
+  "short_name": "Tovi Play",
+  "description": "智能手表个性化主题与 RPK 快应用综合平台",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#D84326",
+  "background_color": "#111216",
+  "icons": [
+    {
+      "src": "/assets/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,0 +1,2859 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="mdui-theme-light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#D84326" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Tovi Play · 智能手表主题与 RPK 应用商店</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+  <link rel="stylesheet" href="/assets/mdui.css" />
+  <link rel="stylesheet" href="/assets/app.css?v=617" />
+  <link rel="stylesheet" href="/assets/sandbox/sandbox.css?v=611" />
+  <link rel="stylesheet" href="/assets/ai_assistant.css?v=611" />
+  <script src="/assets/compat_polyfill.js?v=596"></script>
+  <script src="/assets/relay_accel.js?v=620"></script>
+  <script src="/assets/mdui.global.js?v=596"></script>
+  <script src="/assets/jsQR.min.js"></script>
+  <script src="/assets/icons.js?v=617"></script>
+</head>
+<body>
+  <div id="tovi-bg-layer"></div>
+  <header id="tovi-topbar" class="tovi-topbar">
+    <div class="topbar-brand">
+      <img src="/assets/logo.svg" alt="Tovi" class="brand-logo" />
+      <div class="brand-text">
+        <span class="brand-tovi">Tovi Play</span>
+        <span class="brand-sub">主题 · 快应用</span>
+      </div>
+    </div>
+    <div class="topbar-channel hidden">
+      <div class="tp-store-switcher" role="tablist" aria-label="切换商店频道">
+        <button type="button" class="tp-store-pill-btn active" data-store-mode="theme">
+          <span class="tovi-ic" data-icon="palette" data-icon-size="14"></span>
+          <span>主题</span>
+        </button>
+        <button type="button" class="tp-store-pill-btn" data-store-mode="rpk">
+          <span class="tovi-ic" data-icon="apps" data-icon-size="14"></span>
+          <span>应用</span>
+        </button>
+      </div>
+      <mdui-chip id="active-watch-chip" class="hidden" elevated>
+        <span slot="icon" class="tovi-ic" data-icon="watch"></span>
+        <span id="active-watch-label"></span>
+      </mdui-chip>
+    </div>
+    <div class="topbar-spacer"></div>
+    <div class="topbar-actions">
+      <mdui-button id="top-credit-btn" class="hidden" variant="tonal" title="进入 Credit 积分中心" style="--shape-corner:999px;">
+        <img slot="icon" src="/assets/credit_logo.svg" alt="Credit" style="width:18px;height:18px;display:block;" />
+        <span id="top-credit-val">0 Credit</span>
+      </mdui-button>
+      <mdui-button id="top-profile-btn" class="hidden" variant="text" title="个人中心">
+        <img id="top-profile-avatar" class="top-prof-av hidden" alt="avatar" />
+        <span id="top-profile-ic" slot="icon" class="tovi-ic" data-icon="user"></span>
+        <span id="top-profile-name">个人中心</span>
+      </mdui-button>
+      <mdui-button id="top-bind-btn" class="hidden" variant="tonal" title="绑定手表">
+        <span slot="icon" class="tovi-ic" data-icon="add_link"></span>
+        <span class="top-bind-txt">加手表</span>
+      </mdui-button>
+      <mdui-button-icon id="top-donate-btn" title="赞赏支持 Tovi Play（纯粹自愿 · 无回馈）">
+        <span class="tovi-ic" data-icon="donate"></span>
+      </mdui-button-icon>
+      <mdui-button-icon id="top-guide-btn" title="机型兼容与使用指南">
+        <span class="tovi-ic" data-icon="help"></span>
+      </mdui-button-icon>
+      <mdui-button-icon id="top-settings-btn" class="hidden" title="设置">
+        <span class="tovi-ic" data-icon="settings"></span>
+      </mdui-button-icon>
+      <mdui-dropdown>
+        <mdui-button-icon slot="trigger" title="MD3 主题色">
+          <span class="tovi-ic" data-icon="palette"></span>
+        </mdui-button-icon>
+        <mdui-menu id="seed-menu">
+          <mdui-menu-item data-seed="#D84326">
+            <span slot="icon" class="seed-dot" style="background:#D84326"></span>Tovi 品牌朱红 (默认)
+          </mdui-menu-item>
+          <mdui-menu-item data-seed="#1A73E8">
+            <span slot="icon" class="seed-dot" style="background:#1A73E8"></span>Google 晴空蓝
+          </mdui-menu-item>
+          <mdui-menu-item data-seed="#006A60">
+            <span slot="icon" class="seed-dot" style="background:#006A60"></span>青碧 Material You
+          </mdui-menu-item>
+          <mdui-menu-item data-seed="#6750A4">
+            <span slot="icon" class="seed-dot" style="background:#6750A4"></span>经典薰衣草紫
+          </mdui-menu-item>
+        </mdui-menu>
+      </mdui-dropdown>
+      <mdui-button-icon id="theme-toggle-btn" title="切换浅色 / 深色">
+        <span class="tovi-ic" data-icon="dark_mode"></span>
+      </mdui-button-icon>
+    </div>
+  </header>
+
+  <!-- Mandatory Watch Binding Gate (shown until >= 1 watch bound) -->
+  <section id="bind-gate" class="gate-wrap hidden">
+    <div class="gate-card">
+      <div class="gate-head">
+        <img src="/assets/logo.svg" alt="Tovi Play" class="gate-logo" />
+        <div>
+          <div class="gate-kicker">TOVI PLAY · WATCH &amp; WEB</div>
+          <h1>绑定智能手表，进入 Tovi Play</h1>
+          <p>一站管理手表个性化主题（表盘、图标、全局字体、壁纸、创作工坊）与经安全核验的 RPK 快应用，一键推送至手表。</p>
+        </div>
+      </div>
+
+      <div class="gate-steps">
+        <div class="gate-step-row"><span class="gate-step-num">1</span><span>在手表打开「Tovi Play」点右上角二维码图标，展示每 60 秒动态刷新的安全二维码</span></div>
+        <div class="gate-step-row"><span class="gate-step-num">2</span><span>出于安全考量已禁止手动输入令牌：首次登录请使用下方摄像头实时扫码；设好账号密码后也可直接账密登录</span></div>
+        <div class="gate-step-row"><span class="gate-step-num">3</span><span>未设置账号密码/邮箱/2FA 时，每次登录默认直接使用摄像头扫描手表动态码即可快速进入</span></div>
+      </div>
+
+      <div class="gate-actions">
+        <mdui-button id="gate-scan-btn" variant="filled" class="gate-btn-main">
+          <span slot="icon" class="tovi-ic" data-icon="qr_scan"></span>
+          扫码登录 / 注册
+        </mdui-button>
+        <mdui-button id="gate-rpk-btn" variant="outlined" href="/rpk/latest.rpk" class="gate-btn-main">
+          <span slot="icon" class="tovi-ic" data-icon="download"></span>
+          <span id="gate-rpk-label">下载手表端 (.rpk)</span>
+        </mdui-button>
+      </div>
+      <div class="gate-actions gate-actions-sub">
+        <mdui-button id="gate-sandbox-btn" variant="tonal" class="gate-btn-sub">
+          <span slot="icon" class="tovi-ic" data-icon="code"></span>
+          免登录 · 快应用调试台
+        </mdui-button>
+        <mdui-button id="gate-ai-btn" variant="outlined" class="gate-btn-sub">
+          <span slot="icon" class="tovi-ic" data-icon="sparkles"></span>
+          预览全屏「Tovi AI 助手」
+        </mdui-button>
+      </div>
+      <div class="gate-legal-wrap">
+        <button type="button" id="gate-legal-btn" class="gate-legal-link">
+          <span class="tovi-ic" data-icon="document" data-icon-size="16"></span>
+          <span>查阅《用户协议》《隐私政策》《Credit 积分协议》等全部法律条款</span>
+        </button>
+      </div>
+
+      <div class="surface-panel" style="padding:14px 16px;gap:10px;">
+        <div style="font-size:13.5px;font-weight:700;">已设置账号密码？直接登录</div>
+        <div class="gate-inline-form">
+          <mdui-text-field id="gate-pwd-account" variant="outlined" label="账号 / 已验 QQ 邮箱" style="flex:1;min-width:185px;"></mdui-text-field>
+          <mdui-text-field id="gate-pwd-pass" variant="outlined" type="password" toggle-password label="登录密码" style="flex:1;min-width:165px;"></mdui-text-field>
+          <mdui-button id="gate-pwd-login-btn" variant="tonal" class="gate-inline-btn">密码登录</mdui-button>
+        </div>
+      </div>
+
+      <div class="surface-panel" style="padding:14px 16px;gap:10px;">
+        <div style="font-size:13.5px;font-weight:700;">识别码 + 手表确认授权登录</div>
+        <div style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));line-height:1.5;">
+          输入 8 位手表识别令牌码并发送授权请求，请确保手表已打开 <b>Tovi Play</b>，在手表弹出的确认窗口点击「确认授权」即可登录（若已开启邮箱或 2FA，仍需继续验证）。
+        </div>
+        <div class="gate-inline-form">
+          <mdui-text-field id="gate-tok-input" variant="outlined" label="8 位手表识别码（如 AB12-CD34）" maxlength="12" style="flex:1;min-width:200px;"></mdui-text-field>
+          <mdui-button id="gate-tok-req-btn" variant="filled" class="gate-inline-btn">发送手表授权</mdui-button>
+        </div>
+        <div id="gate-tok-status" class="hidden" style="font-size:12.5px;font-weight:600;color:rgb(var(--mdui-color-primary));"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Authenticated MD3 Application Shell -->
+  <mdui-layout id="app-shell" class="shell-layout hidden">
+    <mdui-navigation-rail id="nav-rail" class="rail-shell" value="lobby">
+      <mdui-fab slot="top" id="rail-fab" variant="primary" title="上传资源">
+        <span slot="icon" class="tovi-ic" data-icon="add"></span>
+      </mdui-fab>
+      <mdui-navigation-rail-item value="lobby">
+        <span slot="icon" class="tovi-ic" data-icon="storefront"></span>
+        大厅
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="ai">
+        <span slot="icon" class="tovi-ic" data-icon="sparkles"></span>
+        Tovi AI
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="rank">
+        <span slot="icon" class="tovi-ic" data-icon="sparkles"></span>
+        热度榜
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="diy">
+        <span slot="icon" class="tovi-ic" data-icon="tune"></span>
+        创作工坊
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="sandbox">
+        <span slot="icon" class="tovi-ic" data-icon="code"></span>
+        渲染调试
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="upload">
+        <span slot="icon" class="tovi-ic" data-icon="cloud_upload"></span>
+        上传校验
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="messages">
+        <span slot="icon" class="tovi-ic" data-icon="bell"></span>
+        <span>消息<span id="rail-msg-badge" class="nav-badge-dot hidden"></span></span>
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="apply">
+        <span slot="icon" class="tovi-ic" data-icon="shield_check"></span>
+        认证申请
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="credits">
+        <img slot="icon" src="/assets/credit_logo.svg" alt="Credit" style="width:22px;height:22px;display:block;" />
+        积分中心
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="profile">
+        <span slot="icon" class="tovi-ic" data-icon="user"></span>
+        个人中心
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="settings">
+        <span slot="icon" class="tovi-ic" data-icon="settings"></span>
+        设置
+      </mdui-navigation-rail-item>
+    </mdui-navigation-rail>
+
+    <mdui-layout-main>
+      <div class="main-container">
+        <!-- View: Lobby -->
+        <div id="view-lobby" class="view-pane">
+          <div class="section-header">
+            <div>
+              <h2 id="lobby-main-title">个性主题大厅</h2>
+              <p id="lobby-main-sub" class="section-sub">原厂精选表盘、桌面图标、全局中文字体与社区作品，支持一键推送至绑定手表</p>
+            </div>
+            <div class="section-header-acts">
+              <mdui-button variant="outlined" id="lobby-beta-redeem-btn">
+                <span slot="icon" class="tovi-ic" data-icon="shield_check"></span>
+                内测通道
+              </mdui-button>
+              <mdui-button variant="outlined" id="lobby-go-rank">
+                <span slot="icon" class="tovi-ic" data-icon="sparkles"></span>
+                热度榜
+              </mdui-button>
+              <mdui-button variant="tonal" id="lobby-go-diy">
+                <span slot="icon" class="tovi-ic" data-icon="tune"></span>
+                进入创作工坊
+              </mdui-button>
+              <mdui-button variant="filled" id="lobby-go-upload">
+                <span slot="icon" class="tovi-ic" data-icon="cloud_upload"></span>
+                上传作品
+              </mdui-button>
+            </div>
+          </div>
+
+          <div id="lobby-theme-pane">
+          <div id="lobby-topics" class="topic-strip"></div>
+          <div id="lobby-cats" class="chip-strip"></div>
+          <div id="lobby-tags" class="tag-strip"></div>
+
+          <div class="toolbar-row">
+            <mdui-text-field id="lobby-search" class="toolbar-search" variant="outlined" clearable placeholder="搜索作品名称、简介、标签或 6 位 DIY 口令">
+              <span slot="icon" class="tovi-ic" data-icon="search"></span>
+            </mdui-text-field>
+            <mdui-select id="lobby-sort" class="toolbar-sort" variant="outlined" value="default" label="排序方式">
+              <mdui-menu-item value="default">默认精选</mdui-menu-item>
+              <mdui-menu-item value="hot">按热度排序</mdui-menu-item>
+              <mdui-menu-item value="rating">按评分排序</mdui-menu-item>
+              <mdui-menu-item value="newest">按最新发布</mdui-menu-item>
+              <mdui-menu-item value="size_asc">体积从小到大</mdui-menu-item>
+              <mdui-menu-item value="size_desc">体积从大到小</mdui-menu-item>
+              <mdui-menu-item value="name">名称排序</mdui-menu-item>
+            </mdui-select>
+            <label class="sw-label-row" title="仅显示适配当前绑定手表固件/分辨率的作品">
+              <mdui-switch id="lobby-compat-switch"></mdui-switch>
+              <span>仅看兼容</span>
+            </label>
+            <mdui-button id="lobby-batch-toggle" variant="tonal">
+              <span slot="icon" class="tovi-ic" data-icon="check_box"></span>
+              批量推送
+            </mdui-button>
+          </div>
+
+          <div id="lobby-batch-bar" class="batch-bar hidden">
+            <span id="lobby-batch-count" class="batch-count">已选 0 项</span>
+            <div class="batch-bar-acts">
+              <mdui-button id="lobby-batch-push" variant="filled" size="small">
+                <span slot="icon" class="tovi-ic" data-icon="push"></span>
+                一键推送选中项
+              </mdui-button>
+              <mdui-button id="lobby-batch-exit" variant="text" size="small">退出批量</mdui-button>
+            </div>
+          </div>
+
+          <div id="lobby-author-panel" class="author-search-panel hidden"></div>
+
+          <div id="lobby-grid" class="item-grid"></div>
+
+          <div id="lobby-pager" class="pager-bar hidden">
+            <mdui-button id="lobby-prev" variant="tonal">
+              <span slot="icon" class="tovi-ic" data-icon="chevron_left"></span>
+              上一页
+            </mdui-button>
+            <span id="lobby-page-info" class="pager-info">第 1 / 1 页</span>
+            <mdui-button id="lobby-next" variant="tonal">
+              下一页
+              <span slot="end-icon" class="tovi-ic" data-icon="chevron_right"></span>
+            </mdui-button>
+          </div>
+          </div>
+
+          <!-- RPK App Store Lobby Pane (Unified Card & Toolbar Layout with Theme Store) -->
+          <div id="lobby-rpk-pane" class="hidden">
+            <div id="rpk-lobby-cats" class="chip-strip"></div>
+            <div class="toolbar-row">
+              <mdui-text-field id="rpk-lobby-search" class="toolbar-search" variant="outlined" clearable placeholder="搜索应用名称、包名或开发者">
+                <span slot="icon" class="tovi-ic" data-icon="search"></span>
+              </mdui-text-field>
+              <mdui-select id="rpk-lobby-sort" class="toolbar-sort" variant="outlined" value="default" label="排序方式">
+                <mdui-menu-item value="default">默认推荐</mdui-menu-item>
+                <mdui-menu-item value="hot">按热度排序</mdui-menu-item>
+                <mdui-menu-item value="rating">按评分排序</mdui-menu-item>
+                <mdui-menu-item value="newest">按最新更新</mdui-menu-item>
+                <mdui-menu-item value="size_asc">体积从小到大</mdui-menu-item>
+                <mdui-menu-item value="size_desc">体积从大到小</mdui-menu-item>
+              </mdui-select>
+            </div>
+            <div id="rpk-author-panel" class="author-search-panel hidden"></div>
+            <div id="rpk-lobby-grid" class="item-grid"></div>
+            <div id="rpk-lobby-pager" class="pager-bar hidden">
+              <mdui-button id="rpk-prev" variant="tonal">
+                <span slot="icon" class="tovi-ic" data-icon="chevron_left"></span>
+                上一页
+              </mdui-button>
+              <span id="rpk-page-info" class="pager-info">第 1 / 1 页</span>
+              <mdui-button id="rpk-next" variant="tonal">
+                下一页
+                <span slot="end-icon" class="tovi-ic" data-icon="chevron_right"></span>
+              </mdui-button>
+            </div>
+          </div>
+        </div>
+
+        <!-- View: Dedicated Weekly Hotness & Leaderboard Page -->
+        <div id="view-rank" class="view-pane hidden">
+          <div class="section-header">
+            <div>
+              <h2>热度榜与综合排行榜</h2>
+              <p class="section-sub">展示本周前三名风向标与全量热度排名，点击任意作品即可直达详情</p>
+            </div>
+            <div class="section-header-acts" style="gap:8px;flex-wrap:wrap;">
+              <mdui-segmented-button-group id="rank-store-seg" selects="single" value="rpk">
+                <mdui-segmented-button value="rpk">RPK 应用榜</mdui-segmented-button>
+                <mdui-segmented-button value="theme">个性主题榜</mdui-segmented-button>
+              </mdui-segmented-button-group>
+            </div>
+          </div>
+
+          <div class="rank-tabs-bar" id="rank-tab-chips">
+            <mdui-chip selected data-rtab="weekly">本周热度</mdui-chip>
+            <mdui-chip data-rtab="hot">综合总榜</mdui-chip>
+            <mdui-chip data-rtab="rating">五星好评</mdui-chip>
+            <mdui-chip data-rtab="newest">最新上架</mdui-chip>
+          </div>
+
+          <div class="surface-panel" style="margin-top:12px;">
+            <div class="rank-sec-head">
+              <span class="rank-sec-title">本周前三领奖台</span>
+              <span class="rank-sec-sub" id="rank-podium-meta">按本周动态热度实时排行</span>
+            </div>
+            <div id="rank-podium" class="rank-podium-grid"></div>
+          </div>
+
+          <div class="surface-panel" style="margin-top:14px;">
+            <div class="rank-sec-head">
+              <span class="rank-sec-title" id="rank-list-title">全部排名</span>
+              <span class="rank-sec-sub" id="rank-list-meta"></span>
+            </div>
+            <div id="rank-list" class="rank-list-wrap"></div>
+            <div id="rank-pager" class="pager-bar hidden" style="margin-top:14px;">
+              <mdui-button id="rank-prev-btn" variant="outlined" size="small">上一页</mdui-button>
+              <span id="rank-page-info" style="font-size:13px;opacity:.8;">第 1 / 1 页</span>
+              <mdui-button id="rank-next-btn" variant="outlined" size="small">下一页</mdui-button>
+            </div>
+          </div>
+        </div>
+
+        <!-- View: Unified 5-Workbench Creative Studio -->
+        <div id="view-diy" class="view-pane hidden">
+          <div class="section-header" style="margin-bottom:14px;">
+            <div>
+              <h2>Tovi 创作工坊 · 全品类可视与代码双模式</h2>
+              <p class="section-sub">支持表盘、应用图标包、壁纸直装包、微聊头像框与整套主题套装，支持云端草稿、复刻二创与真实固件校验</p>
+            </div>
+            <div class="section-header-acts">
+              <mdui-button id="studio-drafts-btn" variant="tonal" size="small">
+                <span slot="icon" class="tovi-ic" data-icon="folder"></span>
+                云端草稿 (<span id="studio-drafts-count">0</span>)
+              </mdui-button>
+              <mdui-button id="studio-save-draft-btn" variant="filled" size="small">
+                <span slot="icon" class="tovi-ic" data-icon="save"></span>
+                存为草稿
+              </mdui-button>
+            </div>
+          </div>
+
+          <div class="studio-kind-bar">
+            <mdui-segmented-button-group id="studio-kind-seg" selects="single" value="dial" full-width>
+              <mdui-segmented-button value="dial">表盘</mdui-segmented-button>
+              <mdui-segmented-button value="icon">图标</mdui-segmented-button>
+              <mdui-segmented-button value="wallpaper">壁纸</mdui-segmented-button>
+              <mdui-segmented-button value="headframe">头像框</mdui-segmented-button>
+              <mdui-segmented-button value="combo">套装</mdui-segmented-button>
+            </mdui-segmented-button-group>
+          </div>
+
+          <div id="studio-lineage-banner" class="studio-lineage-banner hidden">
+            <span id="studio-lineage-text" style="font-size:13px;font-weight:600;"></span>
+            <mdui-button id="studio-clear-edit-btn" variant="text" size="small">退出当前编辑/复刻</mdui-button>
+          </div>
+
+          <div id="studio-pane-dial">
+            <div id="diy-studio-grid" class="diy-studio-grid">
+            <!-- Left Pane: Widget Library & Layer Stack -->
+            <div class="diy-side-panel">
+              <div class="diy-panel-head">
+                <span data-icon="add" data-icon-size="16"></span>
+                <span>添加控件（点击即加）</span>
+              </div>
+              <div id="diy-widget-lib" class="diy-lib-grid"></div>
+
+              <div class="diy-panel-head" style="margin-top:8px;">
+                <span data-icon="layers" data-icon-size="16"></span>
+                <span>图层与叠放顺序</span>
+              </div>
+              <div id="diy-layers-list" class="diy-layers-list"></div>
+            </div>
+
+            <!-- Center Stage: Toolbar + 240x240 Interactive Watch Canvas -->
+            <div class="diy-center-panel">
+              <div class="diy-toolbar">
+                <mdui-button-icon id="diy-btn-undo" title="撤销"><span class="tovi-ic" data-icon="undo"></span></mdui-button-icon>
+                <mdui-button-icon id="diy-btn-redo" title="重做"><span class="tovi-ic" data-icon="redo"></span></mdui-button-icon>
+                <span class="diy-tb-sep"></span>
+                <mdui-button-icon id="diy-btn-grid" class="active" title="切换对齐网格"><span class="tovi-ic" data-icon="grid"></span></mdui-button-icon>
+                <mdui-button-icon id="diy-btn-live" title="实时走时预览"><span class="tovi-ic" data-icon="analog"></span></mdui-button-icon>
+                <mdui-button-icon id="diy-btn-aod" title="息屏低功耗预览"><span class="tovi-ic" data-icon="aod"></span></mdui-button-icon>
+                <mdui-button-icon id="diy-btn-ch" title="选中控件水平居中"><span class="tovi-ic" data-icon="center_h"></span></mdui-button-icon>
+                <mdui-button-icon id="diy-btn-cv" title="选中控件垂直居中"><span class="tovi-ic" data-icon="center_v"></span></mdui-button-icon>
+                <span class="diy-tb-sep"></span>
+                <mdui-button-icon id="diy-btn-export" title="导出 JSON 工程"><span class="tovi-ic" data-icon="download_json"></span></mdui-button-icon>
+                <mdui-button-icon id="diy-btn-import" title="导入 JSON 工程"><span class="tovi-ic" data-icon="upload_json"></span></mdui-button-icon>
+                <input type="file" id="diy-json-raw" class="sr-file-input" accept=".json,application/json" />
+                <mdui-button id="diy-split-code-btn" variant="tonal" size="small" title="分屏对照实时代码工作台">
+                  <span slot="icon" class="tovi-ic" data-icon="split"></span>
+                  分屏代码
+                </mdui-button>
+                <mdui-button id="diy-btn-clear" variant="text" size="small">
+                  <span slot="icon" class="tovi-ic" data-icon="delete"></span>
+                  清空
+                </mdui-button>
+              </div>
+
+              <div class="diy-size-bar">
+                <mdui-select id="diy-size-select" variant="outlined" label="画布尺寸 (实验性大屏)" value="240x240" style="width:100%;">
+                  <mdui-menu-item value="240x240">240×240 (ND02 标准)</mdui-menu-item>
+                  <mdui-menu-item value="240x280">240×280 (微长屏)</mdui-menu-item>
+                  <mdui-menu-item value="240x320">240×320 (I31 竖屏)</mdui-menu-item>
+                  <mdui-menu-item value="320x360">320×360 (1.5x 竖大屏)</mdui-menu-item>
+                  <mdui-menu-item value="360x320">360×320 (横宽大屏)</mdui-menu-item>
+                  <mdui-menu-item value="368x448">368×448 (AMOLED 大屏)</mdui-menu-item>
+                </mdui-select>
+              </div>
+              <div class="diy-watch-bezel">
+                <canvas id="diy-stage-canvas" width="360" height="360"></canvas>
+                <div id="diy-coord-badge" class="diy-coord-badge hidden"></div>
+              </div>
+              <div id="diy-nudge-pad" class="diy-nudge-pad" aria-label="触控微调方向键">
+                <mdui-button size="small" variant="tonal" data-nudge="0,-4">↑</mdui-button>
+                <mdui-button size="small" variant="tonal" data-nudge="-4,0">←</mdui-button>
+                <mdui-button size="small" variant="tonal" data-nudge="4,0">→</mdui-button>
+                <mdui-button size="small" variant="tonal" data-nudge="0,4">↓</mdui-button>
+              </div>
+              <div id="diy-stage-hint" class="diy-stage-hint">240×240 实机坐标系 · 拖动移动 / 右下角圆点缩放 / 方向键微调 / 自动存草稿</div>
+            </div>
+
+            <!-- Right Pane: Inspector + Background + Code + Publish -->
+            <div id="diy-inspector-panel" class="diy-inspector-panel">
+              <mdui-segmented-button-group id="diy-right-tabs" selects="single" value="prop" full-width>
+                <mdui-segmented-button value="prop">控件属性</mdui-segmented-button>
+                <mdui-segmented-button value="bg">画布背景</mdui-segmented-button>
+                <mdui-segmented-button value="code">代码工坊</mdui-segmented-button>
+              </mdui-segmented-button-group>
+
+              <div id="diy-prop-panel" class="diy-prop-scroll"></div>
+              <div id="diy-bg-panel" class="diy-prop-scroll hidden"></div>
+
+              <div id="diy-code-panel" class="diy-code-workbench hidden">
+                <div class="diy-code-head">
+                  <mdui-segmented-button-group id="diy-code-subtabs" selects="single" value="layout" full-width>
+                    <mdui-segmented-button value="layout">JSON</mdui-segmented-button>
+                    <mdui-segmented-button value="conf">DialConf</mdui-segmented-button>
+                    <mdui-segmented-button value="sprites">切图</mdui-segmented-button>
+                    <mdui-segmented-button value="raw">Raw</mdui-segmented-button>
+                  </mdui-segmented-button-group>
+                </div>
+
+                <div class="diy-code-status-row">
+                  <span id="diy-code-status" class="diy-code-badge ok">JSON 有效 · 增量实时预览</span>
+                  <span id="diy-code-layers-badge" class="diy-code-badge">Layer 0/5</span>
+                  <span id="diy-code-cursor-badge" class="diy-code-badge">Ln 1, Col 1</span>
+                </div>
+                <div class="diy-code-mini-acts">
+                  <button type="button" id="diy-code-font-dec" class="diy-tool-btn" title="缩小字号">A−</button>
+                  <button type="button" id="diy-code-font-inc" class="diy-tool-btn" title="放大字号">A+</button>
+                  <button type="button" id="diy-code-copy-btn" class="diy-tool-btn">复制</button>
+                  <button type="button" id="diy-code-fmt-btn" class="diy-tool-btn">格式化</button>
+                  <button type="button" id="diy-code-reset-conf-btn" class="diy-tool-btn hidden">清空自定义</button>
+                  <button type="button" id="diy-code-validate-btn" class="diy-tool-btn">固件校验</button>
+                  <button type="button" id="diy-code-apply-btn" class="diy-tool-btn primary">应用</button>
+                  <button type="button" id="diy-code-fs-btn" class="diy-tool-btn primary" title="全屏专注编码 (Esc 退出)">
+                    <span class="tovi-ic" data-icon="fullscreen" data-icon-size="14"></span>
+                    <span id="diy-code-fs-lbl">全屏</span>
+                  </button>
+                </div>
+
+                <div id="diy-code-snippets" class="diy-code-snippets">
+                  <span class="diy-snip-lbl">快捷插入:</span>
+                  <button type="button" class="diy-snip-btn" data-snip="arc">+ 圆弧</button>
+                  <button type="button" class="diy-snip-btn" data-snip="radial_ticks">+ 辐射刻度</button>
+                  <button type="button" class="diy-snip-btn" data-snip="polygon">+ 多边形</button>
+                  <button type="button" class="diy-snip-btn" data-snip="line">+ 线段</button>
+                  <button type="button" class="diy-snip-btn" data-snip="time_hhmm">+ 数字时钟</button>
+                  <button type="button" class="diy-snip-btn" data-snip="gif">+ GIF动图</button>
+                  <button type="button" class="diy-snip-btn" data-snip="raw_img">+ Raw图元</button>
+                </div>
+
+                <div class="diy-code-main-split">
+                  <div id="diy-code-editor-stage" class="diy-code-editor-stage">
+                    <pre id="diy-code-gutter" class="diy-code-gutter" aria-hidden="true">1</pre>
+                    <div class="diy-code-input-wrap">
+                      <pre id="diy-code-hl" class="diy-code-hl" aria-hidden="true"></pre>
+                      <textarea id="diy-code-editor" class="diy-code-textarea" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+                    </div>
+                    <pre id="diy-code-readonly" class="diy-code-readonly hidden"></pre>
+                    <div id="diy-code-ac" class="diy-code-ac hidden"></div>
+                  </div>
+                  <div id="diy-code-fs-preview" class="diy-code-fs-preview hidden">
+                    <div class="diy-fs-prev-title">实时真机预览 (240×240)</div>
+                    <div class="diy-fs-bezel">
+                      <canvas id="diy-code-fs-canvas" width="240" height="240"></canvas>
+                    </div>
+                    <div class="diy-fs-prev-hint">编辑左侧代码 180ms 自动刷新此预览<br/>支持 <kbd>Ctrl+S</kbd> 应用 · <kbd>Esc</kbd> 退出全屏</div>
+                  </div>
+                </div>
+
+                <div id="diy-sprites-panel" class="diy-sprites-panel hidden">
+                  <input type="file" id="diy-sprite-raw" class="sr-file-input" accept="image/png,image/gif,image/*" />
+                  <mdui-button id="diy-sprite-add-btn" variant="tonal" size="small" style="width:100%;">
+                    <span slot="icon" class="tovi-ic" data-icon="upload_img"></span>
+                    添加 ASCII 切图 / GIF 动图 (customSprites / customGifs)
+                  </mdui-button>
+                  <div id="diy-sprites-list" class="diy-sprites-list"></div>
+                </div>
+
+                <div class="diy-code-tip">快捷键：<kbd>Ctrl+Space</kbd> 代码补全 · <kbd>Tab</kbd>/<kbd>Shift+Tab</kbd> 缩进 · <kbd>Ctrl+S</kbd> 格式化并应用 · 自动括号/引号闭合与智能缩进</div>
+              </div>
+
+              <div id="diy-publish-box" class="diy-publish-box">
+                <mdui-text-field id="diy-name" variant="outlined" label="表盘名称 *" value="我的自由表盘" maxlength="24"></mdui-text-field>
+                <mdui-text-field id="diy-tags" variant="outlined" label="标签（逗号分隔，最多 5 个）" placeholder="如：极简, 指针, 霓虹" maxlength="64"></mdui-text-field>
+                <mdui-radio-group id="diy-vis" value="private">
+                  <mdui-radio value="private">仅推送到选中手表（私有，可用6位口令提取）</mdui-radio>
+                  <mdui-radio value="public">公开至 DIY 大厅并推送</mdui-radio>
+                </mdui-radio-group>
+                <label class="sw-label-row"><mdui-switch id="diy-allow-remix" checked></mdui-switch><span>允许社区基于此表盘复刻 / 二创</span></label>
+                <label class="sw-label-row"><mdui-switch id="diy-allow-web-dl" checked></mdui-switch><span>允许官网公开下载原包（关闭后仅限手表端安装，保护作品版权）</span></label>
+                <div id="diy-watch-checks" class="watch-check-list"></div>
+                <mdui-button id="diy-create-btn" variant="filled" style="height:46px;width:100%;">
+                  <span slot="icon" class="tovi-ic" data-icon="sparkles"></span>
+                  云端编译 4x 超采样表盘并推送
+                </mdui-button>
+              </div>
+            </div>
+
+            <!-- 4th Grid Column Dock when Desktop Split Code Mode is Active -->
+            <div id="diy-code-dock" class="diy-code-dock hidden"></div>
+          </div>
+          </div>
+
+          <!-- Studio Pane: Icon Pack -->
+          <div id="studio-pane-icon" class="studio-two-col hidden">
+            <div class="surface-panel" style="display:flex;flex-direction:column;gap:14px;">
+              <div class="studio-preview-row">
+                <div class="studio-canvas-frame">
+                  <canvas id="studio-icon-canvas" width="240" height="240"></canvas>
+                </div>
+                <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;">
+                  <div style="font-weight:700;font-size:15px;">应用图标九宫格编辑器 (14 槽位固件白名单)</div>
+                  <p class="section-sub" style="margin:0;">支持批量导入 PNG/JPG 或逐槽位微调底色、圆角、内边距与亮度/饱和度，自动生成真实 <code>IconInfo.txt</code>。</p>
+                  <input type="file" id="studio-icon-batch-raw" class="sr-file-input" accept="image/*" multiple />
+                  <input type="file" id="studio-icon-slot-raw" class="sr-file-input" accept="image/*" />
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <mdui-button id="studio-icon-batch-btn" variant="tonal" size="small">批量选图导入</mdui-button>
+                  </div>
+                  <div style="font-size:12px;font-weight:600;color:rgb(var(--mdui-color-on-surface-variant));">固件图标规格模板</div>
+                  <mdui-segmented-button-group id="studio-icon-tpl-seg" selects="single" value="Icon_600" full-width>
+                    <mdui-segmented-button value="Icon_600">Icon_600</mdui-segmented-button>
+                    <mdui-segmented-button value="Icon_37">Icon_37</mdui-segmented-button>
+                    <mdui-segmented-button value="none">仅原图</mdui-segmented-button>
+                  </mdui-segmented-button-group>
+                  <div style="font-size:12px;font-weight:600;color:rgb(var(--mdui-color-on-surface-variant));">裁剪遮罩形状</div>
+                  <mdui-segmented-button-group id="studio-icon-shape-seg" selects="single" value="squircle" full-width>
+                    <mdui-segmented-button value="squircle">超椭圆</mdui-segmented-button>
+                    <mdui-segmented-button value="circle">圆形</mdui-segmented-button>
+                    <mdui-segmented-button value="square">方形</mdui-segmented-button>
+                    <mdui-segmented-button value="raw">透明</mdui-segmented-button>
+                  </mdui-segmented-button-group>
+                </div>
+              </div>
+              <div class="studio-sliders-grid">
+                <label class="diy-prop-row"><span>圆角 (<b id="studio-icon-rad-val">28px</b>)</span><mdui-slider id="studio-icon-rad" min="0" max="60" value="28"></mdui-slider></label>
+                <label class="diy-prop-row"><span>内边距 (<b id="studio-icon-pad-val">10px</b>)</span><mdui-slider id="studio-icon-pad" min="0" max="36" value="10"></mdui-slider></label>
+                <label class="diy-prop-row"><span>描边宽 (<b id="studio-icon-bdw-val">2px</b>)</span><mdui-slider id="studio-icon-bdw" min="0" max="10" value="2"></mdui-slider></label>
+                <label class="diy-prop-row"><span>亮度 (<b id="studio-icon-bri-val">100%</b>)</span><mdui-slider id="studio-icon-bri" min="40" max="160" value="100"></mdui-slider></label>
+                <label class="diy-prop-row"><span>饱和度 (<b id="studio-icon-sat-val">100%</b>)</span><mdui-slider id="studio-icon-sat" min="0" max="180" value="100"></mdui-slider></label>
+              </div>
+              <div id="studio-icon-colors"></div>
+              <div id="studio-icon-slots-grid" class="icon-slots-grid"></div>
+            </div>
+            <div class="surface-panel" style="display:flex;flex-direction:column;gap:12px;">
+              <div class="studio-code-head">
+                <span style="font-weight:700;font-size:14px;">IconInfo + 槽位 JSON 配置</span>
+                <span id="studio-icon-status" class="diy-code-badge ok">就绪</span>
+              </div>
+              <textarea id="studio-icon-code" class="studio-code-area" spellcheck="false"></textarea>
+              <div class="btn-grid-2">
+                <mdui-button id="studio-icon-code-apply" variant="tonal" size="small">应用代码</mdui-button>
+                <mdui-button id="studio-icon-code-validate" variant="tonal" size="small">固件预校验</mdui-button>
+              </div>
+              <mdui-text-field id="studio-icon-name" variant="outlined" label="图标包名称 *" value="我的定制图标包" maxlength="24"></mdui-text-field>
+              <mdui-text-field id="studio-icon-tags" variant="outlined" label="标签（逗号分隔）" placeholder="如：图标, 像素风, 糖果" maxlength="64"></mdui-text-field>
+              <mdui-radio-group id="studio-icon-vis" value="public">
+                <mdui-radio value="public">公开发布到大厅并推送</mdui-radio>
+                <mdui-radio value="private">仅私有推送到选中手表</mdui-radio>
+              </mdui-radio-group>
+              <label class="sw-label-row"><mdui-switch id="studio-icon-remix" checked></mdui-switch><span>允许社区基于此图标包复刻</span></label>
+              <div id="studio-icon-watches" class="watch-check-list"></div>
+              <mdui-button id="studio-icon-pub-btn" variant="filled" style="height:44px;">编译图标包并发布</mdui-button>
+            </div>
+          </div>
+
+          <!-- Studio Pane: Wallpaper -->
+          <div id="studio-pane-wallpaper" class="studio-two-col hidden">
+            <div class="surface-panel" style="display:flex;flex-direction:column;gap:14px;">
+              <div class="studio-preview-row">
+                <div class="studio-canvas-frame">
+                  <canvas id="studio-wp-canvas" width="240" height="240"></canvas>
+                </div>
+                <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;">
+                  <div style="font-weight:700;font-size:15px;">高清壁纸编辑器 (YUV420 基线编码 + WallPaperInfo)</div>
+                  <p class="section-sub" style="margin:0;">支持 240×240 / 320×360 / 360×320 / 320×380 多种屏幕比例，自动叠加时间护眼遮罩与文字标签。</p>
+                  <input type="file" id="studio-wp-raw" class="sr-file-input" accept="image/*" />
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                    <mdui-button id="studio-wp-up-btn" variant="tonal" size="small">选择壁纸底图</mdui-button>
+                    <label class="sw-label-row"><mdui-switch id="studio-wp-overlay" checked></mdui-switch><span>手表时钟参考层</span></label>
+                  </div>
+                  <mdui-select id="studio-wp-size" variant="outlined" label="目标手表分辨率" value="240x240">
+                    <mdui-menu-item value="240x240">240×240 (标准方屏)</mdui-menu-item>
+                    <mdui-menu-item value="320x360">320×360 (竖宽屏)</mdui-menu-item>
+                    <mdui-menu-item value="360x320">360×320 (横宽屏)</mdui-menu-item>
+                    <mdui-menu-item value="320x380">320×380 (大竖屏)</mdui-menu-item>
+                  </mdui-select>
+                </div>
+              </div>
+              <div class="studio-sliders-grid">
+                <label class="diy-prop-row"><span>缩放 (<b id="studio-wp-zoom-val">100%</b>)</span><mdui-slider id="studio-wp-zoom" min="50" max="220" value="100"></mdui-slider></label>
+                <label class="diy-prop-row"><span>亮度 (<b id="studio-wp-bri-val">100%</b>)</span><mdui-slider id="studio-wp-bri" min="40" max="160" value="100"></mdui-slider></label>
+                <label class="diy-prop-row"><span>对比度 (<b id="studio-wp-con-val">100%</b>)</span><mdui-slider id="studio-wp-con" min="50" max="170" value="100"></mdui-slider></label>
+                <label class="diy-prop-row"><span>饱和度 (<b id="studio-wp-sat-val">100%</b>)</span><mdui-slider id="studio-wp-sat" min="0" max="180" value="100"></mdui-slider></label>
+                <label class="diy-prop-row"><span>暗角护眼 (<b id="studio-wp-vig-val">20%</b>)</span><mdui-slider id="studio-wp-vig" min="0" max="90" value="20"></mdui-slider></label>
+                <label class="diy-prop-row"><span>背景柔焦 (<b id="studio-wp-blur-val">0px</b>)</span><mdui-slider id="studio-wp-blur" min="0" max="16" value="0"></mdui-slider></label>
+              </div>
+              <mdui-text-field id="studio-wp-caption" variant="outlined" label="底部个性签名/角标文案 (可选)" maxlength="24"></mdui-text-field>
+              <div id="studio-wp-colors"></div>
+            </div>
+            <div class="surface-panel" style="display:flex;flex-direction:column;gap:12px;">
+              <div class="studio-code-head">
+                <span style="font-weight:700;font-size:14px;">WallPaperInfo JSON 参数</span>
+                <span id="studio-wp-status" class="diy-code-badge ok">就绪</span>
+              </div>
+              <textarea id="studio-wp-code" class="studio-code-area" spellcheck="false"></textarea>
+              <div class="btn-grid-2">
+                <mdui-button id="studio-wp-code-apply" variant="tonal" size="small">应用代码</mdui-button>
+                <mdui-button id="studio-wp-code-validate" variant="tonal" size="small">固件预校验</mdui-button>
+              </div>
+              <mdui-text-field id="studio-wp-name" variant="outlined" label="壁纸名称 *" value="我的个性壁纸" maxlength="24"></mdui-text-field>
+              <mdui-text-field id="studio-wp-tags" variant="outlined" label="标签（逗号分隔）" placeholder="如：二次元, 星空, 护眼" maxlength="64"></mdui-text-field>
+              <mdui-radio-group id="studio-wp-vis" value="public">
+                <mdui-radio value="public">公开发布到大厅并推送</mdui-radio>
+                <mdui-radio value="private">仅私有推送到选中手表</mdui-radio>
+              </mdui-radio-group>
+              <label class="sw-label-row"><mdui-switch id="studio-wp-remix" checked></mdui-switch><span>允许社区基于此壁纸复刻</span></label>
+              <div id="studio-wp-watches" class="watch-check-list"></div>
+              <mdui-button id="studio-wp-pub-btn" variant="filled" style="height:44px;">打包壁纸并发布</mdui-button>
+            </div>
+          </div>
+
+          <!-- Studio Pane: HeadFrame -->
+          <div id="studio-pane-headframe" class="studio-two-col hidden">
+            <div class="surface-panel" style="display:flex;flex-direction:column;gap:14px;">
+              <div class="studio-preview-row">
+                <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
+                  <div class="studio-canvas-frame">
+                    <canvas id="studio-hf-canvas" width="130" height="130"></canvas>
+                  </div>
+                  <div class="studio-canvas-frame">
+                    <canvas id="studio-hf-mini-canvas" width="88" height="88"></canvas>
+                  </div>
+                </div>
+                <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;">
+                  <div style="font-weight:700;font-size:15px;">微聊头像框工坊 (双尺寸 130×130 + 88×88 RGBA)</div>
+                  <p class="section-sub" style="margin:0;">支持纯矢量光环绘制或叠加透明贴纸素材，自动生成大小双规格头像框成品。</p>
+                  <input type="file" id="studio-hf-raw" class="sr-file-input" accept="image/png,image/*" />
+                  <div class="btn-grid-2">
+                    <mdui-button id="studio-hf-up-btn" variant="tonal" size="small">叠加贴纸</mdui-button>
+                    <mdui-button id="studio-hf-clr-img" variant="outlined" size="small">清除贴纸</mdui-button>
+                  </div>
+                  <mdui-segmented-button-group id="studio-hf-ring-seg" selects="single" value="double" full-width>
+                    <mdui-segmented-button value="solid">单环</mdui-segmented-button>
+                    <mdui-segmented-button value="double">双环</mdui-segmented-button>
+                    <mdui-segmented-button value="dashed">虚线</mdui-segmented-button>
+                    <mdui-segmented-button value="none">贴纸</mdui-segmented-button>
+                  </mdui-segmented-button-group>
+                </div>
+              </div>
+              <div class="studio-sliders-grid">
+                <label class="diy-prop-row"><span>边框粗细 (<b id="studio-hf-rw-val">6px</b>)</span><mdui-slider id="studio-hf-rw" min="2" max="18" value="6"></mdui-slider></label>
+                <label class="diy-prop-row"><span>外发光 (<b id="studio-hf-glow-val">6px</b>)</span><mdui-slider id="studio-hf-glow" min="0" max="18" value="6"></mdui-slider></label>
+                <label class="diy-prop-row"><span>贴纸缩放 (<b id="studio-hf-scale-val">100%</b>)</span><mdui-slider id="studio-hf-scale" min="40" max="160" value="100"></mdui-slider></label>
+                <label class="diy-prop-row"><span>旋转角度 (<b id="studio-hf-rot-val">0°</b>)</span><mdui-slider id="studio-hf-rot" min="-180" max="180" value="0"></mdui-slider></label>
+              </div>
+              <mdui-text-field id="studio-hf-badge" variant="outlined" label="角标徽章文字 (如 VIP / ★)" maxlength="6"></mdui-text-field>
+              <div id="studio-hf-colors"></div>
+            </div>
+            <div class="surface-panel" style="display:flex;flex-direction:column;gap:12px;">
+              <div class="studio-code-head">
+                <span style="font-weight:700;font-size:14px;">头像框 JSON 参数</span>
+                <span id="studio-hf-status" class="diy-code-badge ok">就绪</span>
+              </div>
+              <textarea id="studio-hf-code" class="studio-code-area" spellcheck="false"></textarea>
+              <div class="btn-grid-2">
+                <mdui-button id="studio-hf-code-apply" variant="tonal" size="small">应用代码</mdui-button>
+                <mdui-button id="studio-hf-code-validate" variant="tonal" size="small">固件预校验</mdui-button>
+              </div>
+              <mdui-text-field id="studio-hf-name" variant="outlined" label="头像框名称 *" value="我的炫彩头像框" maxlength="24"></mdui-text-field>
+              <mdui-text-field id="studio-hf-tags" variant="outlined" label="标签（逗号分隔）" placeholder="如：头像框, 渐变, 可爱" maxlength="64"></mdui-text-field>
+              <mdui-radio-group id="studio-hf-vis" value="public">
+                <mdui-radio value="public">公开发布到大厅并推送</mdui-radio>
+                <mdui-radio value="private">仅私有推送到选中手表</mdui-radio>
+              </mdui-radio-group>
+              <label class="sw-label-row"><mdui-switch id="studio-hf-remix" checked></mdui-switch><span>允许社区基于此头像框复刻</span></label>
+              <div id="studio-hf-watches" class="watch-check-list"></div>
+              <mdui-button id="studio-hf-pub-btn" variant="filled" style="height:44px;">打包头像框并发布</mdui-button>
+            </div>
+          </div>
+
+          <!-- Studio Pane: Personal Theme Combo -->
+          <div id="studio-pane-combo" class="studio-two-col hidden">
+            <div class="surface-panel" style="display:flex;flex-direction:column;gap:14px;">
+              <div style="font-weight:700;font-size:15px;">个人整套主题混搭套装（2 ~ 5 个不同品类作品）</div>
+              <p class="section-sub" style="margin:0;">从我的作品或公共大厅挑选表盘、图标、壁纸、字体、头像框等组件自由搭配，手表支持一键整套顺次安装并自动跳过不兼容部件。</p>
+              <div id="studio-combo-selected" class="combo-sel-row"></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <mdui-segmented-button-group id="studio-combo-src-seg" selects="single" value="mine">
+                  <mdui-segmented-button value="mine">我的作品</mdui-segmented-button>
+                  <mdui-segmented-button value="public">公共大厅</mdui-segmented-button>
+                </mdui-segmented-button-group>
+                <mdui-text-field id="studio-combo-search" variant="outlined" clearable placeholder="筛选候选作品..." style="flex:1;min-width:180px;"></mdui-text-field>
+              </div>
+              <div id="studio-combo-pool" class="combo-pool-grid"></div>
+            </div>
+            <div class="surface-panel" style="display:flex;flex-direction:column;gap:12px;">
+              <div class="studio-code-head">
+                <span style="font-weight:700;font-size:14px;">套装 parts[] 结构 JSON</span>
+                <span id="studio-combo-status" class="diy-code-badge ok">就绪</span>
+              </div>
+              <textarea id="studio-combo-code" class="studio-code-area" spellcheck="false"></textarea>
+              <div class="btn-grid-2">
+                <mdui-button id="studio-combo-code-apply" variant="tonal" size="small">应用代码</mdui-button>
+                <mdui-button id="studio-combo-code-validate" variant="tonal" size="small">检查套装合法性</mdui-button>
+              </div>
+              <mdui-text-field id="studio-combo-name" variant="outlined" label="套装名称 *" value="我的专属主题套装" maxlength="24"></mdui-text-field>
+              <mdui-text-field id="studio-combo-desc" variant="outlined" label="套装简介（可选）" maxlength="100"></mdui-text-field>
+              <mdui-text-field id="studio-combo-tags" variant="outlined" label="标签（逗号分隔）" placeholder="如：套装, 国风, 日系" maxlength="64"></mdui-text-field>
+              <mdui-radio-group id="studio-combo-vis" value="public">
+                <mdui-radio value="public">公开发布到大厅并推送</mdui-radio>
+                <mdui-radio value="private">仅私有推送到选中手表</mdui-radio>
+              </mdui-radio-group>
+              <label class="sw-label-row"><mdui-switch id="studio-combo-remix" checked></mdui-switch><span>允许社区基于此套装复刻</span></label>
+              <div id="studio-combo-watches" class="watch-check-list"></div>
+              <mdui-button id="studio-combo-pub-btn" variant="filled" style="height:44px;">发布主题套装</mdui-button>
+            </div>
+          </div>
+        </div>
+
+        <!-- View: Upload & Firmware Validator -->
+        <div id="view-upload" class="view-pane hidden">
+          <div class="section-header">
+            <div>
+              <h2>发布与更新中心</h2>
+              <p class="section-sub">支持上传主题资源、RPK 快应用及已上架作品迭代更新；提交前须同意平台分发管理办法</p>
+            </div>
+            <mdui-button variant="text" data-open-terms="1">
+              <span slot="icon" class="tovi-ic" data-icon="document"></span>
+              查看上传分发管理办法
+            </mdui-button>
+          </div>
+
+          <mdui-segmented-button-group id="up-mode-tabs" selects="single" value="theme" style="margin-bottom:16px;">
+            <mdui-segmented-button value="theme">上传主题资源</mdui-segmented-button>
+            <mdui-segmented-button value="rpk">上传 RPK 快应用</mdui-segmented-button>
+            <mdui-segmented-button value="update">更新已有作品</mdui-segmented-button>
+          </mdui-segmented-button-group>
+
+          <div id="up-pane-theme">
+          <div class="two-col">
+            <div class="surface-panel">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div class="panel-step-title" style="margin:0;">1. 选择资源类型</div>
+                <mdui-button id="up-guide-link" variant="text" size="small">
+                  <span slot="icon" class="tovi-ic" data-icon="help"></span>
+                  查看兼容与校验规范
+                </mdui-button>
+              </div>
+              <mdui-segmented-button-group id="up-kind-group" selects="single" value="font">
+                <mdui-segmented-button value="font">字体</mdui-segmented-button>
+                <mdui-segmented-button value="dial">表盘</mdui-segmented-button>
+                <mdui-segmented-button value="icon">图标</mdui-segmented-button>
+                <mdui-segmented-button value="headframe">头像框</mdui-segmented-button>
+                <mdui-segmented-button value="wallpaper">壁纸</mdui-segmented-button>
+                <mdui-segmented-button value="personal_bg">个人中心背景</mdui-segmented-button>
+              </mdui-segmented-button-group>
+
+              <div id="up-hint-banner" class="hint-banner">
+                <span data-icon="verified" data-icon-size="20" style="flex-shrink:0;margin-top:2px;"></span>
+                <span id="up-hint-text"></span>
+              </div>
+
+              <input type="file" id="up-file-raw" class="sr-file-input" />
+              <div id="up-dropzone" class="md3-dropzone" tabindex="0">
+                <span id="up-dz-icon" data-icon="upload_file" data-icon-size="38" style="color:rgb(var(--mdui-color-primary))"></span>
+                <img id="up-dz-preview" class="dropzone-preview-img hidden" alt="预览" />
+                <div id="up-dz-title" style="font-size:15px;font-weight:600;">点击或拖拽文件到此区域</div>
+                <div id="up-dz-sub" style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));">支持纯手工标准校验</div>
+              </div>
+
+              <mdui-text-field id="up-name" variant="outlined" label="作品名称 *" maxlength="24" placeholder="给你的作品起个名字"></mdui-text-field>
+              <mdui-text-field id="up-author" variant="outlined" label="作品作者（仅署名作品，不更改发布者昵称）" maxlength="24" placeholder="留空默认与发布者昵称一致"></mdui-text-field>
+              <mdui-text-field id="up-desc" variant="outlined" label="简介说明（可选）" maxlength="120" placeholder="简短描述特点或适配建议"></mdui-text-field>
+
+              <div id="up-links-editor" class="rel-links-panel"></div>
+
+              <div id="up-inspect-box" class="up-inspect-box hidden">
+                <div class="panel-step-title">包内切图与规范预检</div>
+                <div id="up-inspect-checks" class="check-report"></div>
+                <div id="up-inspect-sprites" class="sprite-grid"></div>
+              </div>
+            </div>
+
+            <div class="surface-panel">
+              <div class="panel-step-title">2. 发布渠道与目标手表</div>
+              <mdui-radio-group id="up-vis" value="private">
+                <mdui-radio value="private">仅发送到我的绑定手表（私有通道，公共大厅不可见）</mdui-radio>
+                <mdui-radio value="public">发布到公共频道（校验通过后所有人可见）</mdui-radio>
+              </mdui-radio-group>
+
+              <div style="font-size:13px;font-weight:600;margin-top:4px;">勾选同时推送到哪些已绑定手表：</div>
+              <div id="up-watch-checks" class="watch-check-list"></div>
+
+              <div style="padding:12px 14px;border-radius:14px;background:rgb(var(--mdui-color-surface-container));display:flex;flex-direction:column;gap:8px;">
+                <div style="font-size:13.5px;font-weight:700;">Credit 积分定价（可选，0 为免费）</div>
+                <mdui-text-field id="up-credit-price" variant="outlined" type="number" min="0" max="50" value="0" label="兑换所需 Credit（0 = 免费上架）"></mdui-text-field>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <mdui-chip data-up-price-chip="1" data-price="0">免费 (0)</mdui-chip>
+                  <mdui-chip data-up-price-chip="1" data-price="10">10 Credit</mdui-chip>
+                  <mdui-chip data-up-price-chip="1" data-price="25">25 Credit</mdui-chip>
+                  <mdui-chip data-up-price-chip="1" data-price="50">50 Credit</mdui-chip>
+                  <mdui-chip id="up-credit-chip-100" class="hidden" data-up-price-chip="1" data-price="100">100 Credit（认证专享）</mdui-chip>
+                </div>
+                <div id="up-credit-cap-hint" style="font-size:11.5px;color:rgb(var(--mdui-color-on-surface-variant));">普通创作者定价范围：免费（0）或 1 ~ 50 Credit（认证创作者最高 100 Credit）</div>
+              </div>
+
+              <label class="sw-label-row" style="margin-top:4px;"><mdui-switch id="up-allow-web-dl" checked></mdui-switch><span>允许官网公开下载原 ZIP 包（关闭后官网不提供下载链接，仅限手表端安装）</span></label>
+              <label class="sw-label-row" style="margin-top:4px;"><mdui-switch id="up-beta-enable"></mdui-switch><span>先发灰度内测版（仅凭内测码或白名单手表可见，测完后可在详情页一键转正公开）</span></label>
+              <div id="up-beta-wl-wrap" class="hidden" style="padding:10px 12px;border-radius:12px;background:rgb(var(--mdui-color-surface-container));display:flex;flex-direction:column;gap:6px;">
+                <div style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));">发布后将自动生成 8 位专属内测邀请码；也可预先填写允许抢先体验的手表令牌（空格或逗号分隔，选填）：</div>
+                <mdui-text-field id="up-beta-whitelist" variant="outlined" label="内测白名单手表令牌（选填）" placeholder="例如 AB12CD34, EF56GH78" maxlength="320"></mdui-text-field>
+              </div>
+
+              <div class="tp-terms-row">
+                <mdui-checkbox id="up-terms-check">我已完整阅读并同意</mdui-checkbox>
+                <a href="javascript:void(0)" class="tp-terms-link" data-open-terms="1">《Tovi Play 主题与应用上传分发管理办法》</a>
+              </div>
+
+              <mdui-linear-progress id="up-progress" class="hidden" value="0" max="100"></mdui-linear-progress>
+              <mdui-button id="up-submit-btn" variant="filled" style="height:46px">
+                <span slot="icon" class="tovi-ic" data-icon="rocket"></span>
+                开始固件校验并上传
+              </mdui-button>
+
+              <div id="up-checks-panel" class="hidden">
+                <div style="font-size:14px;font-weight:600;margin-bottom:8px;">固件校验报告</div>
+                <div id="up-checks-list" class="check-report"></div>
+              </div>
+            </div>
+          </div>
+          </div>
+
+          <!-- Upload Pane 2: New RPK App -->
+          <div id="up-pane-rpk" class="hidden">
+            <div class="two-col">
+              <div class="surface-panel">
+                <div class="panel-step-title">1. 上传 .rpk 安装包（最大 25MB）</div>
+                <input type="file" id="rpk-file-raw" accept=".rpk,.zip" class="sr-file-input" />
+                <div id="rpk-dz" class="md3-dropzone" tabindex="0">
+                  <span data-icon="apps" data-icon-size="36" style="color:rgb(var(--mdui-color-primary))"></span>
+                  <div id="rpk-dz-title" style="font-size:15px;font-weight:600;">点击或拖拽 .rpk 安装包到此区域</div>
+                  <div id="rpk-dz-sub" style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));">自动解析 manifest.json、提取图标与权限并执行静态安全扫描</div>
+                </div>
+                <div id="rpk-inspect-summary" class="tp-inspect-summary hidden"></div>
+                <mdui-text-field id="rpk-up-name" variant="outlined" label="应用名称 *" maxlength="32" placeholder="自动读取自 manifest.json，可微调"></mdui-text-field>
+                <mdui-text-field id="rpk-up-author" variant="outlined" label="应用作者（仅署名作品，不更改发布者昵称）" maxlength="24" placeholder="自动填入您的昵称，修改仅影响作品作者署名"></mdui-text-field>
+                <mdui-select id="rpk-up-cat" variant="outlined" value="tool" label="应用分类">
+                  <mdui-menu-item value="tool">工具实用</mdui-menu-item>
+                  <mdui-menu-item value="social">社交通讯</mdui-menu-item>
+                  <mdui-menu-item value="study">学习阅读</mdui-menu-item>
+                  <mdui-menu-item value="game">休闲游戏</mdui-menu-item>
+                  <mdui-menu-item value="media">影音娱乐</mdui-menu-item>
+                  <mdui-menu-item value="system">系统增强</mdui-menu-item>
+                </mdui-select>
+                <mdui-text-field id="rpk-up-desc" variant="outlined" rows="3" label="应用简介" maxlength="400" placeholder="说明核心功能、适配分辨率与使用注意事项"></mdui-text-field>
+                <mdui-text-field id="rpk-up-changelog" variant="outlined" label="首发/版本说明" maxlength="300" placeholder="例如：v1.0.0 首发版本"></mdui-text-field>
+                <div id="rpk-links-editor" class="rel-links-panel"></div>
+              </div>
+
+              <div class="surface-panel">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <div class="panel-step-title" style="margin:0;">2. 自定义预览图（最多 10 张）</div>
+                  <mdui-button id="rpk-prev-add-btn" variant="tonal" size="small">
+                    <span slot="icon" class="tovi-ic" data-icon="upload_img"></span>
+                    添加截图
+                  </mdui-button>
+                </div>
+                <input type="file" id="rpk-prev-raw" accept="image/*" multiple class="sr-file-input" />
+                <div id="rpk-prev-count" style="font-size:12.5px;opacity:.75;">0 / 10 张（可拖拽调整顺序）</div>
+                <div id="rpk-prev-grid" class="tp-up-prev-grid"></div>
+                <div style="padding:12px 14px;border-radius:14px;background:rgb(var(--mdui-color-surface-container));display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+                  <div style="font-size:13.5px;font-weight:700;">Credit 积分定价（可选，0 为免费）</div>
+                  <mdui-text-field id="rpk-credit-price" variant="outlined" type="number" min="0" max="50" value="0" label="兑换所需 Credit（0 = 免费上架）"></mdui-text-field>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <mdui-chip data-rpk-price-chip="1" data-price="0">免费 (0)</mdui-chip>
+                    <mdui-chip data-rpk-price-chip="1" data-price="10">10 Credit</mdui-chip>
+                    <mdui-chip data-rpk-price-chip="1" data-price="25">25 Credit</mdui-chip>
+                    <mdui-chip data-rpk-price-chip="1" data-price="50">50 Credit</mdui-chip>
+                    <mdui-chip id="rpk-credit-chip-100" class="hidden" data-rpk-price-chip="1" data-price="100">100 Credit（认证专享）</mdui-chip>
+                  </div>
+                  <div id="rpk-credit-cap-hint" style="font-size:11.5px;color:rgb(var(--mdui-color-on-surface-variant));">普通创作者定价范围：免费（0）或 1 ~ 50 Credit（认证创作者最高 100 Credit）</div>
+                </div>
+                <label class="sw-label-row" style="margin-top:8px;"><mdui-switch id="rpk-allow-web-dl" checked></mdui-switch><span>允许官网公开下载 .rpk 安装包（关闭后官网不提供任何下载链接，保护开发者权益）</span></label>
+                <label class="sw-label-row" style="margin-top:4px;"><mdui-switch id="rpk-allow-hist-dl" checked></mdui-switch><span>公开历史版本下载（关闭后用户仍可浏览历史版本清单，但无法进入任意历史版本详情获取下载）</span></label>
+                <label class="sw-label-row" style="margin-top:4px;"><mdui-switch id="rpk-beta-enable"></mdui-switch><span>先发灰度内测版（仅凭内测码或白名单手表可见，避免未充分测试导致差评，测完一键转正）</span></label>
+                <div id="rpk-beta-wl-wrap" class="hidden" style="padding:10px 12px;border-radius:12px;background:rgb(var(--mdui-color-surface-container));display:flex;flex-direction:column;gap:6px;">
+                  <div style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));">提交上线后自动生成 8 位内测码，也可提前填入白名单测试手表令牌（选填）：</div>
+                  <mdui-text-field id="rpk-beta-whitelist" variant="outlined" label="内测白名单手表令牌（选填）" placeholder="例如 AB12CD34, EF56GH78" maxlength="320"></mdui-text-field>
+                </div>
+                <div class="tp-info-callout">审核规则：新提交的 RPK 将经过静态扫描与 AI 安全预检，随后进入管理后台人工审核通过后公开上架。</div>
+                <div class="tp-terms-row">
+                  <mdui-checkbox id="up-rpk-terms-check">我已完整阅读并同意</mdui-checkbox>
+                  <a href="javascript:void(0)" class="tp-terms-link" data-open-terms="1">《Tovi Play 主题与应用上传分发管理办法》</a>
+                </div>
+                <mdui-button id="rpk-up-submit-btn" variant="filled" style="height:46px;">
+                  <span slot="icon" class="tovi-ic" data-icon="rocket"></span>
+                  提交安全预检并送审
+                </mdui-button>
+                <div id="rpk-up-result" class="hidden"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Upload Pane 3: Update Existing Published Theme or RPK -->
+          <div id="up-pane-update" class="hidden">
+            <div class="two-col">
+              <div class="surface-panel">
+                <div class="panel-step-title">1. 选择要迭代更新的已上架作品</div>
+                <mdui-segmented-button-group id="upd-kind-tabs" selects="single" value="rpk" full-width>
+                  <mdui-segmented-button value="rpk">我的已上架 RPK 应用</mdui-segmented-button>
+                  <mdui-segmented-button value="theme">我的已上架主题作品</mdui-segmented-button>
+                </mdui-segmented-button-group>
+                <div id="upd-target-list" class="tp-upd-list"></div>
+              </div>
+              <div class="surface-panel">
+                <div class="panel-step-title">2. 上传新版文件并触发 AI 多历史版本复审</div>
+                <input type="file" id="upd-file-raw" class="sr-file-input" />
+                <mdui-button id="upd-file-btn" variant="tonal">
+                  <span slot="icon" class="tovi-ic" data-icon="upload_file"></span>
+                  <span id="upd-file-lbl">点击选择新版安装包</span>
+                </mdui-button>
+                <mdui-text-field id="upd-name" variant="outlined" label="作品名称" maxlength="32"></mdui-text-field>
+                <mdui-text-field id="upd-desc" variant="outlined" rows="2" label="作品简介（可选更新）" maxlength="400"></mdui-text-field>
+                <mdui-text-field id="upd-changelog" variant="outlined" rows="2" label="本次更新日志 *" maxlength="300" placeholder="说明本次修复或新增的功能"></mdui-text-field>
+                <div id="upd-links-editor" class="rel-links-panel"></div>
+                <label class="sw-label-row" style="margin-top:4px;"><mdui-switch id="upd-allow-web-dl" checked></mdui-switch><span>允许官网公开下载原包（关闭后官网不提供任何公开下载链接）</span></label>
+                <label class="sw-label-row" style="margin-top:4px;" id="upd-hist-dl-row"><mdui-switch id="upd-allow-hist-dl" checked></mdui-switch><span>公开历史版本下载（仅 RPK 生效；关闭后用户无法进入历史版本详情下载）</span></label>
+                <div class="tp-info-callout">自动复审机制：更新已有作品无需等待人工排队，将自动与近 3 个历史版本对比并由 AI 安全复审；判定安全即刻放行上线，若存在风险将自动隔离并留痕供管理员复核。</div>
+                <div class="tp-terms-row">
+                  <mdui-checkbox id="up-upd-terms-check">我已完整阅读并同意</mdui-checkbox>
+                  <a href="javascript:void(0)" class="tp-terms-link" data-open-terms="1">《Tovi Play 主题与应用上传分发管理办法》</a>
+                </div>
+                <mdui-button id="upd-submit-btn" variant="filled" style="height:46px;">
+                  <span slot="icon" class="tovi-ic" data-icon="shield_check"></span>
+                  提交更新并执行 AI 对比复审
+                </mdui-button>
+                <div id="upd-result-box" class="hidden"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- View: Messages & Following Feed -->
+        <div id="view-messages" class="view-pane hidden">
+          <div class="section-header">
+            <div>
+              <h2>消息与关注动态</h2>
+              <p class="section-sub">实时接收关注作者发布的新作品、评论回复、点赞与新增粉丝提醒</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <mdui-button id="msg-open-cfb-inbox-btn" variant="outlined">
+                <span slot="icon" class="tovi-ic" data-icon="bubble"></span>
+                创作者反馈箱
+              </mdui-button>
+              <mdui-button id="msg-mark-read-btn" variant="tonal">
+                <span slot="icon" class="tovi-ic" data-icon="check"></span>
+                全部标为已读
+              </mdui-button>
+            </div>
+          </div>
+          <div id="msg-filter-chips" class="chip-strip">
+            <mdui-chip selectable selected data-msg-cat="all">全部消息</mdui-chip>
+            <mdui-chip selectable data-msg-cat="safety">安全通知</mdui-chip>
+            <mdui-chip selectable data-msg-cat="new_work">关注新作</mdui-chip>
+            <mdui-chip selectable data-msg-cat="interact">获赞与评论</mdui-chip>
+            <mdui-chip selectable data-msg-cat="follow">新增粉丝</mdui-chip>
+          </div>
+          <div id="msg-ann-subhead" class="msg-ann-subhead hidden">
+            <mdui-button id="msg-ann-back" variant="text" size="small">
+              <span slot="icon" class="tovi-ic" data-icon="chevron_left"></span>
+              返回消息列表
+            </mdui-button>
+            <span class="msg-ann-subhead-title">Tovi工作室 · 全部更新公告</span>
+          </div>
+          <div id="msg-list" class="msg-list"></div>
+        </div>
+
+        <!-- View: Personal Center (Social Creator Home) -->
+        <div id="view-profile" class="view-pane hidden">
+          <div id="my-creator-hero"></div>
+          <div id="my-checkin-cal-host"></div>
+          <mdui-segmented-button-group id="prof-social-tabs" selects="single" value="works" style="margin-bottom:16px;">
+            <mdui-segmented-button id="prof-tab-works" value="works">作品</mdui-segmented-button>
+            <mdui-segmented-button id="prof-tab-following" value="following">关注</mdui-segmented-button>
+            <mdui-segmented-button id="prof-tab-followers" value="followers">粉丝</mdui-segmented-button>
+          </mdui-segmented-button-group>
+          <div id="prof-social-content"></div>
+        </div>
+
+        <!-- View: Public Author Homepage -->
+        <div id="view-author" class="view-pane hidden">
+          <div style="margin-bottom:12px;">
+            <mdui-button id="author-back-btn" variant="text">
+              <span slot="icon" class="tovi-ic" data-icon="chevron_left"></span>
+              返回大厅
+            </mdui-button>
+          </div>
+          <div id="auth-creator-hero"></div>
+          <mdui-segmented-button-group id="auth-social-tabs" selects="single" value="works" style="margin-bottom:16px;">
+            <mdui-segmented-button id="auth-tab-works" value="works">Ta 的作品</mdui-segmented-button>
+            <mdui-segmented-button id="auth-tab-following" value="following">关注</mdui-segmented-button>
+            <mdui-segmented-button id="auth-tab-followers" value="followers">粉丝</mdui-segmented-button>
+          </mdui-segmented-button-group>
+          <div id="auth-social-content"></div>
+        </div>
+
+        <!-- View: Full-Page Sectioned MD3 Credit & Creator Hub -->
+        <div id="view-credits" class="view-pane hidden">
+          <div class="section-header">
+            <div>
+              <h2>Credit 积分与创作者中心</h2>
+              <p class="section-sub">分板块高效管理 Credit 签到活动、创作者流量与激励数据、永久已解锁作品及完整流水账单</p>
+            </div>
+          </div>
+          <div id="credits-dashboard-host"></div>
+        </div>
+
+        <!-- View: Unified PRC Legal Center -->
+        <div id="view-legal" class="view-pane hidden">
+          <div class="section-header">
+            <div>
+              <h2>法律条款与合规中心</h2>
+              <p class="section-sub">依据中华人民共和国现行法律法规编制，统一公示 Tovi Play 全部有效协议与保护政策（版本 v5.2.0）</p>
+            </div>
+          </div>
+          <div id="legal-center-host"></div>
+        </div>
+
+        <!-- View: Level-1 Hub -> Level-2 Focused Settings -->
+        <div id="view-settings" class="view-pane hidden">
+          <div class="section-header">
+            <div>
+              <h2>设置中心</h2>
+              <p class="section-sub">选择下方板块进入对应二级设置页，界面清晰不堆叠</p>
+            </div>
+            <mdui-button id="prof-preview-home-btn" variant="tonal">
+              <span slot="icon" class="tovi-ic" data-icon="user"></span>
+              预览我的主页
+            </mdui-button>
+          </div>
+
+          <!-- Level 1 Settings Category Hub -->
+          <div id="settings-l1-hub" class="tp-set-hub-grid"></div>
+
+          <!-- Level 2 Focused Setting Page -->
+          <div id="settings-l2-stage" class="hidden">
+            <div class="tp-l2-bar">
+              <mdui-button id="settings-l2-back" variant="tonal" size="small">
+                <span slot="icon" class="tovi-ic" data-icon="chevron_left"></span>
+                返回设置中心
+              </mdui-button>
+              <div>
+                <div id="settings-l2-title" class="tp-l2-title">设置</div>
+                <div id="settings-l2-sub" class="tp-l2-sub"></div>
+              </div>
+            </div>
+            <div class="settings-shell tp-l2-shell">
+              <nav id="settings-nav-list" class="settings-nav hidden" aria-label="设置板块">
+              <button type="button" class="settings-nav-item active" data-set-sec="account">
+                <span class="tovi-ic" data-icon="user"></span>
+                <span>资料与隐私</span>
+              </button>
+              <button type="button" class="settings-nav-item" data-set-sec="appearance">
+                <span class="tovi-ic" data-icon="palette"></span>
+                <span>外观与体验</span>
+              </button>
+              <button type="button" class="settings-nav-item" data-set-sec="security">
+                <span class="tovi-ic" data-icon="shield_check"></span>
+                <span>安全与设备</span>
+              </button>
+              <button type="button" class="settings-nav-item" data-set-sec="watches">
+                <span class="tovi-ic" data-icon="watch"></span>
+                <span>我的手表</span>
+              </button>
+              <button type="button" class="settings-nav-item" data-set-sec="client">
+                <span class="tovi-ic" data-icon="download"></span>
+                <span>数据与客户端</span>
+              </button>
+            </nav>
+
+            <div class="settings-content">
+              <!-- Section 1: Account, Cover & Privacy -->
+              <div id="set-sec-account" class="settings-sec">
+                <div class="profile-grid">
+                  <div class="surface-panel">
+                    <div style="display:flex;align-items:center;gap:14px;">
+                      <div class="prof-avatar-box tovi-av-framed">
+                        <img id="prof-avatar-img" class="hidden" alt="头像" />
+                        <span id="prof-avatar-ph" class="tovi-ic" data-icon="user" data-icon-size="36"></span>
+                        <img id="prof-hf-ov" class="tovi-hf-ov hidden" alt="" />
+                      </div>
+                      <div style="display:flex;flex-direction:column;gap:8px;">
+                        <div style="font-size:16px;font-weight:700;" id="prof-display-name">未设置昵称</div>
+                        <div id="prof-watch-tok" style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));">绑定识别码：--</div>
+                        <input type="file" id="prof-avatar-raw" class="sr-file-input" accept="image/*" />
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                          <mdui-button id="prof-avatar-btn" variant="tonal" size="small">
+                            <span slot="icon" class="tovi-ic" data-icon="upload_img"></span>
+                            更换头像 (双云同步)
+                          </mdui-button>
+                          <mdui-button id="prof-hf-btn" variant="outlined" size="small">
+                            <span slot="icon" class="tovi-ic" data-icon="spark"></span>
+                            佩戴头像框
+                          </mdui-button>
+                        </div>
+                      </div>
+                    </div>
+                    <mdui-text-field id="prof-nickname" variant="outlined" label="创作者昵称（上传/评论展示）" maxlength="20" placeholder="例如：腕间设计师"></mdui-text-field>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                      <mdui-text-field id="prof-bio" variant="outlined" label="个人简介 / 签名（支持表情，全站主页可见）" maxlength="80" placeholder="介绍一下你的表盘与字体风格..." style="flex:1;"></mdui-text-field>
+                      <button type="button" id="prof-bio-emoji-btn" class="tovi-emoji-trigger" title="插入 Google Noto 表情"><img src="/assets/emoji/e05.png" alt="表情" /></button>
+                    </div>
+                    <div style="border-top:1px solid rgba(var(--mdui-color-outline-variant),0.45);padding-top:8px;">
+                      <div style="font-size:13.5px;font-weight:700;margin-bottom:4px;">主页社交隐私权限</div>
+                      <div class="settings-toggle-row">
+                        <div>
+                          <div style="font-size:13.5px;font-weight:600;">公开我的关注列表</div>
+                          <div style="font-size:11.5px;color:rgb(var(--mdui-color-on-surface-variant));">默认关闭：关闭时仅自己可在主页查看我关注了谁</div>
+                        </div>
+                        <mdui-switch id="prof-show-following-sw"></mdui-switch>
+                      </div>
+                      <div class="settings-toggle-row">
+                        <div>
+                          <div style="font-size:13.5px;font-weight:600;">公开我的粉丝列表</div>
+                          <div style="font-size:11.5px;color:rgb(var(--mdui-color-on-surface-variant));">默认开启：关闭后访客仅能看见粉丝总数</div>
+                        </div>
+                        <mdui-switch id="prof-show-followers-sw" checked></mdui-switch>
+                      </div>
+                    </div>
+                    <mdui-button id="prof-save-nick-btn" variant="filled">
+                      <span slot="icon" class="tovi-ic" data-icon="check"></span>
+                      保存资料与隐私设置
+                    </mdui-button>
+                    <div style="display:flex;flex-direction:column;gap:10px;padding-top:10px;border-top:1px solid rgba(var(--mdui-color-outline-variant),0.45);">
+                      <mdui-button id="prof-logout-btn" variant="outlined">
+                        <span slot="icon" class="tovi-ic" data-icon="logout"></span>
+                        退出当前手表登录
+                      </mdui-button>
+                    </div>
+                  </div>
+
+                  <div class="surface-panel">
+                    <div style="font-size:16px;font-weight:700;">作者主页专属背景（全站访客可见）</div>
+                    <p class="section-sub">选择官方渐变或上传图片（<=2MB），进入你个人主页的访客将看到此专属封面</p>
+                    <div id="cover-preview-box" class="creator-cover cover-preset-sunset" style="border-radius:16px;"></div>
+                    <div style="font-size:12px;font-weight:600;">渐变主题预设</div>
+                    <div id="cover-preset-strip" class="preset-strip">
+                      <button type="button" class="preset-swatch cover-preset-sunset" data-cover-preset="sunset" title="落日朱红"></button>
+                      <button type="button" class="preset-swatch cover-preset-aurora" data-cover-preset="aurora" title="极光青碧"></button>
+                      <button type="button" class="preset-swatch cover-preset-midnight" data-cover-preset="midnight" title="午夜深蓝"></button>
+                      <button type="button" class="preset-swatch cover-preset-sakura" data-cover-preset="sakura" title="樱花粉紫"></button>
+                      <button type="button" class="preset-swatch cover-preset-forest" data-cover-preset="forest" title="森系琥珀"></button>
+                    </div>
+                    <input type="file" id="prof-cover-raw" class="sr-file-input" accept="image/*" />
+                    <div class="btn-grid-2">
+                      <mdui-button id="prof-cover-upload-btn" variant="tonal">
+                        <span slot="icon" class="tovi-ic" data-icon="image"></span>
+                        上传封面图
+                      </mdui-button>
+                      <mdui-button id="prof-cover-clear-btn" variant="outlined">恢复渐变</mdui-button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Section 2: Web Global Background & Preferences (Zero Native Controls) -->
+              <div id="set-sec-appearance" class="settings-sec hidden">
+                <div id="v1-switch-v2-card" class="surface-panel hidden" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:linear-gradient(135deg,rgba(1,135,95,0.10),rgba(0,113,227,0.06));border:1px solid rgba(1,135,95,0.28);">
+                  <div>
+                    <div style="font-size:15.5px;font-weight:700;">体验全新 Tovi Play 2.0（大师版 · 灰度体验）</div>
+                    <div style="font-size:12.5px;color:rgb(var(--mdui-color-on-surface-variant));margin-top:3px;">你已获得新版 2.0 体验资格：手机/平板原生手感 + 极简高定 UI，共享当前登录态与手表数据，随时可一键切回经典旧版。</div>
+                  </div>
+                  <mdui-button id="v1-switch-v2-btn" variant="filled" style="background:#01875F;color:#fff;">一键切换至新版 2.0</mdui-button>
+                </div>
+                <div class="two-col">
+                  <div class="surface-panel">
+                    <div style="font-size:16px;font-weight:700;">网页端全局背景定制（云端跨设备同步）</div>
+                    <mdui-segmented-button-group id="web-bg-mode-seg" selects="single" value="none" full-width>
+                      <mdui-segmented-button value="none">默认</mdui-segmented-button>
+                      <mdui-segmented-button value="preset">极光</mdui-segmented-button>
+                      <mdui-segmented-button value="color">纯色</mdui-segmented-button>
+                      <mdui-segmented-button value="image">图片</mdui-segmented-button>
+                    </mdui-segmented-button-group>
+                    <div id="web-bg-preset-strip" class="preset-strip">
+                      <button type="button" class="preset-swatch cover-preset-sunset" data-wbg-preset="sunset" title="落日"></button>
+                      <button type="button" class="preset-swatch cover-preset-aurora" data-wbg-preset="aurora" title="极光"></button>
+                      <button type="button" class="preset-swatch cover-preset-midnight" data-wbg-preset="midnight" title="午夜"></button>
+                      <button type="button" class="preset-swatch cover-preset-sakura" data-wbg-preset="sakura" title="樱花"></button>
+                      <button type="button" class="preset-swatch cover-preset-forest" data-wbg-preset="forest" title="森系"></button>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:14px;background:rgb(var(--mdui-color-surface-container));">
+                      <div style="font-size:12.5px;font-weight:600;">自定义 MD3 纯色背景（无浏览器原生控件）</div>
+                      <div id="web-bg-color-swatches" class="diy-sw-grid"></div>
+                      <mdui-text-field id="web-bg-color-hex" variant="outlined" label="自定义 HEX 色值（如 #0F172A）" maxlength="7" value="#0F172A"></mdui-text-field>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                      <input type="file" id="web-bg-raw" class="sr-file-input" accept="image/*" />
+                      <mdui-button id="web-bg-upload-btn" variant="tonal" size="small">
+                        <span slot="icon" class="tovi-ic" data-icon="image"></span>
+                        上传全局背景图 (<=2MB)
+                      </mdui-button>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:6px;">
+                      <div style="display:flex;justify-content:space-between;font-size:12.5px;">
+                        <span>背景暗角压暗度（提升文字可读性）</span>
+                        <span id="web-bg-dim-val">25%</span>
+                      </div>
+                      <mdui-slider id="web-bg-dim" min="0" max="70" step="5" value="25"></mdui-slider>
+                      <div style="display:flex;justify-content:space-between;font-size:12.5px;">
+                        <span>卡片毛玻璃模糊度</span>
+                        <span id="web-blur-val">12px</span>
+                      </div>
+                      <mdui-slider id="web-glass-blur" min="0" max="24" step="1" value="12"></mdui-slider>
+                      <div style="display:flex;justify-content:space-between;font-size:12.5px;">
+                        <span>卡片不透明度</span>
+                        <span id="web-alpha-val">92%</span>
+                      </div>
+                      <mdui-slider id="web-card-opacity" min="60" max="100" step="2" value="92"></mdui-slider>
+                    </div>
+                  </div>
+
+                  <div class="surface-panel">
+                    <div style="font-size:16px;font-weight:700;">主题色与浏览体验偏好</div>
+                    <div class="settings-toggle-row">
+                      <span style="font-size:13.5px;">深色模式（Dark Mode）</span>
+                      <mdui-switch id="set-theme-dark-sw"></mdui-switch>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:6px;">
+                      <div style="font-size:12.5px;font-weight:600;">MD3 动态主题色（Seed Color）</div>
+                      <div id="set-seed-strip" class="preset-strip">
+                        <button type="button" class="preset-swatch" data-set-seed="#D84326" style="background:#D84326" title="Tovi 朱红"></button>
+                        <button type="button" class="preset-swatch" data-set-seed="#1A73E8" style="background:#1A73E8" title="晴空蓝"></button>
+                        <button type="button" class="preset-swatch" data-set-seed="#006A60" style="background:#006A60" title="青碧"></button>
+                        <button type="button" class="preset-swatch" data-set-seed="#6750A4" style="background:#6750A4" title="薰衣草紫"></button>
+                      </div>
+                    </div>
+                    <mdui-select id="pref-default-sort" variant="outlined" label="大厅默认排序" value="default">
+                      <mdui-menu-item value="default">默认精选</mdui-menu-item>
+                      <mdui-menu-item value="hot">热门下载/点赞</mdui-menu-item>
+                      <mdui-menu-item value="newest">最新发布</mdui-menu-item>
+                      <mdui-menu-item value="size_asc">体积从小到大</mdui-menu-item>
+                    </mdui-select>
+                    <mdui-select id="pref-page-size" variant="outlined" label="每页展示条数" value="20">
+                      <mdui-menu-item value="12">12 项 / 页</mdui-menu-item>
+                      <mdui-menu-item value="20">20 项 / 页</mdui-menu-item>
+                      <mdui-menu-item value="30">30 项 / 页</mdui-menu-item>
+                      <mdui-menu-item value="40">40 项 / 页</mdui-menu-item>
+                    </mdui-select>
+                    <div class="settings-toggle-row">
+                      <span style="font-size:13.5px;">紧凑卡片网格（桌面一排展示更多）</span>
+                      <mdui-switch id="pref-compact-cards"></mdui-switch>
+                    </div>
+                    <div class="settings-toggle-row">
+                      <span style="font-size:13.5px;">减少页面动效（省电/低配优化）</span>
+                      <mdui-switch id="pref-reduce-motion"></mdui-switch>
+                    </div>
+                    <div class="btn-grid-2">
+                      <mdui-button id="web-appearance-save-btn" variant="filled">
+                        <span slot="icon" class="tovi-ic" data-icon="check"></span>
+                        保存设置
+                      </mdui-button>
+                      <mdui-button id="web-appearance-reset-btn" variant="outlined">恢复默认</mdui-button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+          <!-- Section 6: Store & Push Preferences (Real Functional Settings) -->
+          <div id="set-sec-store" class="settings-sec hidden">
+            <div class="profile-grid">
+              <div class="surface-panel">
+                <div style="font-size:16px;font-weight:700;">频道启动与阅读字号</div>
+                <mdui-select id="tp-pref-boot-mode" variant="outlined" label="打开官网默认进入频道" value="last">
+                  <mdui-menu-item value="last">记住上次所在频道</mdui-menu-item>
+                  <mdui-menu-item value="theme">始终进入个性主题频道</mdui-menu-item>
+                  <mdui-menu-item value="rpk">始终进入 RPK 应用商店</mdui-menu-item>
+                </mdui-select>
+                <mdui-select id="tp-pref-font-scale" variant="outlined" label="全局界面阅读字号" value="100">
+                  <mdui-menu-item value="100">标准字号（100%）</mdui-menu-item>
+                  <mdui-menu-item value="108">舒适大字（108%）</mdui-menu-item>
+                  <mdui-menu-item value="115">护眼特大（115%）</mdui-menu-item>
+                </mdui-select>
+                <div class="settings-toggle-row">
+                  <span style="font-size:13.5px;">主题大厅默认开启「仅看本机兼容」</span>
+                  <mdui-switch id="tp-pref-compat-sw"></mdui-switch>
+                </div>
+              </div>
+              <div class="surface-panel">
+                <div style="font-size:16px;font-weight:700;">多手表推送策略与平台条款</div>
+                <mdui-select id="tp-pref-push-mode" variant="outlined" label="详情页点击「推送到手表」默认范围" value="active">
+                  <mdui-menu-item value="active">仅推送给当前激活的手表</mdui-menu-item>
+                  <mdui-menu-item value="all">同时推送给全部已绑定手表</mdui-menu-item>
+                </mdui-select>
+                <div id="tp-pref-terms-status" style="font-size:13px;color:rgb(var(--mdui-color-on-surface-variant));line-height:1.6;">
+                  平台分发管理办法签署状态检测中...
+                </div>
+                <div class="btn-grid-2">
+                  <mdui-button id="tp-pref-store-save" variant="filled">
+                    <span slot="icon" class="tovi-ic" data-icon="check"></span>
+                    保存并立即生效
+                  </mdui-button>
+                  <mdui-button variant="tonal" data-open-terms="1">查看管理办法</mdui-button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 3: Security, Minor Protection & Official QQ Bot -->
+          <div id="set-sec-security" class="settings-sec hidden">
+            <div class="sec-hub">
+              <!-- Top Security & Bound Web Sessions Banner -->
+              <div class="surface-panel sec-hero-strip">
+                <div class="sec-hero-left">
+                  <div class="sec-ic-badge primary">
+                    <span class="tovi-ic" data-icon="shield_check" data-icon-size="22"></span>
+                  </div>
+                  <div class="sec-hero-copy">
+                    <div class="sec-hero-title">已绑定网页端设备与会话管理</div>
+                    <div id="prof-sec-summary" class="sec-muted">当前登录保护：检测中...</div>
+                    <div id="set-bound-summary" class="sec-hero-count">当前共有 -- 台网页设备绑定此手表</div>
+                  </div>
+                </div>
+                <div class="sec-hero-actions">
+                  <mdui-button id="set-refresh-sessions-btn" variant="tonal" size="small">刷新设备数</mdui-button>
+                  <mdui-button id="set-revoke-sessions-btn" variant="outlined" size="small">下线全部设备</mdui-button>
+                </div>
+              </div>
+
+              <!-- Balanced 2-Column Row 1: Password & QQ Email -->
+              <div class="sec-grid-2">
+                <div class="surface-panel sec-card">
+                  <div class="sec-card-head">
+                    <div class="sec-card-title-wrap">
+                      <div class="sec-ic-badge"><span class="tovi-ic" data-icon="key" data-icon-size="18"></span></div>
+                      <span>账号与登录密码</span>
+                    </div>
+                    <mdui-chip id="prof-pwd-badge">未设置</mdui-chip>
+                  </div>
+                  <p class="sec-muted">
+                    设置自定义登录账号与密码（8~64 位）后，网页端可免扫手表直接账密登录；未设置时每次登录默认使用手表 1 分钟动态扫码。
+                  </p>
+                  <div class="sec-form-stack">
+                    <mdui-text-field id="prof-acc-name" variant="outlined" label="登录账号（4~24 位字母/数字/下划线）" maxlength="24" placeholder="例如 tovi_creator"></mdui-text-field>
+                    <mdui-text-field id="prof-acc-pass" variant="outlined" type="password" toggle-password label="新密码（至少 8 位）" maxlength="64"></mdui-text-field>
+                    <mdui-text-field id="prof-acc-pass2" variant="outlined" type="password" toggle-password label="确认新密码" maxlength="64"></mdui-text-field>
+                  </div>
+                  <div class="sec-card-foot">
+                    <mdui-button id="prof-pwd-save-btn" variant="filled" full-width>保存账号与密码</mdui-button>
+                  </div>
+                </div>
+
+                <div class="surface-panel sec-card">
+                  <div class="sec-card-head">
+                    <div class="sec-card-title-wrap">
+                      <div class="sec-ic-badge"><span class="tovi-ic" data-icon="mail" data-icon-size="18"></span></div>
+                      <span>QQ 邮箱验证</span>
+                    </div>
+                    <mdui-chip id="prof-email-badge">未验证</mdui-chip>
+                  </div>
+                  <p class="sec-muted">
+                    输入 QQ 邮箱接收 6 位验证码，验证后退出重绑与异地登录将强制邮件确认，保护手表账号不被冒用。
+                  </p>
+                  <div class="sec-form-stack">
+                    <mdui-text-field id="prof-email" variant="outlined" type="email" label="QQ 邮箱地址" placeholder="例如 123456789@qq.com"></mdui-text-field>
+                    <div class="sec-inline-code">
+                      <mdui-text-field id="prof-email-code" variant="outlined" label="6 位邮箱验证码" maxlength="6" style="flex:1;"></mdui-text-field>
+                      <mdui-button id="prof-email-send-btn" variant="tonal">发送验证码</mdui-button>
+                    </div>
+                  </div>
+                  <div class="sec-card-foot">
+                    <mdui-button id="prof-email-verify-btn" variant="filled" full-width>
+                      <span slot="icon" class="tovi-ic" data-icon="verified"></span>
+                      提交邮箱验证
+                    </mdui-button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Balanced 2-Column Row 2: 2FA TOTP & Minor Protection / Eye-Care Guard -->
+              <div class="sec-grid-2">
+                <div class="surface-panel sec-card">
+                  <div class="sec-card-head">
+                    <div class="sec-card-title-wrap">
+                      <div class="sec-ic-badge"><span class="tovi-ic" data-icon="shield_check" data-icon-size="18"></span></div>
+                      <span>两步验证 (2FA TOTP)</span>
+                    </div>
+                    <mdui-chip id="prof-2fa-badge">未开启</mdui-chip>
+                  </div>
+                  <div id="prof-2fa-off-box" class="sec-form-stack" style="flex:1;">
+                    <p class="sec-muted">
+                      支持 Google / Microsoft Authenticator 扫描绑定 RFC 6238 动态口令，为账号增加独立硬件级二次安全防线。
+                    </p>
+                    <div id="prof-2fa-setup-area" class="hidden" style="display:flex;flex-direction:column;gap:10px;align-items:center;padding:14px;border-radius:16px;background:rgb(var(--mdui-color-surface-container));">
+                      <img id="prof-2fa-qr" style="width:140px;height:140px;border-radius:12px;background:#fff;padding:6px;" alt="2FA QR" />
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;">
+                        <code id="prof-2fa-secret" style="font-size:12px;word-break:break-all;"></code>
+                        <mdui-button id="prof-2fa-copy-btn" variant="text" size="small">复制密钥</mdui-button>
+                      </div>
+                      <mdui-text-field id="prof-2fa-code" variant="outlined" label="输入验证器 6 位动态码" maxlength="6" style="width:100%;"></mdui-text-field>
+                      <mdui-button id="prof-2fa-verify-btn" variant="filled" full-width>验证并开启 2FA</mdui-button>
+                    </div>
+                    <div class="sec-card-foot">
+                      <mdui-button id="prof-2fa-setup-btn" variant="tonal" full-width>
+                        <span slot="icon" class="tovi-ic" data-icon="key"></span>
+                        生成 2FA 密钥与二维码
+                      </mdui-button>
+                    </div>
+                  </div>
+                  <div id="prof-2fa-on-box" class="hidden sec-form-stack" style="flex:1;">
+                    <div class="hint-banner">
+                      <span data-icon="shield_check" data-icon-size="20"></span>
+                      <span>已启用 RFC 6238 两步动态口令保护。如需停用，请输入验证器当前 6 位动态码确认。</span>
+                    </div>
+                    <mdui-text-field id="prof-2fa-disable-code" variant="outlined" label="输入当前 6 位动态码以关闭 2FA" maxlength="6"></mdui-text-field>
+                    <div class="sec-card-foot">
+                      <mdui-button id="prof-2fa-disable-btn" variant="outlined" full-width>关闭 2FA 保护</mdui-button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Minor Protection & Eye-Care Self-Discipline Card -->
+                <div class="surface-panel sec-card sec-minor-card">
+                  <div class="sec-card-head">
+                    <div class="sec-card-title-wrap">
+                      <div class="sec-ic-badge success"><span class="tovi-ic" data-icon="verified" data-icon-size="18"></span></div>
+                      <span>未成年人保护与护眼守护</span>
+                    </div>
+                    <span id="minor-guard-pill" class="sec-status-pill ok">全天候守护中</span>
+                  </div>
+                  <p class="sec-muted">
+                    遵循《未成年人网络保护条例》，全站永久禁止积分充值与诱导消费；QQ 机器人内置隐私防泄密与反诈实时护盾，并支持青少年心理关怀（12355）。
+                  </p>
+                  <div class="sec-feature-pills">
+                    <span class="sec-fpill ok">零充值消费锁 · 永久生效</span>
+                    <span class="sec-fpill ok">群隐私/令牌防泄密护盾</span>
+                    <span class="sec-fpill ok">反代充诈骗拦截</span>
+                  </div>
+                  <div class="sec-toggle-box">
+                    <div style="min-width:0;">
+                      <div style="font-size:13.5px;font-weight:700;">青少年护眼与夜间免打扰（22:00–06:30）</div>
+                      <div id="minor-eyecare-desc" class="sec-muted" style="font-size:12px;margin-top:2px;">
+                        开启后官网与 QQ 机器人同步生效：夜间提醒护眼早睡、过滤高危词并切换学习友好 AI 风格（群内亦可发 <code>/护眼模式</code>）
+                      </div>
+                    </div>
+                    <mdui-switch id="minor-eyecare-switch"></mdui-switch>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Full-Width Polished Official QQ Bot Binding Card -->
+              <div class="surface-panel sec-bot-card">
+                <div class="sec-card-head">
+                  <div class="sec-card-title-wrap">
+                    <div class="sec-ic-badge primary"><span class="tovi-ic" data-icon="sparkles" data-icon-size="19"></span></div>
+                    <div>
+                      <div style="font-size:16px;font-weight:800;line-height:1.3;">QQ 官方机器人绑定（全群与私聊自动互通）</div>
+                      <div style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));margin-top:2px;">一次绑定即可跨群查状态、打卡、ID/中文名推作品与实库 Tovi AI 问答</div>
+                    </div>
+                  </div>
+                  <span id="qqbot-bind-pill" class="sec-status-pill">读取中...</span>
+                </div>
+
+                <div class="sec-feature-pills">
+                  <span class="sec-fpill">全群与私聊免重绑</span>
+                  <span class="sec-fpill">全程脱敏零泄密</span>
+                  <span class="sec-fpill">ID / 中文名 / 模糊智能推作品</span>
+                  <span class="sec-fpill">实库 Tovi AI 零瞎编</span>
+                </div>
+
+                <p id="qqbot-bind-desc" class="sec-muted" style="margin:0;">
+                  生成 4 位一次性防混淆验证码（仅 <b>3 分钟</b>有效，使用或过期后立即失效）。在官方反馈群 <b>YOUR_COMMUNITY_GROUP</b> 中 <b>@Tovi Play</b> 并发送 <code>/绑定 验证码</code> 即可安全绑定；群内全程脱敏展示，绝不暴露手表令牌、邮箱或密码。
+                </p>
+
+                <div id="qqbot-code-panel" class="sec-code-panel hidden">
+                  <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+                    <div id="qqbot-code-val" class="sec-code-digits">----</div>
+                    <div style="font-size:12.5px;line-height:1.55;">
+                      <div style="font-weight:700;">在 QQ 群 @Tovi Play 发送：<code>/绑定 <span id="qqbot-code-cmd">----</span></code></div>
+                      <div id="qqbot-code-ttl" style="opacity:.85;">剩余 180 秒 · 单次有效 · 用后自动销毁</div>
+                    </div>
+                  </div>
+                  <mdui-button id="qqbot-copy-cmd-btn" variant="filled" size="small">复制绑定指令</mdui-button>
+                </div>
+
+                <div class="sec-bot-actions">
+                  <mdui-button id="qqbot-gen-code-btn" variant="filled">
+                    <span slot="icon" class="tovi-ic" data-icon="key"></span>
+                    生成 4 位绑定验证码（3 分钟有效）
+                  </mdui-button>
+                  <mdui-button id="qqbot-refresh-btn" variant="tonal">刷新绑定状态</mdui-button>
+                  <mdui-button id="qqbot-unbind-btn" variant="outlined" class="hidden">一键解绑 QQ 机器人</mdui-button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 4: Bound Watches & Inbox -->
+          <div id="set-sec-watches" class="settings-sec hidden">
+            <div class="section-header">
+              <div>
+                <h2 style="font-size:20px;">我的手表与私有推送箱</h2>
+                <p class="section-sub">管理绑定的多台智能手表，查看推送给当前手表的私有资源及我发布的作品</p>
+              </div>
+              <mdui-button id="watches-add-btn" variant="filled">
+                <span slot="icon" class="tovi-ic" data-icon="add_link"></span>
+                绑定新手表
+              </mdui-button>
+            </div>
+            <div id="watches-list" class="watch-card-grid"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:10px 0 6px;">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <mdui-button id="watches-reinstall-favs-btn" variant="tonal" size="small">
+                  <span slot="icon" class="tovi-ic" data-icon="favorite"></span>
+                  收藏夹一键推送重装
+                </mdui-button>
+              </div>
+            </div>
+            <div id="watch-diag-panel" class="surface-panel hidden" style="margin:12px 0 24px;display:flex;flex-direction:column;gap:12px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <div>
+                  <div style="font-size:16px;font-weight:700;">手表端自检与硬件诊断面板</div>
+                  <div class="section-sub" style="margin:2px 0 0;">展示当前绑定手表的固件、分辨率、RPK 版本与实机接口能力矩阵</div>
+                </div>
+                <div class="btn-grid-2">
+                  <mdui-button id="watch-diag-refresh-btn" variant="tonal" size="small">刷新自检</mdui-button>
+                  <mdui-button id="watch-diag-copy-btn" variant="outlined" size="small">复制诊断摘要</mdui-button>
+                </div>
+              </div>
+              <div id="watch-diag-summary" class="diag-summary-box">尚未采集到自检快照</div>
+              <div id="watch-diag-caps" class="diag-caps-grid"></div>
+              <div id="watch-diag-events" class="diag-events-list"></div>
+            </div>
+            <div class="section-header" style="margin-top:8px;">
+              <div>
+                <h2 style="font-size:18px;">当前手表的私有推送箱</h2>
+                <p id="inbox-sub" class="section-sub">在手表「推送」分类中即可同步下载这些资源</p>
+              </div>
+              <mdui-button id="inbox-refresh-btn" variant="tonal">
+                <span slot="icon" class="tovi-ic" data-icon="refresh"></span>
+                刷新推送箱
+              </mdui-button>
+            </div>
+            <div id="inbox-grid" class="item-grid" style="margin-bottom:28px;"></div>
+            <div class="section-header">
+              <div>
+                <h2 style="font-size:18px;">我上传的作品（当前手表）</h2>
+                <p class="section-sub">支持随时下架并删除自己上传到私有或公共频道的资源</p>
+              </div>
+              <mdui-button id="mine-refresh-btn" variant="tonal">
+                <span slot="icon" class="tovi-ic" data-icon="refresh"></span>
+                刷新列表
+              </mdui-button>
+            </div>
+            <div id="mine-grid" class="item-grid" style="margin-bottom:28px;"></div>
+            <div class="section-header">
+              <div>
+                <h2 style="font-size:18px;">最近推送记录</h2>
+                <p class="section-sub">展示当前手表最近 50 条推送日志</p>
+              </div>
+              <mdui-button id="history-refresh-btn" variant="tonal">
+                <span slot="icon" class="tovi-ic" data-icon="history"></span>
+                刷新记录
+              </mdui-button>
+            </div>
+            <div id="history-list" class="history-list"></div>
+          </div>
+
+          <!-- Section 5: Watch Client & Compat Guide -->
+          <div id="set-sec-client" class="settings-sec hidden">
+            <div class="two-col">
+              <div class="surface-panel">
+                <div style="display:flex;align-items:center;gap:14px;">
+                  <img src="/assets/logo.svg" alt="Tovi" style="width:52px;height:52px;border-radius:14px;flex-shrink:0;" />
+                  <div>
+                    <div style="font-size:18px;font-weight:700;">Tovi Play</div>
+                    <div id="app-rpk-meta" style="font-size:13px;color:rgb(var(--mdui-color-on-surface-variant));">正在读取版本信息...</div>
+                  </div>
+                </div>
+                <p style="margin:0;font-size:14px;line-height:1.65;color:rgb(var(--mdui-color-on-surface-variant));">
+                  支持多机型自适应兼容矩阵、GIF 动态表盘、图标遮罩护盾、作者主页与关注动态、评论头像及楼层回复。
+                </p>
+                <div class="btn-grid-2">
+                  <mdui-button class="btn-span-full" variant="filled" href="/rpk/latest.rpk">
+                    <span slot="icon" class="tovi-ic" data-icon="download"></span>
+                    下载 RPK 安装包
+                  </mdui-button>
+                  <mdui-button id="copy-rpk-url-btn" variant="tonal">
+                    <span slot="icon" class="tovi-ic" data-icon="copy"></span>
+                    复制直链
+                  </mdui-button>
+                  <mdui-button id="settings-open-guide-btn" variant="outlined">
+                    <span slot="icon" class="tovi-ic" data-icon="help"></span>
+                    兼容指南
+                  </mdui-button>
+                </div>
+                <div class="btn-grid-2" style="padding-top:10px;border-top:1px solid rgba(var(--mdui-color-outline-variant),0.45);">
+                  <mdui-button id="set-export-cfg-btn" variant="tonal" size="small">导出配置</mdui-button>
+                  <mdui-button id="set-import-cfg-btn" variant="tonal" size="small">导入恢复</mdui-button>
+                  <input type="file" id="set-import-cfg-raw" accept=".json,application/json" class="sr-file-input" />
+                  <mdui-button id="set-clear-cache-btn" class="btn-span-full" variant="outlined" size="small">清空本地缓存</mdui-button>
+                </div>
+                <div class="btn-grid-2" style="padding-top:10px;border-top:1px solid rgba(var(--mdui-color-outline-variant),0.45);">
+                  <mdui-button id="set-go-apply-btn" class="btn-span-full" variant="tonal" size="small">官方/开发者认证 · 子管理员申请</mdui-button>
+                  <mdui-button id="btn-open-work-appeal" class="btn-span-full" variant="outlined" size="small">被下架作品申诉入口</mdui-button>
+                  <mdui-button id="btn-open-web-tour" class="btn-span-full" variant="outlined" size="small">重温网页端新手教程（可跳过）</mdui-button>
+                </div>
+              </div>
+              <div class="surface-panel">
+                <div style="font-size:16px;font-weight:700;">服务端在线资产统计</div>
+                <div id="app-stats-box" class="check-report"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 6: About Device & One-Click Compatibility Checker -->
+          <div id="set-sec-device" class="settings-sec hidden">
+            <div class="surface-panel" style="margin-bottom:16px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div>
+                  <div style="font-size:17px;font-weight:700;">一键查看我的手表兼容性</div>
+                  <div class="section-sub" style="margin:2px 0 0;">基于已绑定手表型号、固件版本与实测能力矩阵，逐项评估表盘、图标、字体、套装与 RPK 支持情况</div>
+                </div>
+                <mdui-button id="tp-compat-check-btn" variant="filled">
+                  <span slot="icon" class="tovi-ic" data-icon="shield_check"></span>
+                  一键检测兼容性
+                </mdui-button>
+              </div>
+              <div id="tp-compat-report-box" style="margin-top:12px;"></div>
+            </div>
+            <div class="two-col">
+              <div class="surface-panel">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                  <div>
+                    <div style="font-size:17px;font-weight:700;">已绑定手表硬件详情</div>
+                    <div id="tp-dev-sync-sub" class="section-sub" style="margin:2px 0 0;">同步手表系统接口采集的完整硬件与状态参数</div>
+                  </div>
+                  <mdui-button id="tp-dev-refresh-btn" variant="tonal" size="small">刷新快照</mdui-button>
+                </div>
+                <div id="tp-dev-watch-grid" class="tp-dev-grid"></div>
+              </div>
+              <div class="surface-panel">
+                <div style="font-size:17px;font-weight:700;">当前终端与浏览器环境</div>
+                <div class="section-sub" style="margin:2px 0 8px;">实时检测当前访问设备的屏幕、内核与运行能力</div>
+                <div id="tp-dev-web-grid" class="tp-dev-grid"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 7: About Tovi Play (Modeled after NovaStore) -->
+          <div id="set-sec-about" class="settings-sec hidden">
+            <div class="two-col">
+              <div class="surface-panel">
+                <div class="tp-about-brand">
+                  <img src="/assets/logo.svg" alt="Tovi Play" class="tp-about-brand-logo" />
+                  <div>
+                    <div style="font-size:21px;font-weight:800;letter-spacing:-0.01em;">Tovi Play</div>
+                    <div style="font-size:13px;color:rgb(var(--mdui-color-on-surface-variant));margin-top:2px;">多功能智能手表主题与快应用商店 · <span id="about-app-ver">版本读取中…</span></div>
+                  </div>
+                </div>
+                <div style="font-size:13px;font-weight:700;color:rgb(var(--mdui-color-on-surface-variant));margin-top:4px;">核心作者与共创伙伴</div>
+                <div class="tp-about-avatars">
+                  <div class="tp-about-person">
+                    <img src="/assets/img/about_aa.jpg" alt="AA永远a" class="tp-about-av" />
+                    <div class="tp-about-pname">AA永远a</div>
+                    <div class="tp-about-prole">项目作者</div>
+                  </div>
+                  <div class="tp-about-person">
+                    <img src="/assets/img/about_xz.jpg" alt="小猪" class="tp-about-av" />
+                    <div class="tp-about-pname">小猪</div>
+                    <div class="tp-about-prole">特别致谢</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="surface-panel">
+                <div style="font-size:16px;font-weight:700;">特别致谢</div>
+                <div class="tp-about-credit-list">
+                  <div class="tp-about-credit-row">
+                    <img src="/assets/img/gemini4.svg" alt="Gemini 4" class="tp-about-credit-ic" />
+                    <div>
+                      <div style="font-size:15px;font-weight:700;">Gemini 4</div>
+                      <div style="font-size:12.5px;color:rgb(var(--mdui-color-on-surface-variant));">核心架构设计、代码协同与全栈技术支持</div>
+                    </div>
+                  </div>
+                  <div class="tp-about-credit-row">
+                    <img src="/assets/img/about_xz.jpg" alt="小猪" class="tp-about-credit-ic round" />
+                    <div>
+                      <div style="font-size:15px;font-weight:700;">小猪</div>
+                      <div style="font-size:12.5px;color:rgb(var(--mdui-color-on-surface-variant));">实机测试反馈、社区生态共建与热心支持</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div style="font-size:16px;font-weight:700;margin-top:8px;">开源项目仓库（GNU AGPL-3.0）</div>
+                <div class="tp-about-qq-card">
+                  <div class="tp-donate-about-ic"><span class="tovi-ic" data-icon="sparkles" data-icon-size="22"></span></div>
+                  <div style="flex:1;min-width:0;">
+                    <div style="font-size:15px;font-weight:700;">GitHub · Yonyuan123/Tovi-Play</div>
+                    <div style="font-size:12.5px;font-family:monospace;color:rgb(var(--mdui-color-primary));margin-top:2px;word-break:break-all;">https://github.com/Yonyuan123/Tovi-Play</div>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <mdui-button href="https://github.com/Yonyuan123/Tovi-Play" target="_blank" rel="noopener" variant="filled" size="small">打开仓库</mdui-button>
+                    <mdui-button id="tp-about-copy-github" variant="tonal" size="small">复制地址</mdui-button>
+                  </div>
+                </div>
+
+                <div style="font-size:16px;font-weight:700;margin-top:8px;">官方反馈交流群</div>
+                <div class="tp-about-qq-card">
+                  <img src="/assets/logo.svg" alt="Tovi Play反馈群图标" class="tp-about-qq-logo" />
+                  <div style="flex:1;min-width:0;">
+                    <div style="font-size:15px;font-weight:700;">Tovi Play反馈群</div>
+                    <div style="font-size:13.5px;font-family:monospace;font-weight:700;color:rgb(var(--mdui-color-primary));margin-top:2px;">YOUR_COMMUNITY_GROUP</div>
+                  </div>
+                  <mdui-button id="tp-about-copy-tovi-qq" variant="filled" size="small">复制群号</mdui-button>
+                </div>
+                <div class="tp-about-qq-card" style="margin-top:8px;">
+                  <img src="/assets/img/qq_group_logo.png" alt="小猪的NovaRpk反馈群图标" class="tp-about-qq-logo" />
+                  <div style="flex:1;min-width:0;">
+                    <div style="font-size:15px;font-weight:700;">小猪的 NovaRpk 反馈群</div>
+                    <div style="font-size:13.5px;font-family:monospace;font-weight:700;color:rgb(var(--mdui-color-primary));margin-top:2px;">YOUR_COMMUNITY_GROUP</div>
+                  </div>
+                  <mdui-button id="tp-about-copy-qq" variant="tonal" size="small">复制群号</mdui-button>
+                </div>
+
+                <div style="font-size:16px;font-weight:700;margin-top:8px;">赞赏支持</div>
+                <div class="tp-about-qq-card">
+                  <div class="tp-donate-about-ic"><span class="tovi-ic" data-icon="donate" data-icon-size="22"></span></div>
+                  <div style="flex:1;min-width:0;">
+                    <div style="font-size:15px;font-weight:700;">微信赞赏支持开发者</div>
+                    <div style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));margin-top:2px;">纯粹自愿无偿支持服务器与维护，捐赠不会获得任何回馈</div>
+                  </div>
+                  <mdui-button id="tp-about-donate-btn" variant="tonal" size="small">赞赏码</mdui-button>
+                </div>
+
+                <div style="font-size:16px;font-weight:700;margin-top:8px;">节日纪念</div>
+                <div class="tp-about-qq-card">
+                  <div class="tp-donate-about-ic"><span class="tovi-ic" data-icon="sparkles" data-icon-size="22"></span></div>
+                  <div style="flex:1;min-width:0;">
+                    <div style="font-size:15px;font-weight:700;">2026 圣诞纪念贺卡</div>
+                    <div style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));margin-top:2px;">圣诞彩蛋活动已结束，您仍可随时重温并保存您的专属纪念贺卡</div>
+                  </div>
+                  <mdui-button id="tp-about-xmas-card-btn" variant="tonal" size="small">查看贺卡</mdui-button>
+                </div>
+              </div>
+            </div>
+          </div>
+            </div>
+          </div>
+          </div>
+        </div>
+
+        <!-- View: Developer Badge & Sub-Admin Applications Center -->
+        <div id="view-apply" class="view-pane hidden">
+          <div class="section-header">
+            <div>
+              <h2>官方认证与管理员申请中心</h2>
+              <p class="section-sub">面向 Tovi Play 全平台用户开放：无论您是 RPK 快应用开发者、主题设计师、工具作者还是多机型实测共建者，均可按实际贡献申请对应认证标签</p>
+            </div>
+          </div>
+
+          <mdui-segmented-button-group id="apply-tabs" selects="single" value="dev" style="margin-bottom:18px;">
+            <mdui-segmented-button value="dev">平台认证标签</mdui-segmented-button>
+            <mdui-segmented-button value="admin">后台子管理员招募</mdui-segmented-button>
+            <mdui-segmented-button value="mine">我的申请进度</mdui-segmented-button>
+          </mdui-segmented-button-group>
+
+          <!-- Sub-pane 1: Platform Certification Application (Open to ALL Tovi Play contributors) -->
+          <div id="apply-pane-dev" class="apply-pane">
+            <div class="apply-tier-grid" id="apply-tier-cards">
+              <div class="apply-tier-card active" data-badge-type="creator_l4">
+                <div class="apply-tier-head">
+                  <span class="tovi-ic" data-icon="badge_creator" data-icon-size="22" style="color:#8B5CF6;"></span>
+                  <b>优质创作者认证</b>
+                  <span class="apply-tier-tag" style="background:#EDE9FE;color:#6D28D9;">紫标</span>
+                </div>
+                <p>面向所有原创内容创作者（涵盖原创 RPK 实用小工具/小游戏、表盘、图标、壁纸、字体及实用教程作者），重点核验原创性与实用质量。</p>
+              </div>
+              <div class="apply-tier-card" data-badge-type="dev_l3">
+                <div class="apply-tier-head">
+                  <span class="tovi-ic" data-icon="badge_dev" data-icon-size="22" style="color:#10B981;"></span>
+                  <b>认证开发者</b>
+                  <span class="apply-tier-tag" style="background:#D1FAE5;color:#047857;">绿标</span>
+                </div>
+                <p>面向具备实际开发能力的程序与技术开发者（涵盖 RPK 快应用开发、配套工具/脚本、Web/后端工程、固件研究及主题工程化）。</p>
+              </div>
+              <div class="apply-tier-card" data-badge-type="core_l2">
+                <div class="apply-tier-head">
+                  <span class="tovi-ic" data-icon="badge_core" data-icon-size="22" style="color:#2563EB;"></span>
+                  <b>核心认证</b>
+                  <span class="apply-tier-tag" style="background:#DBEAFE;color:#1D4ED8;">蓝标</span>
+                </div>
+                <p>面向长期深度参与 Tovi Play 全生态建设的成员（涵盖双频道优质供稿、多机型真机测试与排错、开源协助、使用指南共建与社区维护）。</p>
+              </div>
+              <div class="apply-tier-card" data-badge-type="official_l1">
+                <div class="apply-tier-head">
+                  <span class="tovi-ic" data-icon="badge_official" data-icon-size="22" style="color:#F59E0B;"></span>
+                  <b>官方认证</b>
+                  <span class="apply-tier-tag" style="background:#FEF3C7;color:#B45309;">金标 · 极严 · 仅超管</span>
+                </div>
+                <p>最高等级官方身份认证，面向官方团队、知名开源手表项目官方维护者或合作组织/工作室，须提交完整主体核验与多维外部背书，仅超级管理员有权审批。</p>
+              </div>
+            </div>
+
+            <div class="surface-panel" style="margin-top:16px;">
+              <div id="apply-dev-form-title" style="font-size:16px;font-weight:700;margin-bottom:4px;">优质创作者认证申请表</div>
+              <div id="apply-dev-form-desc" style="font-size:13px;color:rgb(var(--mdui-color-on-surface-variant));margin-bottom:14px;">面向全站创作者开放（主题、RPK 应用或其他原创成果均可申报），管理员将逐项核验。</div>
+
+              <!-- Form A: creator_l4 -->
+              <div id="apply-form-creator_l4" class="apply-form-grid">
+                <mdui-text-field id="af-c-works" variant="outlined" label="代表作品 ID 或项目名 *" placeholder="支持填写主题 ID、RPK 应用 ID 或代表作品名称（多个用逗号分隔）"></mdui-text-field>
+                <mdui-text-field id="af-c-spec" variant="outlined" label="主要创作方向 *" placeholder="例如：RPK 实用工具 / 手表小游戏 / 极简表盘 / 字体壁纸 / 玩机教程"></mdui-text-field>
+                <mdui-text-field id="af-c-orig" variant="outlined" rows="3" label="原创声明与素材/代码来源说明（不少于 15 字）*" placeholder="说明您的代码、界面素材、图标或字体来源，确认无未授权搬运"></mdui-text-field>
+                <mdui-text-field id="af-c-hl" variant="outlined" rows="4" label="代表作品特色与实际体验亮点（不少于 30 字）*" placeholder="简述作品核心功能、视觉或交互特点、实机运行表现及用户评价"></mdui-text-field>
+                <mdui-text-field id="af-c-email" variant="outlined" label="联系 QQ 邮箱（@qq.com）*" placeholder="123456@qq.com"></mdui-text-field>
+              </div>
+
+              <!-- Form B: dev_l3 -->
+              <div id="apply-form-dev_l3" class="apply-form-grid hidden">
+                <mdui-text-field id="af-d-stack" variant="outlined" label="核心技术方向与语言 *" placeholder="例如：ACE Lite 快应用 / JavaScript / Python / C / 打包工具 / 固件研究"></mdui-text-field>
+                <mdui-text-field id="af-d-links" variant="outlined" label="已发布应用 ID / 作品 ID / 开源仓库链接 *" placeholder="填写您在 Tovi Play 的 RPK 应用 ID、主题 ID 或 GitHub/Gitee 项目地址"></mdui-text-field>
+                <mdui-text-field id="af-d-contrib" variant="outlined" rows="4" label="开发能力、项目经历或社区技术贡献说明（不少于 50 字）*" placeholder="请结合具体项目说明您在 RPK 快应用、工具开发、跨机型适配或固件研究等方面的实际成果"></mdui-text-field>
+                <mdui-text-field id="af-d-email" variant="outlined" label="联系 QQ 邮箱（@qq.com）*" placeholder="123456@qq.com"></mdui-text-field>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <mdui-checkbox id="af-d-pledge">我已完整阅读并同意签署《Tovi Play 认证开发者安全规范与原创合规承诺书》</mdui-checkbox>
+                  <mdui-button id="btn-read-dev-legal" variant="text" size="small">阅读完整协议条款</mdui-button>
+                </div>
+              </div>
+
+              <!-- Form C: core_l2 -->
+              <div id="apply-form-core_l2" class="apply-form-grid hidden">
+                <mdui-text-field id="af-k-type" variant="outlined" label="核心贡献类别 *" placeholder="例如：RPK 应用共建 / 多机型真机实测 / 开源工具维护 / 精品供稿 / 社区答疑"></mdui-text-field>
+                <mdui-text-field id="af-k-evid" variant="outlined" rows="3" label="核心贡献证据汇总（不少于 20 字）*" placeholder="列举具体贡献记录、应用或主题 ID、协助定位的问题或覆盖的实测机型清单"></mdui-text-field>
+                <mdui-text-field id="af-k-ref" variant="outlined" label="官方对接记录或推荐人（选填）" placeholder="如曾参与内测反馈或与 Tovi 工作室对接过，可简要说明"></mdui-text-field>
+                <mdui-text-field id="af-k-stmt" variant="outlined" rows="4" label="详细核心贡献综述（不少于 60 字）*" placeholder="完整阐述您对 Tovi Play 全平台生态做出的持续性贡献"></mdui-text-field>
+                <mdui-text-field id="af-k-email" variant="outlined" label="联系 QQ 邮箱（@qq.com）*" placeholder="123456@qq.com"></mdui-text-field>
+              </div>
+
+              <!-- Form D: official_l1 (Super-Strict Official Certification, Super Admin Only) -->
+              <div id="apply-form-official_l1" class="apply-form-grid hidden">
+                <div class="apply-sec-notice" style="margin-bottom:4px;">
+                  <b>1 级「官方认证」准入核验须知：</b>该认证为平台最高等级金色认证徽章，仅限超级管理员亲自复核审批。虚构身份、伪造背书链接或冒充官方组织将直接驳回并记入安全风控档案。
+                </div>
+                <mdui-text-field id="af-o-orgtype" variant="outlined" label="申请主体类型 *" placeholder="例如：官方核心团队成员 / 知名开源手表项目官方维护者 / 官方合作工作室或组织"></mdui-text-field>
+                <mdui-text-field id="af-o-orgname" variant="outlined" label="团队 / 工作室 / 官方项目全称（2~40字）*" placeholder="请填写规范且可公开核验的主体或项目官方名称"></mdui-text-field>
+                <mdui-text-field id="af-o-leader" variant="outlined" label="负责人 / 核心维护者称呼 *" placeholder="填写对外公开称呼或主负责人代号"></mdui-text-field>
+                <mdui-text-field id="af-o-links" variant="outlined" rows="3" label="公开外部背书链接（不少于 2 个，每行一个）*" placeholder="https://github.com/your-org/your-project&#10;https://space.bilibili.com/xxxxxx"></mdui-text-field>
+                <mdui-text-field id="af-o-works" variant="outlined" rows="3" label="代表作品 ID 与生态核心成果清单（不少于 15 字）*" placeholder="列举已发布的 RPK 应用 ID、主题 ID、开源仓库星标/用户量及社区贡献记录"></mdui-text-field>
+                <mdui-text-field id="af-o-verify" variant="outlined" rows="3" label="公开平台归属核验方案（不少于 20 字）*" placeholder="说明超管如何核实您即为该主体本人（如：可在 GitHub/B站简介放置核验码）"></mdui-text-field>
+                <mdui-text-field id="af-o-secplan" variant="outlined" rows="3" label="安全应急响应承诺与问题处置机制（不少于 20 字）*" placeholder="说明作品出现严重 Bug、兼容性事故或安全隐患时的响应时限与修复流程"></mdui-text-field>
+                <mdui-text-field id="af-o-stmt" variant="outlined" rows="4" label="官方认证详尽申请综述（不少于 80 字）*" placeholder="全面说明团队/项目背景、长期维护计划、对儿童智能手表用户的安全责任与合作愿景"></mdui-text-field>
+                <mdui-text-field id="af-o-email" variant="outlined" label="联系 QQ 邮箱（@qq.com）*" placeholder="123456@qq.com"></mdui-text-field>
+                <div style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:rgb(var(--mdui-color-surface-container));">
+                  <mdui-checkbox id="af-o-p1">我郑重承诺全部申报主体信息、外部链接与代表作 100% 真实原创且拥有合法授权</mdui-checkbox>
+                  <mdui-checkbox id="af-o-p2">我承诺全力配合 Tovi Play 安全审计、代码复检及紧急下架处置，严守未成年人保护红线</mdui-checkbox>
+                  <mdui-checkbox id="af-o-p3">我承诺为本账号开启邮箱验证与 2FA 双重保护，防止官方认证账号被盗造成社区风险</mdui-checkbox>
+                </div>
+              </div>
+
+              <div style="margin-top:16px;display:flex;justify-content:flex-end;">
+                <mdui-button id="apply-dev-submit-btn" variant="filled">
+                  <span slot="icon" class="tovi-ic" data-icon="check"></span>
+                  提交平台认证申请
+                </mdui-button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-pane 2: Sub-Admin Recruitment Application -->
+          <div id="apply-pane-admin" class="apply-pane hidden">
+            <div class="apply-sec-notice">
+              <div style="font-weight:700;margin-bottom:6px;">高安全后台子管理员招募与准入须知（仅超级管理员审批）</div>
+              <div>1. 审批通过后，系统将生成 <b>16 位登录 ID + 32 位登录密钥</b> 并发送至您填写的 QQ 邮箱；<b>该凭据仅 24 小时内有效</b>，逾期未首次登录将自动永久销毁。</div>
+              <div>2. 登录后系统将自动为您创建专属 <b>Tovi 管理员账号</b>（附带官方管理员 SVG 徽标、有限改名、强制管理员署名发布）并私密绑定您当前申请手表（敏感操作需摄像头扫码核验，不可手输）。</div>
+              <div>3. 后台配备反提权与异常行为交叉验证引擎：严禁越权探测、批量误下架或伪造官方身份，触发风控将自动封禁（常规 ≤144 小时，严重逃逸永久封禁）；所有操作均不可篡改留痕并支持超管一键撤销。</div>
+            </div>
+
+            <div class="surface-panel" style="margin-top:16px;">
+              <div style="font-size:16px;font-weight:700;margin-bottom:12px;">后台子管理员严谨申请表</div>
+              <div class="apply-form-grid">
+                <mdui-text-field id="af-a-name" variant="outlined" label="期望的管理员账号显示名（2~16字，不可冒充官方工作室）*" placeholder="例如：星海巡查员 / 小鱼审核官" maxlength="16"></mdui-text-field>
+                <mdui-text-field id="af-a-email" variant="outlined" label="接收 16+32 登录密钥的 QQ 邮箱（@qq.com）*" placeholder="请务必准确填写本人 QQ 邮箱"></mdui-text-field>
+                <mdui-text-field id="af-a-sched" variant="outlined" label="每日可稳定在线审核时段 *" placeholder="例如：工作日 19:00-22:30，周末全天机动"></mdui-text-field>
+                <mdui-text-field id="af-a-exp" variant="outlined" rows="4" label="过往社区治理、内容审核或智能手表生态经验（不少于 40 字）*" placeholder="详细说明您的审核经验、熟悉的手表机型及处理社区纠纷的能力"></mdui-text-field>
+                <mdui-text-field id="af-a-scen" variant="outlined" rows="4" label="【必答情景考核】若发现某热门图标包在非 ND02 机型引发黑屏，或评论区出现恶意刷屏引战，您将如何规范处置？（不少于 40 字）*" placeholder="请按核查依据、处置动作、通知沟通与上报复核思路清晰作答"></mdui-text-field>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:rgb(var(--mdui-color-surface-container));">
+                  <mdui-checkbox id="af-a-pledge">我已逐条完整阅读并签署《Tovi Play 后台管理员安全、保密与权责合规协议》</mdui-checkbox>
+                  <mdui-button id="btn-read-admin-legal" variant="tonal" size="small">
+                    <span slot="icon" class="tovi-ic" data-icon="shield_check"></span>
+                    查看完整法律协议全文
+                  </mdui-button>
+                </div>
+              </div>
+              <div style="margin-top:16px;display:flex;justify-content:flex-end;">
+                <mdui-button id="apply-admin-submit-btn" variant="filled">
+                  <span slot="icon" class="tovi-ic" data-icon="shield_check"></span>
+                  提交后台子管理员申请
+                </mdui-button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-pane 3: My Applications Status -->
+          <div id="apply-pane-mine" class="apply-pane hidden">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+              <div style="font-size:15px;font-weight:700;">我提交的认证与管理员申请记录</div>
+              <mdui-button id="apply-mine-refresh" variant="tonal" size="small">刷新进度</mdui-button>
+            </div>
+            <div id="apply-mine-list" class="apply-mine-list"></div>
+          </div>
+        </div>
+
+        <!-- View: QuickApp Firmware Render & Debug Workbench -->
+        <div id="view-sandbox" class="view-pane hidden">
+          <div id="sb-guest-banner" class="surface-panel hidden" style="margin-bottom:12px;padding:10px 14px;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <span style="font-size:12.5px;font-weight:600;">当前为免登录访客调试模式：可上传本地 .rpk 运行；登录后可一键调试自己发布的 RPK。</span>
+            <mdui-button id="sb-guest-login-btn" variant="filled" size="small">返回登录 / 绑定手表</mdui-button>
+          </div>
+          <div class="sb-shell">
+            <div class="sb-header">
+              <div class="sb-title-wrap">
+                <h2>
+                  <span class="tovi-ic" data-icon="code" data-icon-size="22"></span>
+                  快应用真机固件渲染调试台
+                </h2>
+                <p id="sb-current-app-meta">1:1 移植 RTOS W317 ACE Lite + OpenHarmony Graphic UI FlexLayout 纯 2D 像素帧缓冲引擎（零 HTML/DOM 转译）</p>
+              </div>
+              <div class="sb-badges">
+                <span class="sb-pill safe">Worker 零信任沙箱</span>
+                <span class="sb-pill">纯 2D 帧缓冲渲染</span>
+                <span id="sb-kb-badge" class="sb-pill">固件诊断库 · 14,316 条实机文案</span>
+              </div>
+            </div>
+
+            <div class="sb-grid">
+              <!-- Left Column: Watch Framebuffer Stage & RPK Loader -->
+              <div style="display:flex;flex-direction:column;gap:14px;">
+                <div class="sb-card">
+                  <div class="sb-controls-row">
+                    <div class="sb-seg-group" role="group" aria-label="渲染分辨率">
+                      <button type="button" class="sb-seg-btn active" data-sb-res="240x240">240×240</button>
+                      <button type="button" class="sb-seg-btn" data-sb-res="320x360">320×360</button>
+                      <button type="button" class="sb-seg-btn" data-sb-res="360x320">360×320</button>
+                    </div>
+                    <mdui-select id="sb-preset-select" class="sb-select" variant="outlined" value="Z6Pro" title="虚拟手表硬件预设">
+                      <mdui-menu-item value="Z6Pro">Z6 Pro / ND02 (240×240 · V3.3.4)</mdui-menu-item>
+                      <mdui-menu-item value="I31">Z6S / I31-Z (240×240 · V3.9.7)</mdui-menu-item>
+                      <mdui-menu-item value="D5">N5 / D5 / ND06A (320×360 · V2.6.1)</mdui-menu-item>
+                      <mdui-menu-item value="D2A">D2A / I23 (240×240 · V6.1.7)</mdui-menu-item>
+                      <mdui-menu-item value="Z8Wide">Z7/Z8/Z9 宽屏 (360×320 · V4.2.0)</mdui-menu-item>
+                    </mdui-select>
+                  </div>
+
+                  <div class="sb-stage-wrap">
+                    <div class="sb-watch-bezel">
+                      <div class="sb-watch-screen">
+                        <canvas id="sb-watch-canvas" width="480" height="480"></canvas>
+                        <canvas id="sb-watch-overlay" width="480" height="480"></canvas>
+                      </div>
+                      <button type="button" id="sb-hw-side-btn" class="sb-hw-btn" title="物理侧键（返回上一页）"></button>
+                    </div>
+                    <div class="sb-telemetry">
+                      <span id="sb-tel-res" class="sb-tel-item">240×240</span>
+                      <span id="sb-tel-route" class="sb-tel-item">/</span>
+                      <span id="sb-tel-fps" class="sb-tel-item">0 FPS</span>
+                      <span id="sb-tel-nodes" class="sb-tel-item">0 节点</span>
+                      <span id="sb-tel-eval" class="sb-tel-item">0 ms</span>
+                      <span id="sb-tel-timers" class="sb-tel-item">Timer 0/64</span>
+                      <span id="sb-tel-ram" class="sb-tel-item">RAM 0 / 128 MB</span>
+                    </div>
+                  </div>
+
+                  <div class="sb-action-bar">
+                    <button type="button" id="sb-btn-back" class="sb-btn-sm">返回键</button>
+                    <button type="button" id="sb-btn-home" class="sb-btn-sm">桌面 Home</button>
+                    <button type="button" id="sb-btn-restart" class="sb-btn-sm">重启应用</button>
+                    <button type="button" id="sb-btn-pick" class="sb-btn-sm">拾取控件</button>
+                    <button type="button" id="sb-btn-offline" class="sb-btn-sm">离线模式：关闭</button>
+                    <button type="button" id="sb-btn-kill" class="sb-btn-sm danger">强杀沙箱</button>
+                  </div>
+
+                  <!-- RTOS 128MB Real-Time RAM & Process Breakdown -->
+                  <div style="margin-top:8px;padding:10px 12px;border-radius:14px;background:rgb(var(--mdui-color-surface-container));display:flex;flex-direction:column;gap:6px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                      <b style="font-size:12px;">RTOS 运行内存监控（默认 128 MB · 单应用架构）</b>
+                      <span id="sb-ram-summary" style="font-size:11.5px;font-family:monospace;font-weight:700;">-- / 128.0 MB</span>
+                    </div>
+                    <div style="height:8px;border-radius:999px;background:rgba(128,128,128,0.22);overflow:hidden;display:flex;" id="sb-ram-bar"></div>
+                    <div id="sb-ram-procs" style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;"></div>
+                  </div>
+                </div>
+
+                <div class="sb-card">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                    <b style="font-size:13.5px;">加载快应用 (.rpk)</b>
+                    <button type="button" id="sb-my-rpk-refresh" class="sb-btn-sm">刷新我发布的 RPK</button>
+                  </div>
+                  <div id="sb-dropzone" class="sb-dropzone">
+                    <div style="font-size:13px;font-weight:700;">点击选择或拖拽本地 .rpk 文件到此处</div>
+                    <div style="font-size:11.5px;opacity:0.75;margin-top:4px;">支持多应用热装进虚拟 D:/quickapp/install/ · 持久化保留 · 支持无 EOCD 固件包</div>
+                    <input id="sb-file-input" type="file" accept=".rpk,.zip" multiple style="display:none;" />
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:12px;background:rgb(var(--mdui-color-surface-container));">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                      <b style="font-size:12px;">手表身份模式</b>
+                      <mdui-select id="sb-identity-mode" class="sb-select sb-select-compact" variant="outlined" value="virtual">
+                        <mdui-menu-item value="virtual">虚拟手表信息（默认，可自定义）</mdui-menu-item>
+                        <mdui-menu-item value="passthrough">透传当前已绑定手表全部信息（锁定只读）</mdui-menu-item>
+                      </mdui-select>
+                    </div>
+                    <div id="sb-identity-readout" style="font-size:11px;font-family:monospace;opacity:0.8;word-break:break-all;">绑定号: 生成中...</div>
+                  </div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                    <span style="font-size:12px;font-weight:700;opacity:0.85;">虚拟手表已安装快应用（支持 system.app.start 互调）</span>
+                    <span id="sb-installed-count" class="sb-pill" style="font-size:10.5px;">0</span>
+                  </div>
+                  <div id="sb-installed-apps-list" class="sb-installed-list"></div>
+                  <div style="font-size:12px;font-weight:700;opacity:0.85;">我发布的 RPK（点击直接渲染调试）</div>
+                  <div id="sb-my-rpk-list" class="sb-my-rpk-list"></div>
+                </div>
+              </div>
+
+              <!-- Right Column: Pro Multi-Tab Debugger & Deterministic Firmware Diagnostics -->
+              <div class="sb-card" style="min-height:640px;">
+                <div class="sb-tabs">
+                  <button type="button" class="sb-tab active" data-sb-tab="logs">实时日志</button>
+                  <button type="button" class="sb-tab" data-sb-tab="diag">固件自动解读</button>
+                  <button type="button" class="sb-tab" data-sb-tab="tree">UIView 布局 &amp; 排雷</button>
+                  <button type="button" class="sb-tab" data-sb-tab="vfs">虚拟手表 OS / 磁盘</button>
+                  <button type="button" class="sb-tab" data-sb-tab="hw">硬件与系统仿真</button>
+                  <button type="button" class="sb-tab" data-sb-tab="perm">权限与网络审计</button>
+                </div>
+
+                <!-- Tab: Logs -->
+                <div class="sb-tab-pane" data-sb-pane="logs">
+                  <div class="sb-log-toolbar">
+                    <div style="display:flex;flex-wrap:wrap;gap:4px;">
+                      <button type="button" class="sb-btn-sm active" data-sb-logfilter="ALL">全部</button>
+                      <button type="button" class="sb-btn-sm" data-sb-logfilter="ERR">仅错误/告警</button>
+                      <button type="button" class="sb-btn-sm" data-sb-logfilter="CONSOLE">Console</button>
+                      <button type="button" class="sb-btn-sm" data-sb-logfilter="API">API</button>
+                      <button type="button" class="sb-btn-sm" data-sb-logfilter="LAYOUT">布局</button>
+                      <button type="button" class="sb-btn-sm" data-sb-logfilter="PERM">权限</button>
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                      <button type="button" id="sb-btn-clear-log" class="sb-btn-sm">清空</button>
+                      <button type="button" id="sb-btn-export-txt" class="sb-btn-sm">导出 .txt</button>
+                      <button type="button" id="sb-btn-export-json" class="sb-btn-sm">导出 .json</button>
+                      <mdui-button id="sb-btn-diagnose" variant="filled" size="small">服务器固件自动解读</mdui-button>
+                    </div>
+                  </div>
+                  <div id="sb-log-box" class="sb-log-box">
+                    <div style="opacity:0.6;padding:8px;">等待加载 RPK · 沙箱默认阻断所有未经允许的联网与敏感硬件调用...</div>
+                  </div>
+                  <div class="sb-repl-row">
+                    <mdui-text-field id="sb-repl-input" class="sb-repl-input" variant="outlined" placeholder="在当前页面 VM 上下文求值（如 vm.$page 或 Object.keys(vm)），按 Enter 执行"></mdui-text-field>
+                    <button type="button" id="sb-repl-run" class="sb-btn-sm">求值</button>
+                  </div>
+                </div>
+
+                <!-- Tab: Server Deterministic Firmware Diagnosis -->
+                <div class="sb-tab-pane hidden" data-sb-pane="diag">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <div style="font-size:12.5px;color:rgb(var(--mdui-color-on-surface-variant));">基于 ND02 / I31 / I23-D2A / D2 实机固件 + OpenHarmony ACE Lite / Graphic UI / JerryScript 2.3.0 语库确定性匹配（零 AI 消耗）</div>
+                    <mdui-button id="sb-btn-diagnose-rerun" variant="tonal" size="small">重新分析当前日志</mdui-button>
+                  </div>
+                  <div id="sb-diag-body" style="display:flex;flex-direction:column;gap:10px;">
+                    <div style="padding:20px;text-align:center;opacity:0.7;font-size:13px;">点击右上角「重新分析当前日志」或日志页「服务器固件自动解读」即可立即生成诊断报告。</div>
+                  </div>
+                </div>
+
+                <!-- Tab: UIView Tree & Flex Box / Firmware Hazard Inspector -->
+                <div class="sb-tab-pane hidden" data-sb-pane="tree">
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;">
+                    <div style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));">固件 FlexLayout 实时几何树 · 点击节点高亮 Margin/Content 盒模型</div>
+                    <div id="sb-media-badges" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+                  </div>
+                  <div id="sb-hazard-box" class="sb-hazard-strip hidden"></div>
+                  <div class="sb-tree-split">
+                    <div id="sb-tree-list" class="sb-tree-list"></div>
+                    <div id="sb-node-detail" class="sb-node-detail">点击左侧任意 UIView 节点查看精确 Flex 主/交叉轴、盒模型与计算样式</div>
+                  </div>
+                </div>
+
+                <!-- Tab: Virtual Watch OS FAT32 Disk Explorer & KVStore -->
+                <div class="sb-tab-pane hidden" data-sb-pane="vfs">
+                  <div id="sb-cloud-bar-wrap" style="padding:8px 10px;border-radius:12px;background:rgb(var(--mdui-color-surface-container));display:flex;flex-direction:column;gap:5px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;">
+                      <span id="sb-cloud-text"><b>32MB 云端 COS 虚拟存储</b> · 初始化中...</span>
+                      <button type="button" id="sb-cloud-clear-btn" class="sb-btn-sm danger" style="padding:3px 8px;font-size:11px;">清理云端文件</button>
+                    </div>
+                    <div style="height:6px;border-radius:999px;background:rgba(var(--mdui-color-outline-variant),0.45);overflow:hidden;">
+                      <div id="sb-cloud-bar-fill" style="height:100%;width:0%;background:rgb(var(--mdui-color-primary));transition:width 0.25s;"></div>
+                    </div>
+                  </div>
+                  <div class="sb-vfs-topbar">
+                    <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
+                      <button type="button" class="sb-btn-sm" data-vfs-jump="D:/">D:/</button>
+                      <button type="button" class="sb-btn-sm" data-vfs-jump="D:/quickapp/system">system/</button>
+                      <button type="button" class="sb-btn-sm" data-vfs-jump="D:/quickapp/install">install/</button>
+                      <button type="button" class="sb-btn-sm" data-vfs-jump="D:/quickapp/data">data/</button>
+                      <button type="button" class="sb-btn-sm" data-vfs-jump="D:/theme">theme/</button>
+                      <button type="button" class="sb-btn-sm" data-vfs-jump="D:/config">config/</button>
+                      <button type="button" class="sb-btn-sm" data-vfs-jump="D:/Photos">Photos/</button>
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;gap:5px;">
+                      <button type="button" id="sb-vfs-upload-btn" class="sb-btn-sm sb-btn-svg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>上传</button>
+                      <button type="button" id="sb-vfs-newfile-btn" class="sb-btn-sm sb-btn-svg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>新建文件</button>
+                      <button type="button" id="sb-vfs-mkdir-btn" class="sb-btn-sm sb-btn-svg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>新建目录</button>
+                      <button type="button" id="sb-vfs-zip-dir-btn" class="sb-btn-sm sb-btn-svg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>打包目录</button>
+                      <button type="button" id="sb-vfs-export-zip" class="sb-btn-sm sb-btn-svg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/><path d="M9 8h6M9 12h6M9 16h6"/></svg>打包全盘</button>
+                      <button type="button" id="sb-vfs-reset-btn" class="sb-btn-sm danger">恢复出厂</button>
+                      <input id="sb-vfs-upload-input" type="file" multiple style="display:none;" />
+                    </div>
+                  </div>
+                  <div class="sb-vfs-pathbar">
+                    <button type="button" id="sb-vfs-up" class="sb-btn-sm sb-btn-svg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>上级</button>
+                    <div id="sb-vfs-crumbs" class="sb-vfs-crumbs"></div>
+                    <mdui-text-field id="sb-vfs-search" class="sb-vfs-search" variant="outlined" placeholder="筛选当前目录..."></mdui-text-field>
+                    <span id="sb-vfs-stat" style="font-size:11px;opacity:0.75;white-space:nowrap;">IndexedDB 持久盘</span>
+                  </div>
+                  <div class="sb-vfs-split">
+                    <div id="sb-vfs-list" class="sb-vfs-list"></div>
+                    <div class="sb-vfs-editor-wrap">
+                      <div class="sb-vfs-ed-head">
+                        <div class="sb-vfs-ed-title">
+                          <span id="sb-vfs-edit-ic" class="sb-vfs-ic"></span>
+                          <code id="sb-vfs-edit-path" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">选择左侧文件查看或实时编辑</code>
+                          <span id="sb-vfs-ed-badge" class="sb-vfs-ed-badge info hidden"></span>
+                        </div>
+                        <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+                          <mdui-checkbox id="sb-vfs-autosave" class="sb-hw-check sb-check-compact" checked>实时生效</mdui-checkbox>
+                          <button type="button" id="sb-vfs-fmt-btn" class="sb-btn-sm hidden">格式化</button>
+                          <button type="button" id="sb-vfs-force-txt-btn" class="sb-btn-sm hidden">以文本编辑</button>
+                          <button type="button" id="sb-vfs-dl-file-btn" class="sb-btn-sm" disabled>下载</button>
+                          <button type="button" id="sb-vfs-save-btn" class="sb-btn-sm active" disabled>保存</button>
+                          <button type="button" id="sb-vfs-del-btn" class="sb-btn-sm danger" disabled>删除</button>
+                        </div>
+                      </div>
+                      <div id="sb-vfs-special-box" class="sb-vfs-special-box hidden"></div>
+                      <img id="sb-vfs-preview-img" class="hidden" style="max-width:100%;max-height:190px;object-fit:contain;border-radius:10px;background:repeating-conic-gradient(#1f2430 0% 25%, #141821 0% 50%) 50% / 14px 14px;margin:2px auto;padding:4px;" alt="预览" />
+                      <textarea id="sb-vfs-editor" class="sb-vfs-editor" spellcheck="false" placeholder="支持实时查看与编辑 JSON / JS / UX / CSS / XML / HTML / SVG / TXT / MD / LOG / INI / CFG / YAML / CSV / C / PY 等任意文本格式（Ctrl+S 或开启“实时生效”立刻同步到运行中的虚拟手表）..."></textarea>
+                      <div class="sb-vfs-ed-foot">
+                        <span id="sb-vfs-ed-metrics">就绪</span>
+                        <span id="sb-vfs-ed-sync">Ctrl+S 立即落盘</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div style="font-weight:700;font-size:12.5px;margin-top:2px;">当前应用 system.storage 键值（自动同步写入 D:/quickapp/data/&lt;pkg&gt;/kvstore KVB 文件）</div>
+                  <div id="sb-kv-list" style="max-height:110px;overflow:auto;border-radius:12px;background:rgb(var(--mdui-color-surface-container));padding:6px;"></div>
+                </div>
+
+                <!-- Tab: Hardware & System Telemetry Simulator -->
+                <div class="sb-tab-pane hidden" data-sb-pane="hw">
+                  <div id="sb-hw-passthrough-lock" class="hidden" style="padding:8px 12px;border-radius:12px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.4);font-size:12px;font-weight:600;">
+                    已开启「透传当前已绑定手表全部信息」模式：下方设备与硬件参数已自动锁定为实机值，切回「虚拟手表信息」后可恢复自定义。
+                  </div>
+                  <div class="sb-hw-card">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                      <b style="font-size:12.5px;">ND02 输入法与影音模块</b>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <button type="button" id="sb-test-ime-btn" class="sb-btn-sm">调起输入法测试</button>
+                        <button type="button" id="sb-test-video-btn" class="sb-btn-sm">试播 ND02 视频 (.mp4)</button>
+                        <input id="sb-test-video-input" type="file" accept="video/*" style="display:none;" />
+                        <button type="button" id="sb-load-font-btn" class="sb-btn-sm">加载手表字体 (.ttf/.otf)</button>
+                        <button type="button" id="sb-reset-font-btn" class="sb-btn-sm">恢复默认字体</button>
+                        <input id="sb-load-font-input" type="file" accept=".ttf,.otf,.woff,.woff2" style="display:none;" />
+                      </div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;">
+                      <span style="font-size:12px;">输入法引擎：</span>
+                      <mdui-select id="sb-ime-mode" class="sb-select sb-select-compact" variant="outlined" value="nd02" style="flex:1;min-width:200px;">
+                        <mdui-menu-item value="nd02">ND02 手表原生输入法（九键拼音 / 26键 / 数字 / 符号 + 物理键盘）</mdui-menu-item>
+                        <mdui-menu-item value="native">电脑 / 移动端系统原生输入法</mdui-menu-item>
+                      </mdui-select>
+                    </div>
+                  </div>
+                  <div style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));">实时调节虚拟手表硬件参数，运行中的快应用通过 system.space / battery / network / brightness / volume / xtc 立即读取到最新值。</div>
+                  <div class="sb-hw-grid">
+                    <div class="sb-hw-card">
+                      <div class="sb-hw-label"><span>存储总容量 (system.space)</span><b id="sb-hw-space-val">4096 MB</b></div>
+                      <mdui-slider id="sb-hw-total-mb" min="512" max="8192" step="128" value="4096"></mdui-slider>
+                      <div class="sb-hw-label" style="margin-top:6px;"><span>系统基础已占空间</span><b id="sb-hw-used-val">1420 MB</b></div>
+                      <mdui-slider id="sb-hw-used-mb" min="128" max="6000" step="64" value="1420"></mdui-slider>
+                    </div>
+                    <div class="sb-hw-card">
+                      <div class="sb-hw-label"><span>电池电量 (system.battery)</span><b id="sb-hw-bat-val">88%</b></div>
+                      <mdui-slider id="sb-hw-bat" min="1" max="100" step="1" value="88"></mdui-slider>
+                      <mdui-checkbox id="sb-hw-charging" class="sb-hw-check">正在充电 (charging: true)</mdui-checkbox>
+                    </div>
+                    <div class="sb-hw-card">
+                      <div class="sb-hw-label"><span>屏幕亮度 (system.brightness)</span><b id="sb-hw-bright-val">185 / 255</b></div>
+                      <mdui-slider id="sb-hw-bright" min="1" max="255" step="1" value="185"></mdui-slider>
+                      <div class="sb-hw-label" style="margin-top:6px;"><span>媒体音量 (system.volume)</span><b id="sb-hw-vol-val">65%</b></div>
+                      <mdui-slider id="sb-hw-vol" min="0" max="100" step="1" value="65"></mdui-slider>
+                    </div>
+                    <div class="sb-hw-card">
+                      <div class="sb-hw-label"><span>网络制式 (system.network)</span></div>
+                      <mdui-select id="sb-hw-net" class="sb-select sb-select-compact" variant="outlined" value="wifi" style="width:100%;">
+                        <mdui-menu-item value="wifi">Wi-Fi (wifi)</mdui-menu-item>
+                        <mdui-menu-item value="4g">4G 蜂窝网络 (4g)</mdui-menu-item>
+                        <mdui-menu-item value="3g">3G 蜂窝网络 (3g)</mdui-menu-item>
+                        <mdui-menu-item value="2g">2G 蜂窝网络 (2g)</mdui-menu-item>
+                        <mdui-menu-item value="none">无网络连接 (none)</mdui-menu-item>
+                      </mdui-select>
+                      <div class="sb-hw-label" style="margin-top:8px;"><span>今日步数 (xtc.getSteps)</span><b id="sb-hw-steps-val">3842 步</b></div>
+                      <mdui-slider id="sb-hw-steps" min="0" max="30000" step="50" value="3842"></mdui-slider>
+                    </div>
+                  </div>
+                  <div class="sb-hw-card">
+                    <b style="font-size:12.5px;">手表身份与特权代理策略</b>
+                    <div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:4px;">
+                      <mdui-checkbox id="sb-hw-bind" class="sb-hw-check" checked>已绑定账号 (bindStatus: 1)</mdui-checkbox>
+                      <mdui-checkbox id="sb-hw-mock-internal" class="sb-hw-check" checked>高仿真代理 internal://api/*（让个人中心等官方包可进入界面）</mdui-checkbox>
+                    </div>
+                  </div>
+                  <div class="sb-hw-card">
+                    <b style="font-size:12.5px;">可选「严格真机固件怪癖」模拟（默认仅记录警告，勾选后按真机最严苛行为执行）</b>
+                    <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;">
+                      <mdui-checkbox id="sb-quirk-dwrite" class="sb-hw-check">写入 D:/ 时回传 code=200 假失败（实际文件已落盘，模拟 W317 已知内核怪癖）</mdui-checkbox>
+                      <mdui-checkbox id="sb-quirk-kv128" class="sb-hw-check">system.storage 单值超过 128 字节时硬拒绝写入</mdui-checkbox>
+                      <mdui-checkbox id="sb-quirk-img100k" class="sb-hw-check">远程单图超过 100KB 时拒绝加载</mdui-checkbox>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Tab: Permissions & Network Audit -->
+                <div class="sb-tab-pane hidden" data-sb-pane="perm">
+                  <div class="sb-hw-card" style="margin-bottom:8px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <b style="font-size:12.5px;">全局联网权限策略</b>
+                      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                        <button type="button" id="sb-net-pol-ask" class="sb-btn-sm active">逐条询问</button>
+                        <button type="button" id="sb-net-pol-allow" class="sb-btn-sm">一键允许全部联网</button>
+                        <button type="button" id="sb-net-pol-deny" class="sb-btn-sm danger">一键拒绝全部联网</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <b style="font-size:13px;">当前会话已授权限</b>
+                    <button type="button" id="sb-btn-revoke-all" class="sb-btn-sm danger">一键撤销全部授权</button>
+                  </div>
+                  <div id="sb-perm-grants"></div>
+                  <div style="font-weight:700;font-size:13px;margin-top:8px;">网络请求审计（经服务端 SSRF 防护代理）</div>
+                  <div id="sb-net-list" style="max-height:240px;overflow:auto;border-radius:12px;background:rgb(var(--mdui-color-surface-container));padding:6px;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </mdui-layout-main>
+
+    <mdui-navigation-bar id="nav-bar" class="mobile-nav" label-visibility="labeled" value="lobby">
+      <mdui-navigation-bar-item value="lobby">
+        <span slot="icon" class="tovi-ic" data-icon="storefront"></span>
+        大厅
+      </mdui-navigation-bar-item>
+      <mdui-navigation-bar-item value="ai">
+        <span slot="icon" class="tovi-ic" data-icon="sparkles"></span>
+        Tovi AI
+      </mdui-navigation-bar-item>
+      <mdui-navigation-bar-item value="rank">
+        <span slot="icon" class="tovi-ic" data-icon="sparkles"></span>
+        热榜
+      </mdui-navigation-bar-item>
+      <mdui-navigation-bar-item value="diy">
+        <span slot="icon" class="tovi-ic" data-icon="tune"></span>
+        工坊
+      </mdui-navigation-bar-item>
+      <mdui-navigation-bar-item value="sandbox">
+        <span slot="icon" class="tovi-ic" data-icon="code"></span>
+        调试
+      </mdui-navigation-bar-item>
+      <mdui-navigation-bar-item value="upload">
+        <span slot="icon" class="tovi-ic" data-icon="cloud_upload"></span>
+        上传
+      </mdui-navigation-bar-item>
+      <mdui-navigation-bar-item value="messages">
+        <span slot="icon" class="tovi-ic" data-icon="bell"></span>
+        <span>消息<span id="bar-msg-badge" class="nav-badge-dot hidden"></span></span>
+      </mdui-navigation-bar-item>
+      <mdui-navigation-bar-item value="apply">
+        <span slot="icon" class="tovi-ic" data-icon="shield_check"></span>
+        认证
+      </mdui-navigation-bar-item>
+      <mdui-navigation-bar-item value="profile">
+        <span slot="icon" class="tovi-ic" data-icon="user"></span>
+        我的
+      </mdui-navigation-bar-item>
+      <mdui-navigation-bar-item value="settings">
+        <span slot="icon" class="tovi-ic" data-icon="settings"></span>
+        设置
+      </mdui-navigation-bar-item>
+    </mdui-navigation-bar>
+  </mdui-layout>
+
+  <!-- MD3 Dialog: Add Watch (QR Scan / Watch-Confirmed Token / Account Password) -->
+  <mdui-dialog id="dlg-bind" headline="绑定手表 / 授权登录" close-on-overlay-click>
+    <div style="display:flex;flex-direction:column;gap:14px;min-width:min(300px, 84vw);width:100%;box-sizing:border-box;">
+      <div style="font-size:12.5px;color:rgb(var(--mdui-color-on-surface-variant));line-height:1.55;">
+        支持摄像头扫手表 <b>1 分钟动态码</b>、<b>识别码手表弹窗确认</b> 或 <b>账号密码登录</b>（已开启邮箱/2FA 的账号仍需二次验证）。
+      </div>
+      <mdui-button id="dlg-bind-open-scan" variant="filled" style="height:44px;">
+        <span slot="icon" class="tovi-ic" data-icon="qr_scan"></span>
+        开启摄像头实时扫手表动态码
+      </mdui-button>
+      <div style="border-top:1px solid rgba(var(--mdui-color-outline-variant),0.45);padding-top:12px;display:flex;flex-direction:column;gap:8px;">
+        <div style="font-size:13px;font-weight:700;">识别码 + 手表确认授权（手表需打开 Tovi Play）</div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <mdui-text-field id="dlg-bind-tok-input" variant="outlined" label="8 位识别令牌码" maxlength="12" style="flex:1;"></mdui-text-field>
+          <mdui-button id="dlg-bind-tok-req-btn" variant="tonal" style="height:46px;">发授权</mdui-button>
+        </div>
+        <div id="dlg-bind-tok-status" class="hidden" style="font-size:12px;font-weight:600;color:rgb(var(--mdui-color-primary));"></div>
+      </div>
+      <div style="border-top:1px solid rgba(var(--mdui-color-outline-variant),0.45);padding-top:12px;display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:13px;font-weight:700;">或使用账号密码登录</div>
+        <mdui-text-field id="dlg-bind-acc" variant="outlined" label="登录账号 / 已验 QQ 邮箱"></mdui-text-field>
+        <mdui-text-field id="dlg-bind-pwd" variant="outlined" type="password" toggle-password label="登录密码"></mdui-text-field>
+      </div>
+    </div>
+    <mdui-button slot="action" variant="text" id="dlg-bind-cancel">取消</mdui-button>
+    <mdui-button slot="action" variant="filled" id="dlg-bind-pwd-btn">密码登录</mdui-button>
+  </mdui-dialog>
+
+  <mdui-dialog id="dlg-headframe" headline="选择全站个人头像框" close-on-overlay-click>
+    <div style="display:flex;flex-direction:column;gap:12px;min-width:min(300px,84vw);max-width:520px;width:100%;box-sizing:border-box;">
+      <div style="font-size:12.5px;color:rgb(var(--mdui-color-on-surface-variant));line-height:1.5;">
+        默认启用「手表系统默认头像框」（打开手表后自动通过系统接口同步至全站）；您也可以随时选用下方商店头像框、一键恢复系统默认或彻底关闭头像框。
+      </div>
+      <div id="dlg-hf-grid" class="tovi-hf-grid">加载中...</div>
+    </div>
+    <mdui-button slot="action" variant="text" id="dlg-hf-clear">关闭头像框</mdui-button>
+    <mdui-button slot="action" variant="outlined" id="dlg-hf-official">恢复官方默认</mdui-button>
+    <mdui-button slot="action" variant="filled" id="dlg-hf-close">完成</mdui-button>
+  </mdui-dialog>
+
+  <!-- MD3 Dialog: Live Camera QR Scanner (1-Min Rotating Code ONLY — No Screenshot Upload) -->
+  <mdui-dialog id="dlg-scan" headline="扫描手表 1 分钟动态绑定二维码" close-on-overlay-click>
+    <div style="display:flex;flex-direction:column;gap:12px;min-width:min(280px, 84vw);width:100%;max-width:360px;box-sizing:border-box;">
+      <div class="qr-video-box">
+        <video id="qr-video" autoplay playsinline webkit-playsinline="true" x5-playsinline="true" x5-video-player-type="h5" muted></video>
+        <div id="qr-cam-placeholder" style="color:#fff;font-size:13px;padding:16px;text-align:center;line-height:1.55;">正在请求摄像头权限，请在浏览器弹窗中点击「允许」…</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+        <mdui-button variant="tonal" id="dlg-scan-retry" style="flex:1;min-width:130px;">申请 / 重开摄像头</mdui-button>
+        <mdui-button variant="outlined" id="dlg-scan-cap-btn" style="flex:1;min-width:130px;">系统相机拍照扫码</mdui-button>
+        <input type="file" id="dlg-scan-cap-inp" accept="image/*" capture="environment" class="hidden" />
+      </div>
+      <canvas id="qr-scan-canvas" class="hidden"></canvas>
+      <div style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));text-align:center;line-height:1.5;">
+        手表端绑定二维码每 60 秒自动刷新一次性校验码；若当前浏览器限制网页摄像头，可直接点击「系统相机拍照扫码」。
+      </div>
+    </div>
+    <mdui-button slot="action" variant="text" id="dlg-scan-close">关闭</mdui-button>
+  </mdui-dialog>
+
+  <!-- MD3 Dialog: Item Detail & Multi-Watch Push -->
+  <mdui-dialog id="dlg-detail" close-on-overlay-click style="z-index:2400;">
+    <div id="dlg-detail-body" class="detail-layout"></div>
+    <mdui-button slot="action" variant="text" id="dlg-detail-close">关闭</mdui-button>
+  </mdui-dialog>
+
+  <!-- MD3 Dialog Level 2: RPK Historical Versions List -->
+  <mdui-dialog id="dlg-rpk-history" headline="历史版本清单" close-on-overlay-click style="z-index:2560;">
+    <div id="dlg-rpk-history-body" style="display:flex;flex-direction:column;gap:10px;min-width:min(320px,86vw);max-width:560px;width:100%;box-sizing:border-box;"></div>
+    <mdui-button slot="action" variant="text" id="dlg-rpk-history-close">返回作品详情</mdui-button>
+  </mdui-dialog>
+
+  <!-- MD3 Dialog Level 3: Single RPK Historical Version Detail (No Comments / No Device Tests) -->
+  <mdui-dialog id="dlg-rpk-hist-detail" headline="历史版本详情" close-on-overlay-click style="z-index:2580;">
+    <div id="dlg-rpk-hist-detail-body" style="display:flex;flex-direction:column;gap:12px;min-width:min(320px,86vw);max-width:560px;width:100%;box-sizing:border-box;"></div>
+    <mdui-button slot="action" variant="text" id="dlg-rpk-hist-detail-back">返回历史列表</mdui-button>
+    <mdui-button slot="action" variant="text" id="dlg-rpk-hist-detail-close">关闭</mdui-button>
+  </mdui-dialog>
+
+  <mdui-dialog id="dlg-report" headline="举报作品" close-on-overlay-click style="z-index:2600;">
+    <div style="display:flex;flex-direction:column;gap:12px;min-width:min(300px,86vw);max-width:540px;width:100%;box-sizing:border-box;">
+      <div id="rep-target-banner" style="font-size:13px;font-weight:700;padding:8px 12px;border-radius:10px;background:rgb(var(--mdui-color-surface-container));"></div>
+      <div class="tp-report-warn-box">
+        举报将先由 Tovi AI 预审再由管理员人工判决。请如实举证，<b>恶意刷举报、捏造事实或倒打一耙将被严厉处罚（警告、全站禁言最高 72 小时及封禁举报权限）</b>。
+      </div>
+      <div style="font-size:12.5px;font-weight:700;">选择举报理由（可多选）：</div>
+      <div id="rep-reasons-box" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+      <mdui-text-field id="rep-custom" variant="outlined" label="自定义举报理由（选填，选「其他」时必填）" maxlength="80"></mdui-text-field>
+      <mdui-text-field id="rep-detail" variant="outlined" rows="3" label="详细情况说明（不少于 6 字）*" placeholder="请客观描述违规现象、涉及机型、侵权对比或恶意行为细节..." maxlength="1000"></mdui-text-field>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <span style="font-size:12.5px;font-weight:700;">证据截图（选填，最多 4 张）：</span>
+          <mdui-button id="rep-ev-add-btn" variant="outlined" size="small">上传截图</mdui-button>
+          <input type="file" id="rep-ev-file" accept="image/*" multiple class="sr-file-input" />
+        </div>
+        <div id="rep-ev-preview" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+      </div>
+    </div>
+    <mdui-button slot="action" variant="text" id="dlg-rep-cancel">取消</mdui-button>
+    <mdui-button slot="action" variant="filled" id="dlg-rep-submit">提交举报</mdui-button>
+  </mdui-dialog>
+
+  <mdui-dialog id="dlg-work-appeal" headline="被下架作品正式申诉" close-on-overlay-click style="z-index:2600;">
+    <div style="display:flex;flex-direction:column;gap:12px;min-width:min(300px,86vw);max-width:560px;width:100%;box-sizing:border-box;">
+      <div style="font-size:12.5px;color:rgb(var(--mdui-color-on-surface-variant));line-height:1.5;">
+        如您的作品因举报被误下架、或遭遇恶意举报/倒打一耙，请认真填写以下全部核验项。申诉通过后将恢复作品上架、撤销连带禁言，并由管理员反查追罚原恶意举报人。
+      </div>
+      <mdui-select id="apl-work-sel" variant="outlined" label="选择待申诉的被下架/受罚作品 *"></mdui-select>
+      <mdui-text-field id="apl-work-manual" variant="outlined" label="或手动输入作品 ID（如 comm_xxxx / rpk_xxxx）" placeholder="若上方下拉列表为空可直接填作品 ID"></mdui-text-field>
+      <mdui-select id="apl-cat-sel" variant="outlined" label="申诉类别 *" value="original_proof">
+        <mdui-menu-item value="original_proof">原创权属证明申诉</mdui-menu-item>
+        <mdui-menu-item value="false_report">遭遇恶意举报 / 倒打一耙</mdui-menu-item>
+        <mdui-menu-item value="bug_fixed">已核查澄清 / 兼容误判</mdui-menu-item>
+        <mdui-menu-item value="misjudgment">处罚过重 / 事实认定偏差</mdui-menu-item>
+      </mdui-select>
+      <mdui-text-field id="apl-rebuttal" variant="outlined" rows="3" label="详细申诉理由与事实反驳（不少于 20 字）*" maxlength="1200"></mdui-text-field>
+      <mdui-text-field id="apl-evid-sum" variant="outlined" rows="3" label="原创证明 / 代码与素材来源说明（不少于 10 字）*" maxlength="800"></mdui-text-field>
+      <mdui-text-field id="apl-fix-stmt" variant="outlined" rows="2" label="整改措施 / 真实性与兼容性核验说明（不少于 10 字）*" maxlength="800"></mdui-text-field>
+      <mdui-text-field id="apl-qq" variant="outlined" label="联系 QQ 号（便于复核核实，选填）" maxlength="32"></mdui-text-field>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <span style="font-size:12.5px;font-weight:700;">反证截图（工程源码/实机录像截图，最多 4 张）：</span>
+          <mdui-button id="apl-ev-add-btn" variant="outlined" size="small">上传反证图</mdui-button>
+          <input type="file" id="apl-ev-file" accept="image/*" multiple class="sr-file-input" />
+        </div>
+        <div id="apl-ev-preview" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+      </div>
+      <mdui-checkbox id="apl-pledge">我郑重承诺以上申诉陈述与反证材料完全真实有效，若存在伪造证据或二次违规愿承担从重处罚</mdui-checkbox>
+    </div>
+    <mdui-button slot="action" variant="text" id="dlg-apl-cancel">取消</mdui-button>
+    <mdui-button slot="action" variant="filled" id="dlg-apl-submit">提交正式申诉</mdui-button>
+  </mdui-dialog>
+
+  <!-- MD3 Dialog: Rename Watch (replaces prompt) -->
+  <mdui-dialog id="dlg-rename" headline="重命名绑定手表" close-on-overlay-click>
+    <mdui-text-field id="dlg-rename-input" variant="outlined" label="手表备注名称" maxlength="24"></mdui-text-field>
+    <mdui-button slot="action" variant="text" id="dlg-rename-cancel">取消</mdui-button>
+    <mdui-button slot="action" variant="filled" id="dlg-rename-ok">保存</mdui-button>
+  </mdui-dialog>
+
+  <!-- MD3 Dialog: Generic Confirm (replaces confirm) -->
+  <mdui-dialog id="dlg-confirm" close-on-overlay-click>
+    <div id="dlg-confirm-msg" style="font-size:14px;line-height:1.6;"></div>
+    <mdui-button slot="action" variant="text" id="dlg-confirm-cancel">取消</mdui-button>
+    <mdui-button slot="action" variant="filled" id="dlg-confirm-ok">确认</mdui-button>
+  </mdui-dialog>
+
+  <!-- MD3 Dialog: Login MFA Verification (QQ Email OTP & 2FA TOTP) -->
+  <mdui-dialog id="dlg-notice-body" headline="" close-on-overlay-click close-on-esc>
+    <div id="notice-body-meta" style="font-size:12px;opacity:.7;margin-bottom:10px;"></div>
+    <div id="notice-body-text" style="white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.75;max-height:60vh;overflow:auto;"></div>
+    <mdui-button slot="action" variant="text" id="notice-body-close">关闭</mdui-button>
+  </mdui-dialog>
+
+  <mdui-dialog id="dlg-bind-verify" headline="登录安全验证">
+    <div style="display:flex;flex-direction:column;gap:14px;min-width:min(280px, 84vw);width:100%;max-width:380px;box-sizing:border-box;">
+      <div id="bv-token-hint" style="font-size:13px;color:rgb(var(--mdui-color-on-surface-variant));line-height:1.5;">
+        该手表已开启安全保护，请完成身份验证后再登录。
+      </div>
+      <div id="bv-email-box" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:rgb(var(--mdui-color-surface-container));">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;">
+            <span class="tovi-ic" data-icon="mail"></span>
+            <span>QQ 邮箱验证码</span>
+          </div>
+          <span id="bv-email-masked" style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));"></span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <mdui-text-field id="bv-email-code" variant="outlined" label="6 位邮箱验证码" maxlength="6" style="flex:1;"></mdui-text-field>
+          <mdui-button id="bv-email-send-btn" variant="tonal">发送验证码</mdui-button>
+        </div>
+      </div>
+      <div id="bv-totp-box" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:rgb(var(--mdui-color-surface-container));">
+        <div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;">
+          <span class="tovi-ic" data-icon="shield_check"></span>
+          <span>两步验证 (2FA 动态口令)</span>
+        </div>
+        <mdui-text-field id="bv-totp-code" variant="outlined" label="验证器 6 位动态码" maxlength="6"></mdui-text-field>
+      </div>
+    </div>
+    <mdui-button slot="action" variant="text" id="bv-cancel">取消</mdui-button>
+    <mdui-button slot="action" variant="filled" id="bv-ok">验证并登录</mdui-button>
+  </mdui-dialog>
+
+  <!-- MD3 Dialog: Compatibility & Usage Guide -->
+  <mdui-dialog id="dlg-compat-guide" headline="智能手表机型兼容与使用指南" close-on-overlay-click>
+    <div id="compat-guide-body" class="compat-guide-body">正在加载兼容指南...</div>
+    <mdui-button slot="action" variant="filled" id="dlg-compat-close">我知道了</mdui-button>
+  </mdui-dialog>
+
+  <!-- MD3 Dialog: Cloud Drafts Manager -->
+  <mdui-dialog id="dlg-drafts" headline="云端工坊草稿箱" close-on-overlay-click>
+    <div id="dlg-drafts-list" style="display:flex;flex-direction:column;gap:10px;min-width:min(300px, 86vw);max-width:560px;max-height:65vh;overflow-y:auto;"></div>
+    <mdui-button slot="action" variant="text" id="dlg-drafts-close">关闭</mdui-button>
+  </mdui-dialog>
+
+  <!-- MD3 Dialog: Credit Points Hub -->
+  <mdui-dialog id="dlg-credit-hub" headline="Tovi Play Credit 积分中心">
+    <div id="dlg-credit-hub-body" style="min-width:min(330px,86vw);max-width:540px;"></div>
+    <mdui-button slot="action" variant="text" id="dlg-credit-hub-close">关闭</mdui-button>
+  </mdui-dialog>
+
+  <!-- MD3 Dialog: Mandatory Secondary Purchase Confirmation -->
+  <mdui-dialog id="dlg-credit-confirm" headline="兑换作品二次确认" style="z-index:2660;">
+    <div id="dlg-credit-confirm-body"></div>
+    <mdui-button slot="action" variant="text" id="dlg-credit-confirm-cancel">取消</mdui-button>
+    <mdui-button slot="action" variant="tonal" id="dlg-credit-confirm-hub" class="hidden">去签到 / 领活动 Credit</mdui-button>
+    <mdui-button slot="action" variant="filled" id="dlg-credit-confirm-ok">确认兑换</mdui-button>
+  </mdui-dialog>
+
+  <!-- MD3 Dialog: Quick Legal Center Modal (for pre-login & deep-links) -->
+  <mdui-dialog id="dlg-legal-hub" headline="Tovi Play 法律条款与合规中心">
+    <div id="dlg-legal-hub-body" style="min-width:min(330px,90vw);max-width:860px;"></div>
+    <mdui-button slot="action" variant="text" id="dlg-legal-hub-close">关闭</mdui-button>
+  </mdui-dialog>
+
+  <!-- MD3 Dialog: Rigorous PRC Legal Agreement Reader -->
+  <mdui-dialog id="dlg-legal-doc" headline="协议全文" style="z-index:2640;">
+    <div id="dlg-legal-body" style="min-width:min(320px,86vw);max-width:680px;max-height:62vh;overflow-y:auto;font-size:13.5px;line-height:1.8;white-space:pre-wrap;padding:4px 6px;color:rgb(var(--mdui-color-on-surface));"></div>
+    <mdui-button slot="action" variant="text" id="dlg-legal-cancel">关闭</mdui-button>
+    <mdui-button slot="action" variant="filled" id="dlg-legal-agree">我已完整阅读并同意签署</mdui-button>
+  </mdui-dialog>
+
+  <!-- MD3 Dialog: Distribution Terms Reader -->
+  <mdui-dialog id="dlg-terms-dist" headline="Tovi Play 主题与应用上传分发管理办法">
+    <div id="dlg-terms-body" style="min-width:min(320px,86vw);max-width:680px;max-height:62vh;overflow-y:auto;padding:4px 6px;"></div>
+    <mdui-button slot="action" variant="text" id="dlg-terms-cancel">关闭</mdui-button>
+    <mdui-button slot="action" variant="filled" id="dlg-terms-agree">我已完整阅读并同意</mdui-button>
+  </mdui-dialog>
+
+  <!-- Pure Custom MD3 10-Image Lightbox (Click Zoom / Double-Click Fullscreen / Swipe) -->
+  <div id="tp-lightbox" class="tp-lightbox hidden" role="dialog" aria-modal="true">
+    <div class="tp-lb-topbar">
+      <span id="tp-lb-counter" class="tp-lb-counter">1 / 1</span>
+      <span class="tp-lb-tip">单击放大 · 双击全屏 · 左右滑动切换</span>
+      <div class="tp-lb-acts">
+        <button type="button" id="tp-lb-zoom" class="tp-lb-btn" title="缩放"><span class="tovi-ic" data-icon="zoom_in" data-icon-size="20"></span></button>
+        <button type="button" id="tp-lb-fs" class="tp-lb-btn" title="全屏放大"><span class="tovi-ic" data-icon="fullscreen" data-icon-size="20"></span></button>
+        <button type="button" id="tp-lb-close" class="tp-lb-btn" title="关闭"><span class="tovi-ic" data-icon="close" data-icon-size="20"></span></button>
+      </div>
+    </div>
+    <div id="tp-lb-stage" class="tp-lb-stage">
+      <button type="button" id="tp-lb-prev" class="tp-lb-nav left" title="上一张"><span class="tovi-ic" data-icon="chevron_left" data-icon-size="26"></span></button>
+      <img id="tp-lb-img" class="tp-lb-img" alt="预览大图" draggable="false" />
+      <button type="button" id="tp-lb-next" class="tp-lb-nav right" title="下一张"><span class="tovi-ic" data-icon="chevron_right" data-icon-size="26"></span></button>
+    </div>
+  </div>
+
+  <!-- Sandbox Zero-Trust Permission Prompt Modal -->
+  <div id="sb-perm-modal" class="sb-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="sb-modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <b id="sb-perm-title" style="font-size:16px;">沙箱权限申请</b>
+        <span id="sb-perm-risk" class="sb-pill warn">高敏感权限</span>
+      </div>
+      <div style="font-size:12.5px;color:rgb(var(--mdui-color-on-surface-variant));line-height:1.55;">
+        沙箱内运行的快应用正在请求以下敏感能力或联网访问，请核对后手动决定是否放行：
+      </div>
+      <div style="padding:10px 12px;border-radius:12px;background:rgb(var(--mdui-color-surface-container));font-family:monospace;font-size:12px;word-break:break-all;">
+        <div><b>接口：</b><span id="sb-perm-api"></span></div>
+        <div style="margin-top:4px;"><b>目标/参数：</b><span id="sb-perm-summary"></span></div>
+      </div>
+      <div class="sb-modal-actions" style="flex-wrap:wrap;">
+        <button type="button" id="sb-perm-deny-all-net" class="sb-btn-sm danger hidden">一键拒绝全部联网</button>
+        <button type="button" id="sb-perm-deny" class="sb-btn-sm danger">拒绝</button>
+        <button type="button" id="sb-perm-once" class="sb-btn-sm">仅本次允许</button>
+        <button type="button" id="sb-perm-allow-all-net" class="sb-btn-sm hidden" style="border-color:rgba(16,185,129,0.5);color:#10b981;">一键允许全部联网</button>
+        <mdui-button id="sb-perm-session" variant="filled" size="small">本次会话允许</mdui-button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sandbox Watch IME Input Modal -->
+  <div id="sb-ime-modal" class="sb-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="sb-modal-card">
+      <b id="sb-ime-title" style="font-size:16px;">手表原生输入法</b>
+      <mdui-text-field id="sb-ime-input" class="sb-ime-field" variant="outlined" placeholder="请输入文字..."></mdui-text-field>
+      <div class="sb-modal-actions">
+        <button type="button" id="sb-ime-cancel" class="sb-btn-sm">取消</button>
+        <mdui-button id="sb-ime-ok" variant="filled" size="small">确认输入</mdui-button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MD3 Dialog: Voluntary WeChat Appreciation / Donation (Strictly No Rewards) -->
+  <mdui-dialog id="dlg-donate" headline="赞赏支持 Tovi Play" close-on-overlay-click>
+    <div class="tp-donate-modal">
+      <div class="tp-donate-sub">
+        Tovi Play 由独立开发者维护，全站与手表端均免费开放。如果这个项目对你有帮助，欢迎自愿请作者喝杯咖啡，用于分摊服务器、域名与 CDN 带宽成本。
+      </div>
+      <div class="tp-donate-qr-card">
+        <div class="tp-donate-wx-pill">
+          <span class="tp-donate-wx-dot"></span>
+          <span>微信扫一扫 · AA永远a 的赞赏码</span>
+        </div>
+        <div class="tp-donate-qr-frame">
+          <img src="/assets/donate_qr.png?v=530" alt="AA永远a 的微信赞赏码" loading="lazy" />
+        </div>
+        <div class="tp-donate-qr-tip">打开手机微信「扫一扫」或长按识别赞赏码</div>
+      </div>
+      <div class="tp-donate-notice">
+        <div class="tp-donate-notice-title">
+          <span class="tovi-ic" data-icon="shield" data-icon-size="16"></span>
+          <span>无偿捐赠声明（请务必阅读）</span>
+        </div>
+        <ul>
+          <li><b>捐赠不会获得任何形式的回馈</b>：赞赏完全基于自愿与喜爱，不会因此获得 Credit 积分、VIP 特权、专属认证徽章、功能解锁、审核加急或任何虚拟/实物回报。</li>
+          <li><b>免费使用不受影响</b>：无论是否赞赏，均可免费、完整地使用 Tovi Play 官网与手表端的全部功能。</li>
+          <li><b>未成年人提醒</b>：未成年人请在监护人知情并明确同意的前提下谨慎操作，切勿未经家长允许进行赞赏或转账。</li>
+        </ul>
+      </div>
+    </div>
+    <mdui-button slot="action" variant="filled" id="dlg-donate-close">我知道了</mdui-button>
+  </mdui-dialog>
+
+  <!-- Shared Custom MD3 Edit Related Links Dialog (Max 5 Links) -->
+  <mdui-dialog id="dlg-edit-links" headline="管理作品相关链接（最多 5 个）" close-on-overlay-click style="z-index:2640;">
+    <div style="min-width:min(320px,86vw);max-width:540px;display:flex;flex-direction:column;gap:10px;">
+      <div style="font-size:12.5px;color:rgb(var(--mdui-color-on-surface-variant));line-height:1.5;">
+        支持添加最多 5 个 http:// 或 https:// 网页链接（如项目主页、使用教程、开源仓库或反馈页面），用户在网页端查看详情时可直接跳转或一键复制。
+      </div>
+      <div id="dlg-links-editor" class="rel-links-panel" style="padding:10px;"></div>
+    </div>
+    <mdui-button slot="action" variant="text" id="dlg-links-cancel">取消</mdui-button>
+    <mdui-button slot="action" variant="filled" id="dlg-links-save">保存相关链接</mdui-button>
+  </mdui-dialog>
+
+  <!-- Independent Creator Feedback Dialog (Preset/Custom Types + Up to 5 AI-Screened Screenshots) -->
+  <mdui-dialog id="dlg-creator-feedback" headline="向作品作者反馈问题或建议" close-on-overlay-click style="z-index:2620;">
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;max-width:540px;box-sizing:border-box;">
+      <div id="cfb-target-banner" style="font-size:13px;font-weight:700;padding:8px 12px;border-radius:10px;background:rgb(var(--mdui-color-surface-container));"></div>
+      <div style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));line-height:1.5;">
+        创作者反馈将直接送达作品原作者的「创作者反馈箱」，<b>不涉及违规处罚或自动下架</b>。如发现侵权、涉黄或恶意软件请使用「举报作品」。
+      </div>
+      <div style="font-size:12.5px;font-weight:700;">选择反馈类型：</div>
+      <div id="cfb-cat-grid" class="cfb-cat-grid"></div>
+      <mdui-text-field id="cfb-custom-cat" class="hidden" variant="outlined" label="自定义反馈类型（2~24字）*" maxlength="24" placeholder="如：耗电异常、动画掉帧"></mdui-text-field>
+      <mdui-text-field id="cfb-content" variant="outlined" rows="3" label="具体现象与复现步骤（不少于 4 字）*" maxlength="1000" placeholder="描述您的手表机型、系统版本及遇到的问题或建议..."></mdui-text-field>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:12.5px;font-weight:700;">问题截图（选填，最多 5 张 · AI 安全审核）：</span>
+          <mdui-button id="cfb-shot-add-btn" variant="outlined" size="small">上传截图</mdui-button>
+          <input type="file" id="cfb-shot-file" accept="image/*" multiple class="sr-file-input" />
+        </div>
+        <div id="cfb-shots-preview" class="cfb-shots-grid"></div>
+      </div>
+    </div>
+    <mdui-button slot="action" variant="text" id="dlg-cfb-cancel">取消</mdui-button>
+    <mdui-button slot="action" variant="filled" id="dlg-cfb-submit">发送给作者</mdui-button>
+  </mdui-dialog>
+
+  <!-- Creator Feedback Inbox Dialog (Author Received + My Sent) -->
+  <mdui-dialog id="dlg-creator-feedback-inbox" headline="创作者反馈箱" close-on-overlay-click style="z-index:2620;">
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;max-width:640px;box-sizing:border-box;">
+      <mdui-segmented-button-group id="cfb-inbox-tabs" selects="single" value="received">
+        <mdui-segmented-button value="received">我收到的反馈</mdui-segmented-button>
+        <mdui-segmented-button value="sent">我提交的反馈</mdui-segmented-button>
+      </mdui-segmented-button-group>
+      <div id="cfb-inbox-list" style="display:flex;flex-direction:column;gap:10px;max-height:58vh;overflow-y:auto;"></div>
+    </div>
+    <mdui-button slot="action" variant="filled" id="dlg-cfb-inbox-close">关闭</mdui-button>
+  </mdui-dialog>
+
+  <!-- Dialog: Creator Beta / Early-Access Redeem & Hub -->
+  <mdui-dialog id="dlg-beta-hub" headline="灰度内测 / 抢先体验通道" close-on-overlay-click style="z-index:2560;">
+    <div style="min-width:min(320px,86vw);max-width:540px;display:flex;flex-direction:column;gap:14px;">
+      <div style="font-size:12.5px;color:rgb(var(--mdui-color-on-surface-variant));line-height:1.55;">
+        输入创作者分享的 8 位内测邀请码即可解锁该测试作品（主题或 RPK 快应用）的预览、安装与反馈通道；内测作品不会出现在公开大厅中。
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <mdui-text-field id="beta-redeem-input" variant="outlined" label="输入 8 位内测邀请码（如 ABCD-1234）" maxlength="16" style="flex:1;min-width:190px;"></mdui-text-field>
+        <mdui-button id="beta-redeem-submit" variant="filled">加入内测</mdui-button>
+      </div>
+      <div id="beta-hub-lists" style="display:flex;flex-direction:column;gap:12px;max-height:50vh;overflow-y:auto;"></div>
+    </div>
+    <mdui-button slot="action" variant="text" id="dlg-beta-hub-close">关闭</mdui-button>
+  </mdui-dialog>
+
+  <!-- Claude-Inspired Full-Screen Account Suspended / Restricted Experience -->
+  <div id="tovi-suspended-screen" class="hidden" role="dialog" aria-modal="true" aria-labelledby="tsus-heading">
+    <div class="tsus-shell">
+      <div class="tsus-brand">
+        <img src="/assets/logo_128.png" alt="Tovi Play" />
+        <span>Tovi Play · 账号安全与合规中心</span>
+      </div>
+      <div class="tsus-card">
+        <span class="tsus-badge">账号访问受限</span>
+        <h1 id="tsus-heading" class="tsus-title">您的 Tovi Play 账号已被暂停使用</h1>
+        <p class="tsus-lead">
+          经平台安全风控核查，您的账号及关联手表设备因违反《Tovi Play 用户协议与社区安全规范》已被限制访问。在限制解除前，网页端与手表端的所有互动与发布功能均已暂停。
+        </p>
+        <div class="tsus-meta-box">
+          <div class="tsus-meta-row"><span>受限单号</span><b id="tsus-id">-</b></div>
+          <div class="tsus-meta-row"><span>涉及政策</span><b id="tsus-policy">-</b></div>
+          <div class="tsus-meta-row"><span>限制期限</span><b id="tsus-expires">-</b></div>
+          <div class="tsus-meta-row"><span>生效时间</span><b id="tsus-created">-</b></div>
+          <div style="margin-top:4px;padding-top:8px;border-top:1px solid rgba(128,128,128,0.16);">
+            <div style="font-size:12px;color:#757168;margin-bottom:3px;">具体说明</div>
+            <div id="tsus-reason" style="font-weight:600;word-break:break-word;">-</div>
+          </div>
+        </div>
+        <div class="tsus-warn-box">
+          <b>重要提示：</b>账号暂停已同步绑定至您的手表设备识别码、绑定令牌与关联凭据。<b>请勿尝试注册新账号、更换令牌或借用他人设备绕过限制</b>，任何规避行为将导致关联设备永久封禁且失去申诉资格。
+        </div>
+        <hr class="tsus-divider" />
+        <div id="tsus-appeal-area" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="font-size:14.5px;font-weight:700;">如果您认为此次判断有误，可提交一次正式复核申诉</div>
+          <div style="font-size:12.5px;color:#757168;line-height:1.55;">每次账号暂停仅允许提交 <b>1 次</b>正式申诉，请一次性清晰陈述事实与证据，重复或恶意申诉不会加快处理进度。</div>
+          <div id="tsus-appeal-status" class="tsus-appeal-status hidden"></div>
+          <div id="tsus-appeal-form" style="display:flex;flex-direction:column;gap:10px;">
+            <mdui-text-field id="tsus-appeal-text" variant="outlined" rows="3" label="申诉说明（不少于 12 字）*" maxlength="1500" placeholder="请详细说明被误判的原因、相关作品编号或整改说明..."></mdui-text-field>
+            <mdui-text-field id="tsus-appeal-contact" variant="outlined" label="联系 QQ / 邮箱（选填，用于接收复核结果）" maxlength="64"></mdui-text-field>
+            <div id="tsus-appeal-err" class="hidden" style="padding:10px 12px;border-radius:10px;background:rgba(220,38,38,0.1);color:#B91C1C;font-size:12.5px;font-weight:600;line-height:1.5;"></div>
+            <div class="tsus-actions">
+              <mdui-button id="tsus-appeal-submit" variant="filled">提交正式申诉</mdui-button>
+            </div>
+          </div>
+        </div>
+        <hr class="tsus-divider" />
+        <div class="tsus-actions" style="justify-content:space-between;">
+          <mdui-button id="tsus-export-btn" variant="outlined">导出个人数据 (JSON)</mdui-button>
+          <mdui-button id="tsus-signout-btn" variant="text">退出当前账号</mdui-button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shared Custom MD3 Confirm / Prompt Dialog (Zero Browser-Native Dialogs) -->
+  <mdui-dialog id="dlg-tovi-ui-modal" headline="操作确认" close-on-overlay-click style="z-index:2800;">
+    <div style="min-width:min(300px,84vw);max-width:440px;display:flex;flex-direction:column;gap:12px;">
+      <div id="tovi-um-msg" style="font-size:13.5px;line-height:1.6;color:rgb(var(--mdui-color-on-surface-variant));white-space:pre-line;"></div>
+      <div id="tovi-um-input-wrap" class="hidden">
+        <mdui-text-field id="tovi-um-input" variant="outlined"></mdui-text-field>
+      </div>
+    </div>
+    <mdui-button slot="action" variant="text" id="tovi-um-cancel">取消</mdui-button>
+    <mdui-button slot="action" variant="filled" id="tovi-um-ok">确认</mdui-button>
+  </mdui-dialog>
+
+  <script src="/assets/emoji_picker.js?v=610"></script>
+  <script src="/assets/diy_editor.js?v=610"></script>
+  <script src="/assets/studio_modules.js?v=610"></script>
+
+
+
+
+
+  <script src="/assets/app.js?v=619"></script>
+  <script src="/assets/xmas_card.js?v=610"></script>
+  <script src="/assets/tovi_play.js?v=624"></script>
+  <script>
+    (function(){
+      var q = window.location.search || "";
+      var m = /[?&]embed=(diy|sandbox)\b/.exec(q);
+      if (m) {
+        var st = document.createElement("style");
+        st.textContent = "#tovi-topbar,mdui-navigation-rail,mdui-navigation-bar,#tovi-ai-fab,.tovi-ai-fab{display:none!important;}body,.tovi-shell,.tovi-main{padding:0!important;margin:0!important;}";
+        document.head.appendChild(st);
+        if (/[?&]dark=1\b/.test(q)) {
+          document.documentElement.classList.remove("mdui-theme-light");
+          document.documentElement.classList.add("mdui-theme-dark");
+        }
+        window.addEventListener("message", function(ev){
+          if (ev && ev.data && ev.data.type === "tovi_theme") {
+            document.documentElement.classList.toggle("mdui-theme-dark", !!ev.data.dark);
+            document.documentElement.classList.toggle("mdui-theme-light", !ev.data.dark);
+          }
+        });
+        window.addEventListener("load", function(){
+          setTimeout(function(){
+            if (window.ToviAppBridge && window.ToviAppBridge.switchView) {
+              window.ToviAppBridge.switchView(m[1]);
+            }
+          }, 260);
+        });
+      }
+    })();
+  </script>
+  <script src="/assets/credit_legal.js?v=618"></script>
+  <script src="/assets/i18n.js?v=610"></script>
+  <script src="/assets/v5_features.js?v=620"></script>
+  <script src="/assets/ai_markdown.js?v=610"></script>
+  <script src="/assets/ai_assistant.js?v=610"></script>
+  <script src="/assets/web_tour.js?v=610"></script>
+</body>
+</html>

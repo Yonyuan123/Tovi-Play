@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-accent="emerald">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F5F5F7" id="v2-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Tovi Play · 智能手表应用与主题商店</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+  <script>
+    (function () {
+      // 1. Legacy browser circuit breaker: immediately fall back to Classic v1 compat bundle
+      try {
+        var modern = (typeof Promise === "function") &&
+          (typeof window.fetch === "function") &&
+          (typeof Object.assign === "function") &&
+          (window.CSS && CSS.supports && CSS.supports("display", "grid")) &&
+          (window.CSS && CSS.supports && CSS.supports("--t", "0"));
+        if (!modern) {
+          document.cookie = "tovi_ui_ver=v1; path=/; max-age=31536000; SameSite=Lax";
+          window.location.replace("/?ui=v1");
+          return;
+        }
+      } catch (e) {
+        window.location.replace("/?ui=v1");
+        return;
+      }
+
+      // 2. Zero-FOUC theme & accent pre-hydration (two-way synced with Classic v1)
+      try {
+        var prefMode = localStorage.getItem("tovi_v2_theme_mode") || "";
+        var v1Theme = localStorage.getItem("tovi_md3_theme_v3") || "light";
+        var v2Ts = Number(localStorage.getItem("tovi_v2_theme_ts") || 0);
+        var dark = false;
+        if (prefMode === "system") {
+          dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        } else if (v1Theme === "dark" || v1Theme === "light") {
+          // Always honor Classic v1's latest explicit light/dark toggle
+          dark = (v1Theme === "dark");
+          if (prefMode && prefMode !== v1Theme && !v2Ts) localStorage.setItem("tovi_v2_theme_mode", v1Theme);
+        }
+        var v1Seed = (localStorage.getItem("tovi_md3_seed_v3") || "").toUpperCase();
+        var accent = localStorage.getItem("tovi_v2_accent") || "";
+        if (!accent) {
+          if (v1Seed === "#D84326") accent = "vermilion";
+          else if (v1Seed === "#1A73E8" || v1Seed === "#0071E3") accent = "blue";
+          else accent = "emerald";
+        }
+        var html = document.documentElement;
+        html.setAttribute("data-theme", dark ? "dark" : "light");
+        html.setAttribute("data-accent", accent);
+        var tc = document.getElementById("v2-theme-color");
+        if (tc) tc.setAttribute("content", dark ? "#0A0B0E" : "#F5F5F7");
+      } catch (_) {}
+
+      // 3. Fatal boot guard: if app fails to mount within 6s due to browser syntax error, offer instant v1 recovery
+      window.__TOVI_V2_BOOTED__ = false;
+      window.addEventListener("error", function () {
+        if (!window.__TOVI_V2_BOOTED__) {
+          var fb = document.getElementById("v2-boot-fallback");
+          if (fb) fb.classList.add("show");
+        }
+      });
+      setTimeout(function () {
+        if (!window.__TOVI_V2_BOOTED__) {
+          var fb = document.getElementById("v2-boot-fallback");
+          if (fb) fb.classList.add("show");
+        }
+      }, 6500);
+    })();
+  </script>
+  <link rel="stylesheet" href="/v2/assets/css/tokens.css?v=215" />
+  <link rel="stylesheet" href="/v2/assets/css/layout.css?v=215" />
+  <link rel="stylesheet" href="/v2/assets/css/views.css?v=215" />
+  <script src="/assets/relay_accel.js?v=620"></script>
+  <script src="/assets/ai_markdown.js?v=610" defer></script>
+  <script src="/assets/jsQR.min.js" defer></script>
+</head>
+<body>
+  <div id="v2-app" class="v2-app">
+    <!-- Adaptive Top Frosted Header (Desktop full nav / Tablet search+avatar / Mobile mini header) -->
+    <header id="v2-topbar" class="v2-topbar" role="banner">
+      <div class="v2-topbar-inner">
+        <a href="#/discover" class="v2-brand" id="v2-brand-link" aria-label="Tovi Play 首页">
+          <img src="/assets/logo.svg" alt="Tovi Play" class="v2-brand-logo" />
+          <span class="v2-brand-name">Tovi Play</span>
+        </a>
+
+        <!-- Desktop horizontal primary tabs (Google Play Web style) -->
+        <nav class="v2-top-tabs" id="v2-top-tabs" aria-label="主导航">
+          <a href="#/discover" class="v2-top-tab" data-nav="discover">发现</a>
+          <a href="#/apps" class="v2-top-tab" data-nav="apps">应用</a>
+          <a href="#/themes" class="v2-top-tab" data-nav="themes">主题</a>
+          <a href="#/ranks" class="v2-top-tab" data-nav="ranks">排行榜</a>
+        </nav>
+
+        <!-- Search trigger capsule (expands inline / opens search view / Cmd+K) -->
+        <button type="button" class="v2-search-trigger" id="v2-search-trigger" aria-label="搜索应用、主题或作者">
+          <span class="v2-ic" data-ic="search"></span>
+          <span class="v2-search-placeholder">搜索应用、主题、作者…</span>
+          <kbd class="v2-kbd">⌘K</kbd>
+        </button>
+
+        <!-- Right compact actions -->
+        <div class="v2-top-actions">
+          <button type="button" class="v2-icon-btn v2-desktop-only" id="v2-btn-console" title="Play Console 创作中心" aria-label="创作中心">
+            <span class="v2-ic" data-ic="studio"></span>
+            <span class="v2-btn-lbl">创作中心</span>
+          </button>
+          <button type="button" class="v2-icon-btn" id="v2-btn-ai" title="Tovi AI 智能助手" aria-label="Tovi AI 助手">
+            <span class="v2-ic" data-ic="sparkles"></span>
+          </button>
+          <button type="button" class="v2-icon-btn v2-rel" id="v2-btn-bell" title="消息与公告" aria-label="消息与公告">
+            <span class="v2-ic" data-ic="bell"></span>
+            <span class="v2-dot hidden" id="v2-unread-dot"></span>
+          </button>
+          <button type="button" class="v2-avatar-btn" id="v2-btn-avatar" title="账号与设置" aria-label="账号菜单">
+            <span class="v2-avatar-fallback" id="v2-top-avatar-slot">
+              <span class="v2-ic" data-ic="user"></span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Tablet Medium Breakpoint Navigation Rail (640px–1099px) -->
+    <aside id="v2-rail" class="v2-rail" aria-label="平板导航轨">
+      <a href="#/discover" class="v2-rail-item" data-nav="discover">
+        <span class="v2-rail-pill"><span class="v2-ic" data-ic="discover"></span></span>
+        <span class="v2-rail-lbl">发现</span>
+      </a>
+      <a href="#/apps" class="v2-rail-item" data-nav="apps">
+        <span class="v2-rail-pill"><span class="v2-ic" data-ic="apps"></span></span>
+        <span class="v2-rail-lbl">应用</span>
+      </a>
+      <a href="#/themes" class="v2-rail-item" data-nav="themes">
+        <span class="v2-rail-pill"><span class="v2-ic" data-ic="palette"></span></span>
+        <span class="v2-rail-lbl">主题</span>
+      </a>
+      <a href="#/ranks" class="v2-rail-item" data-nav="ranks">
+        <span class="v2-rail-pill"><span class="v2-ic" data-ic="trophy"></span></span>
+        <span class="v2-rail-lbl">排行</span>
+      </a>
+      <div class="v2-rail-sep"></div>
+      <a href="#/console" class="v2-rail-item" data-nav="console">
+        <span class="v2-rail-pill"><span class="v2-ic" data-ic="studio"></span></span>
+        <span class="v2-rail-lbl">创作</span>
+      </a>
+      <a href="#/settings" class="v2-rail-item" data-nav="settings">
+        <span class="v2-rail-pill"><span class="v2-ic" data-ic="settings"></span></span>
+        <span class="v2-rail-lbl">设置</span>
+      </a>
+    </aside>
+
+    <!-- Main Fluid Viewport Stage -->
+    <main id="v2-main" class="v2-main" role="main">
+      <div class="v2-stage" id="v2-stage">
+        <div class="v2-boot-skeleton">
+          <div class="v2-skel v2-skel-hero"></div>
+          <div class="v2-skel-row">
+            <div class="v2-skel v2-skel-card"></div>
+            <div class="v2-skel v2-skel-card"></div>
+            <div class="v2-skel v2-skel-card"></div>
+            <div class="v2-skel v2-skel-card"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Mobile Compact Bottom Navigation Bar (<640px, safe-area aware) -->
+    <nav id="v2-bottom-nav" class="v2-bottom-nav" aria-label="底部导航">
+      <a href="#/discover" class="v2-bnav-item" data-nav="discover">
+        <span class="v2-bnav-pill"><span class="v2-ic" data-ic="discover"></span></span>
+        <span class="v2-bnav-lbl">发现</span>
+      </a>
+      <a href="#/apps" class="v2-bnav-item" data-nav="apps">
+        <span class="v2-bnav-pill"><span class="v2-ic" data-ic="apps"></span></span>
+        <span class="v2-bnav-lbl">应用</span>
+      </a>
+      <a href="#/themes" class="v2-bnav-item" data-nav="themes">
+        <span class="v2-bnav-pill"><span class="v2-ic" data-ic="palette"></span></span>
+        <span class="v2-bnav-lbl">主题</span>
+      </a>
+      <a href="#/ranks" class="v2-bnav-item" data-nav="ranks">
+        <span class="v2-bnav-pill"><span class="v2-ic" data-ic="trophy"></span></span>
+        <span class="v2-bnav-lbl">排行</span>
+      </a>
+      <a href="#/console" class="v2-bnav-item" data-nav="console">
+        <span class="v2-bnav-pill"><span class="v2-ic" data-ic="studio"></span></span>
+        <span class="v2-bnav-lbl">创作</span>
+      </a>
+    </nav>
+
+    <!-- Detail Page Sticky Install Bar (Slides in smoothly when scrolling past Detail Hero) -->
+    <div id="v2-sticky-bar" class="v2-sticky-bar" aria-hidden="true"></div>
+
+    <!-- Adaptive Bottom Sheet / Centered Modal Root -->
+    <div id="v2-sheet-backdrop" class="v2-backdrop" aria-hidden="true"></div>
+    <div id="v2-sheet" class="v2-sheet" role="dialog" aria-modal="true" aria-hidden="true"></div>
+
+    <!-- Side / Bottom Drawer Root (Tovi AI & Avatar Quick Menu) -->
+    <div id="v2-drawer-backdrop" class="v2-backdrop" aria-hidden="true"></div>
+    <aside id="v2-drawer" class="v2-drawer" aria-hidden="true"></aside>
+
+    <!-- Fullscreen Image Lightbox -->
+    <div id="v2-lightbox" class="v2-lightbox hidden" role="dialog" aria-modal="true" aria-hidden="true">
+      <div class="v2-lb-top">
+        <span id="v2-lb-counter" class="v2-lb-counter">1 / 1</span>
+        <div class="v2-lb-actions">
+          <a id="v2-lb-dl" class="v2-lb-btn" target="_blank" rel="noopener" download title="下载原图"><span class="v2-ic" data-ic="download"></span></a>
+          <button type="button" id="v2-lb-close" class="v2-lb-btn" title="关闭"><span class="v2-ic" data-ic="close"></span></button>
+        </div>
+      </div>
+      <div class="v2-lb-stage" id="v2-lb-stage">
+        <button type="button" id="v2-lb-prev" class="v2-lb-nav v2-lb-prev" aria-label="上一张"><span class="v2-ic" data-ic="chev_left"></span></button>
+        <img id="v2-lb-img" class="v2-lb-img" alt="预览大图" />
+        <button type="button" id="v2-lb-next" class="v2-lb-nav v2-lb-next" aria-label="下一张"><span class="v2-ic" data-ic="chev_right"></span></button>
+      </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="v2-toast-root" class="v2-toast-root" aria-live="polite"></div>
+
+    <!-- Emergency Fallback Banner if boot fails on odd browsers -->
+    <div id="v2-boot-fallback" class="v2-boot-fallback">
+      <p>新版界面在当前浏览器加载异常</p>
+      <a href="/?ui=v1" class="v2-btn v2-btn-primary">一键切回经典旧版</a>
+    </div>
+  </div>
+
+  <script src="/v2/assets/js/core.js?v=216"></script>
+  <script src="/v2/assets/js/store.js?v=216"></script>
+  <script src="/v2/assets/js/detail.js?v=216"></script>
+  <script src="/v2/assets/js/console.js?v=216"></script>
+  <script src="/v2/assets/js/social.js?v=216"></script>
+  <script src="/v2/assets/js/app.js?v=216"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <rect x="0" y="0" width="128" height="128" rx="28" fill="#E8492A"/>
+  <!-- Crisp white geometric T crossbar clipped cleanly at top-right fold diagonal -->
+  <path d="M32 25 H78 L101 48 H32 A6 6 0 0 1 26 42 V31 A6 6 0 0 1 32 25 Z" fill="#FFFFFF"/>
+  <!-- Solid white stem seamlessly joined -->
+  <rect x="53" y="45" width="22" height="58" rx="6" fill="#FFFFFF"/>
+  <!-- Subtle crisp fold-back skin layer triangle -->
+  <path d="M78 25 V42 A6 6 0 0 0 84 48 H101 Z" fill="#FFD4C4"/>
+  <!-- Clean circular counter echoing 'To' and theme-ring -->
+  <circle cx="92" cy="88" r="10.5" stroke="#FFFFFF" stroke-width="6"/>
+</svg>

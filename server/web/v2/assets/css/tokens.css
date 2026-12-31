@@ -1,0 +1,310 @@
+/* ==========================================================================
+   Tovi Play 2.0 — 3-Tier Master Design Token System
+   Google Play Clarity × Apple App Store Craft × Linear/Vercel Elevation
+   ========================================================================== */
+
+:root {
+  /* --- Tier 1: Primitive Spacing (8px Baseline Grid) --- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+
+  /* --- Tier 1: Shape Radius --- */
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 28px;
+  --r-pill: 9999px;
+
+  /* --- Tier 1: Typography (Native Chinese + SF Pro + Optical Sizing + Tabular Metrics) --- */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  /* --- Tier 1: Motion Physics (Emil Kowalski / Apple Fluid Curves) --- */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur-press: 120ms;
+  --dur-fast: 160ms;
+  --dur-med: 220ms;
+  --dur-slow: 320ms;
+
+  /* --- Safe Area & Layout Dimensions --- */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --topbar-h: 58px;
+  --rail-w: 80px;
+  --bnav-h: 62px;
+  --max-w: 1220px;
+
+  /* --- Tier 2: Semantic Surface & Ink (Apple Gallery Two-Plane Light Architecture) --- */
+  --bg-canvas: #F5F5F7;
+  --bg-subtle: #ECEEF2;
+  --bg-surface: #FFFFFF;
+  --bg-surface-2: #F0F1F4;
+  --bg-surface-hover: #E5E7EC;
+  --bg-glass: rgba(245, 245, 247, 0.78);
+  --bg-glass-strong: rgba(255, 255, 255, 0.86);
+
+  --ink-primary: #1D1D1F;
+  --ink-secondary: #51545B;
+  --ink-tertiary: #86868B;
+  --ink-on-accent: #FFFFFF;
+
+  --border-hairline: rgba(15, 23, 42, 0.075);
+  --border-strong: rgba(15, 23, 42, 0.14);
+  --divider: rgba(15, 23, 42, 0.065);
+  --glass-edge: rgba(255, 255, 255, 0.55);
+
+  /* --- Museum-Gallery Contact Shadows (Crisp, Directional, Zero Muddy Blurs) --- */
+  --shadow-xs: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-card: 0 0 0 1px rgba(15, 23, 42, 0.055), 0 1px 2px rgba(15, 23, 42, 0.03), 0 6px 18px rgba(15, 23, 42, 0.028);
+  --shadow-card-hover: 0 0 0 1px rgba(15, 23, 42, 0.09), 0 8px 24px rgba(15, 23, 42, 0.075), 0 2px 6px rgba(15, 23, 42, 0.03);
+  --shadow-float: 0 0 0 1px rgba(15, 23, 42, 0.08), 0 20px 50px rgba(15, 23, 42, 0.14), 0 4px 12px rgba(15, 23, 42, 0.05);
+  --shadow-icon: 0 0 0 1px rgba(15, 23, 42, 0.07), 0 3px 10px rgba(15, 23, 42, 0.07);
+
+  /* --- Semantic Status Colors --- */
+  --ok: #0F9D58;
+  --ok-soft: rgba(15, 157, 88, 0.11);
+  --warn: #D97706;
+  --warn-soft: rgba(217, 119, 6, 0.12);
+  --danger: #D93025;
+  --danger-soft: rgba(217, 48, 37, 0.11);
+  --purple: #7C3AED;
+  --purple-soft: rgba(124, 58, 237, 0.11);
+  --gold: #F59E0B;
+
+  /* --- Tier 2: Accent Palette (Default: Google Play Emerald #01875F) --- */
+  --accent: #01875F;
+  --accent-hover: #016F4E;
+  --accent-soft: rgba(1, 135, 95, 0.10);
+  --accent-soft-hover: rgba(1, 135, 95, 0.16);
+  --accent-ring: rgba(1, 135, 95, 0.28);
+  --accent-ink: #016F4E;
+}
+
+/* --- Accent Variants --- */
+html[data-accent="vermilion"] {
+  --accent: #D84326;
+  --accent-hover: #BA361D;
+  --accent-soft: rgba(216, 67, 38, 0.10);
+  --accent-soft-hover: rgba(216, 67, 38, 0.16);
+  --accent-ring: rgba(216, 67, 38, 0.28);
+  --accent-ink: #B8351C;
+}
+
+html[data-accent="blue"] {
+  --accent: #0071E3;
+  --accent-hover: #005BB8;
+  --accent-soft: rgba(0, 113, 227, 0.10);
+  --accent-soft-hover: rgba(0, 113, 227, 0.16);
+  --accent-ring: rgba(0, 113, 227, 0.28);
+  --accent-ink: #005BB8;
+}
+
+html[data-accent="graphite"] {
+  --accent: #1D1D1F;
+  --accent-hover: #000000;
+  --accent-soft: rgba(29, 29, 31, 0.08);
+  --accent-soft-hover: rgba(29, 29, 31, 0.14);
+  --accent-ring: rgba(29, 29, 31, 0.22);
+  --accent-ink: #1D1D1F;
+}
+
+/* --- Dark Mode: Charcoal-Obsidian Two-Plane Ladder --- */
+html[data-theme="dark"] {
+  --bg-canvas: #0A0B0E;
+  --bg-subtle: #111318;
+  --bg-surface: #14161C;
+  --bg-surface-2: #1C1F27;
+  --bg-surface-hover: #252934;
+  --bg-glass: rgba(10, 11, 14, 0.76);
+  --bg-glass-strong: rgba(20, 22, 28, 0.90);
+
+  --ink-primary: #F5F5F7;
+  --ink-secondary: #A1A7B3;
+  --ink-tertiary: #6F7584;
+
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --divider: rgba(255, 255, 255, 0.065);
+  --glass-edge: rgba(255, 255, 255, 0.07);
+
+  --shadow-xs: 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 4px 16px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-card-hover: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 14px 36px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.11), 0 24px 64px rgba(0, 0, 0, 0.65);
+  --shadow-icon: 0 0 0 1px rgba(255, 255, 255, 0.10), 0 6px 18px rgba(0, 0, 0, 0.45);
+
+  --ok: #34D399;
+  --ok-soft: rgba(52, 211, 153, 0.14);
+  --warn: #FBBF24;
+  --warn-soft: rgba(251, 191, 36, 0.14);
+  --danger: #F87171;
+  --danger-soft: rgba(248, 113, 113, 0.15);
+  --purple: #A78BFA;
+  --purple-soft: rgba(167, 139, 250, 0.16);
+
+  --accent: #10B981;
+  --accent-hover: #34D399;
+  --accent-soft: rgba(16, 185, 129, 0.15);
+  --accent-soft-hover: rgba(16, 185, 129, 0.24);
+  --accent-ring: rgba(16, 185, 129, 0.34);
+  --accent-ink: #34D399;
+  --ink-on-accent: #052E20;
+}
+
+html[data-theme="dark"][data-accent="vermilion"] {
+  --accent: #F05437;
+  --accent-hover: #FF6E53;
+  --accent-soft: rgba(240, 84, 55, 0.17);
+  --accent-soft-hover: rgba(240, 84, 55, 0.26);
+  --accent-ring: rgba(240, 84, 55, 0.36);
+  --accent-ink: #FF8A73;
+  --ink-on-accent: #1A0602;
+}
+
+html[data-theme="dark"][data-accent="blue"] {
+  --accent: #4DA3FF;
+  --accent-hover: #70B7FF;
+  --accent-soft: rgba(77, 163, 255, 0.16);
+  --accent-soft-hover: rgba(77, 163, 255, 0.25);
+  --accent-ring: rgba(77, 163, 255, 0.35);
+  --accent-ink: #7CC0FF;
+  --ink-on-accent: #04152B;
+}
+
+html[data-theme="dark"][data-accent="graphite"] {
+  --accent: #F5F5F7;
+  --accent-hover: #FFFFFF;
+  --accent-soft: rgba(245, 245, 247, 0.13);
+  --accent-soft-hover: rgba(245, 245, 247, 0.20);
+  --accent-ring: rgba(245, 245, 247, 0.28);
+  --accent-ink: #F5F5F7;
+  --ink-on-accent: #0A0B0F;
+}
+
+/* --- Global Reset & Native Tactile Rules --- */
+*, *::before, *::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  font-size: 16px;
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+html.v2-font-relaxed { font-size: 17px; }
+html.v2-font-large { font-size: 18px; }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  line-height: 1.55;
+  overflow-x: clip;
+  overscroll-behavior-y: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+  padding: 0;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.v2-ic svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-stage, .v2-stagger, .v2-toast, .v2-anim-pop {
+    animation-name: v2FadeOnly !important;
+    animation-duration: 160ms !important;
+    animation-delay: 0ms !important;
+  }
+  .v2-sheet, .v2-drawer, .v2-sticky-bar, .v2-hero-card, .v2-app-card, .v2-shot {
+    transition: opacity 180ms ease, visibility 180ms ease !important;
+    transform: none !important;
+  }
+  .v2-skel {
+    animation: none !important;
+  }
+}
+
+@keyframes v2FadeOnly {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Apple Accessibility: solid opaque chrome when reduced-transparency or high-contrast is requested */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .v2-topbar, .v2-bottom-nav, .v2-sticky-bar, .v2-batch-bar {
+    background: var(--bg-surface) !important;
+    color: var(--ink-primary);
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-color: var(--border-strong) !important;
+  }
+  .v2-backdrop {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: rgba(0, 0, 0, 0.65);
+  }
+}

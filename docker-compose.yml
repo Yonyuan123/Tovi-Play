@@ -1,0 +1,11 @@
+services:
+  tovi-play:
+    build: .
+    container_name: tovi-play
+    restart: unless-stopped
+    ports:
+      - "8852:8852"
+    env_file:
+      - .env
+    volumes:
+      - ./storage:/app/storage

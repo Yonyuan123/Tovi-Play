@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="mdui-theme-light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Tovi Play 安全管理后台</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+  <link rel="stylesheet" href="/assets/mdui.css" />
+  <link rel="stylesheet" href="/assets/admin.css?v=617" />
+  <style>mdui-snackbar { z-index: 9999 !important; }</style>
+  <script src="/assets/compat_polyfill.js?v=596"></script>
+  <script src="/assets/mdui.global.js?v=596"></script>
+  <script src="/assets/jsQR.min.js"></script>
+  <script src="/assets/icons.js?v=617"></script>
+</head>
+<body>
+  <!-- ==================== Login & MFA & Ban Appeal Gate ==================== -->
+  <section id="admin-login-gate" class="adm-gate">
+    <div class="adm-gate-card">
+      <div class="adm-gate-head">
+        <img src="/assets/logo.svg" alt="Tovi" class="adm-gate-logo" />
+        <div>
+          <div class="adm-kicker">TOVI PLAY SECURITY GATE · ISOLATED MFA</div>
+          <h1>Tovi Play 安全管理后台</h1>
+          <p>双凭据 scrypt 加密校验 · 独立邮箱 / 2FA 隔离验证 · 反提权交叉风控引擎 · 全链 SHA-256 留痕</p>
+        </div>
+      </div>
+
+      <!-- Step 1: 16-char ID + 32-char Key -->
+      <div id="adm-login-step1" class="adm-form-stack">
+        <mdui-text-field id="adm-login-id" variant="outlined" label="16 位管理员登录 ID" placeholder="例如 TVSAXXXXXXXXXXXX" maxlength="16" autocomplete="off"></mdui-text-field>
+        <mdui-text-field id="adm-login-key" variant="outlined" type="password" toggle-password label="32 位管理员登录密钥" placeholder="输入完整的 32 位登录密钥" maxlength="32" autocomplete="off"></mdui-text-field>
+        <div id="adm-login-err" class="adm-err-banner hidden"></div>
+        <div class="adm-gate-actions">
+          <mdui-button id="adm-login-submit" variant="filled">
+            <span slot="icon" class="tovi-ic" data-icon="shield_check"></span>
+            安全验证并登录
+          </mdui-button>
+          <mdui-button variant="text" href="/">返回官网大厅</mdui-button>
+        </div>
+        <div class="adm-gate-hint">
+          防爆破策略：连续失败将触发指数级 IP/账号锁定；子管理员初始 16+32 凭据自审批通过起仅 <b>24 小时内有效</b>，超时未首登将自动销毁。
+        </div>
+      </div>
+
+      <!-- Step 2: Isolated Admin Email OTP & Admin 2FA -->
+      <div id="adm-login-step2" class="adm-form-stack hidden">
+        <div class="adm-mfa-title">需要完成独立后台多因素认证（MFA）</div>
+        <div id="adm-mfa-email-wrap" class="adm-mfa-box hidden">
+          <div class="adm-mfa-label">独立后台 QQ 邮箱验证：<b id="adm-mfa-email-mask"></b></div>
+          <div class="adm-inline-row">
+            <mdui-text-field id="adm-mfa-email-code" variant="outlined" label="6 位邮箱验证码" maxlength="6" style="flex:1;"></mdui-text-field>
+            <mdui-button id="adm-mfa-email-send" variant="tonal">发送验证码</mdui-button>
+          </div>
+        </div>
+        <div id="adm-mfa-totp-wrap" class="adm-mfa-box hidden">
+          <div class="adm-mfa-label">独立后台 2FA 动态口令（验证器：ToviAdmin）</div>
+          <mdui-text-field id="adm-mfa-totp-code" variant="outlined" label="6 位 TOTP 动态码" maxlength="6"></mdui-text-field>
+        </div>
+        <div id="adm-mfa-err" class="adm-err-banner hidden"></div>
+        <div class="adm-gate-actions">
+          <mdui-button id="adm-mfa-verify-btn" variant="filled">完成验证进入后台</mdui-button>
+          <mdui-button id="adm-mfa-back-btn" variant="text">返回上一步</mdui-button>
+        </div>
+      </div>
+
+      <!-- Banned Sub-Admin Appeal Box -->
+      <div id="adm-ban-appeal-box" class="adm-form-stack hidden">
+        <div class="adm-err-banner" id="adm-ban-detail-text"></div>
+        <mdui-text-field id="adm-appeal-reason" variant="outlined" rows="4" label="提交解封申诉（将直达超级管理员审批，不少于 15 字）" placeholder="请如实说明触发风控时的操作背景、网络环境变更或误触原因..."></mdui-text-field>
+        <div class="adm-gate-actions">
+          <mdui-button id="adm-appeal-submit-btn" variant="filled">提交解封申诉</mdui-button>
+          <mdui-button id="adm-appeal-back-btn" variant="text">返回登录</mdui-button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== Authenticated Multi-Page MD3 Admin Shell ==================== -->
+  <mdui-layout id="admin-shell" class="adm-shell hidden">
+    <mdui-top-app-bar class="adm-topbar" scroll-behavior="elevate">
+      <div class="adm-brand">
+        <img src="/assets/logo.svg" alt="Tovi" class="adm-brand-logo" />
+        <div>
+          <div class="adm-brand-title">Tovi Play 管理后台</div>
+          <div class="adm-brand-sub" id="adm-top-role-sub">正在载入身份...</div>
+        </div>
+      </div>
+      <div style="flex:1;"></div>
+      <div class="adm-top-actions">
+        <span id="adm-net-pill" class="adm-role-pill" style="display:none;cursor:pointer;background:rgba(16,185,129,.12);color:#047857;border-color:rgba(16,185,129,.28);" title="点击测速并切换中国上海专线 / 香港直连"></span>
+        <span id="adm-role-pill" class="adm-role-pill"></span>
+        <mdui-button id="adm-quick-jump-btn" variant="outlined" size="small" title="全局快搜 (Ctrl+K)">
+          <span slot="icon" class="tovi-ic" data-icon="search"></span>
+          快搜 Ctrl+K
+        </mdui-button>
+        <mdui-button id="adm-ai-toggle-btn" variant="tonal" size="small">
+          <span slot="icon" class="tovi-ic" data-icon="sparkles"></span>
+          Tovi AI助手
+        </mdui-button>
+        <mdui-button-icon id="adm-theme-btn" title="切换深浅色">
+          <span id="adm-theme-ic" class="tovi-ic" data-icon="dark_mode"></span>
+        </mdui-button-icon>
+        <mdui-button-icon id="adm-logout-btn" title="安全退出">
+          <span class="tovi-ic" data-icon="logout"></span>
+        </mdui-button-icon>
+      </div>
+    </mdui-top-app-bar>
+
+    <mdui-navigation-rail id="adm-nav-rail" value="overview" class="adm-rail">
+      <mdui-navigation-rail-item value="overview">
+        <span slot="icon" class="tovi-ic" data-icon="storefront"></span>
+        总览
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="works">
+        <span slot="icon" class="tovi-ic" data-icon="tune"></span>
+        作品治理
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="rpk">
+        <span slot="icon" class="tovi-ic" data-icon="apps"></span>
+        应用与AI
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="toviai">
+        <span slot="icon" class="tovi-ic" data-icon="sparkles"></span>
+        Tovi AI
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="qqbot">
+        <span slot="icon" class="tovi-ic" data-icon="users"></span>
+        QQ 机器人
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="applications">
+        <span slot="icon" class="tovi-ic" data-icon="check"></span>
+        审批中心
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="governance">
+        <span slot="icon" class="tovi-ic" data-icon="shield"></span>
+        举报申诉
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="studio">
+        <span slot="icon" class="tovi-ic" data-icon="cloud_upload"></span>
+        官方发布
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="users">
+        <span slot="icon" class="tovi-ic" data-icon="users"></span>
+        用户社区
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="security">
+        <span slot="icon" class="tovi-ic" data-icon="shield_check"></span>
+        安全审计
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="console" id="adm-nav-console" class="super-only hidden">
+        <span slot="icon" class="tovi-ic" data-icon="code"></span>
+        控制台
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="credits" id="adm-nav-credits" class="super-only hidden">
+        <span slot="icon" class="tovi-ic" data-icon="sparkles"></span>
+        积分治理
+      </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="settings">
+        <span slot="icon" class="tovi-ic" data-icon="settings"></span>
+        安全设置
+      </mdui-navigation-rail-item>
+    </mdui-navigation-rail>
+
+    <mdui-layout-main>
+      <div class="adm-main">
+        <!-- Mobile Extra Views Strip (studio / users / console) -->
+        <div class="adm-mobile-subnav">
+          <mdui-chip data-go-view="rpk">应用与AI</mdui-chip>
+          <mdui-chip data-go-view="toviai">Tovi AI 管理</mdui-chip>
+          <mdui-chip data-go-view="qqbot">QQ 机器人</mdui-chip>
+          <mdui-chip data-go-view="governance">举报申诉</mdui-chip>
+          <mdui-chip data-go-view="studio">官方发布</mdui-chip>
+          <mdui-chip data-go-view="users">用户社区</mdui-chip>
+          <mdui-chip data-go-view="console" class="super-only hidden">超管控制台</mdui-chip>
+          <mdui-chip data-go-view="credits" class="super-only hidden">积分治理</mdui-chip>
+        </div>
+        <!-- View 1: Overview Dashboard -->
+        <section id="adm-view-overview" class="adm-view">
+          <div class="adm-sec-head">
+            <div>
+              <h2>安全运营总览</h2>
+              <p>实时掌握主题商店与 RPK 快应用商店双频道核心数据、审批队列、风控态势与不可篡改审计链健康度</p>
+            </div>
+            <mdui-button id="ov-refresh-btn" variant="tonal">刷新数据</mdui-button>
+          </div>
+          <div id="ov-todo-bar" class="adm-todo-bar hidden"></div>
+          <div id="ov-kpi-grid" class="adm-kpi-grid"></div>
+          <div class="adm-two-col" style="margin-top:18px;">
+            <div class="adm-card">
+              <div class="adm-card-title">快捷工作入口</div>
+              <div class="adm-quick-grid">
+                <mdui-button variant="tonal" data-go-view="rpk">RPK 应用审核与治理</mdui-button>
+                <mdui-button variant="tonal" data-go-view="works">主题作品与评论治理</mdui-button>
+                <mdui-button variant="tonal" data-go-view="applications">审批开发者/管理员申请</mdui-button>
+                <mdui-button variant="tonal" data-go-view="studio">官方账号与作品发布</mdui-button>
+                <mdui-button variant="tonal" data-go-view="users">用户禁言与认证管理</mdui-button>
+                <mdui-button variant="tonal" data-go-view="security">查看留痕与风控日志</mdui-button>
+                <mdui-button variant="tonal" data-go-view="console" class="super-only hidden">进入超管命令行</mdui-button>
+              </div>
+            </div>
+            <div class="adm-card">
+              <div class="adm-card-title">当前会话与安全态势</div>
+              <div id="ov-session-card" class="adm-kv-list"></div>
+            </div>
+          </div>
+          <div class="adm-card" style="margin-top:18px;">
+            <div class="adm-card-title" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+              <span>全站网络监控与上海智能中继调度</span>
+              <div id="ov-relay-actions" class="adm-inline-row super-only hidden">
+                <mdui-button size="small" variant="tonal" data-relay-mode="auto">自动监控（推荐）</mdui-button>
+                <mdui-button size="small" variant="outlined" data-relay-mode="force_sh_relay">强制上海中继</mdui-button>
+                <mdui-button size="small" variant="outlined" data-relay-mode="force_hk_direct">仅香港直连</mdui-button>
+              </div>
+            </div>
+            <div id="ov-relay-status" class="adm-kv-list" style="margin-top:10px;">
+              <div class="adm-hint-line">正在读取上海监控守护进程实时探测数据...</div>
+            </div>
+          </div>
+          <div class="adm-card" style="margin-top:18px;">
+            <div class="adm-card-title">最近操作留痕（实时链式审计）</div>
+            <div id="ov-recent-audit" class="adm-list-stack"></div>
+          </div>
+        </section>
+
+        <!-- View 2: Theme Works & Comments Moderation (Strictly Separated from RPK) -->
+        <section id="adm-view-works" class="adm-view hidden">
+          <div class="adm-sec-head">
+            <div>
+              <h2>主题作品与全站评论治理</h2>
+              <p>本板块专管个性主题资源（表盘/图标/字体/壁纸/头像框/套装/DIY），不与 RPK 快应用混杂；评论审核支持按主题/RPK 分类筛选</p>
+            </div>
+            <div class="adm-inline-row">
+              <mdui-button id="wk-go-rpk-btn" variant="outlined" size="small">切换至 RPK 应用治理</mdui-button>
+              <mdui-button id="wk-sel-all-btn" variant="outlined" size="small" class="super-only hidden">全选本页</mdui-button>
+              <mdui-button id="wk-sel-clear-btn" variant="text" size="small" class="super-only hidden">清空</mdui-button>
+              <mdui-button id="wk-batch-dl-btn" variant="filled" class="super-only hidden">
+                <span slot="icon" class="tovi-ic" data-icon="download"></span>
+                <span id="wk-batch-dl-lbl">批量下载所选 ZIP (0)</span>
+              </mdui-button>
+              <mdui-button id="wk-refresh-btn" variant="tonal">
+                <span slot="icon" class="tovi-ic" data-icon="refresh"></span>
+                刷新
+              </mdui-button>
+            </div>
+          </div>
+          <div class="adm-toolbar">
+            <mdui-segmented-button-group id="wk-mode-tabs" selects="single" value="live">
+              <mdui-segmented-button value="live">在线作品</mdui-segmented-button>
+              <mdui-segmented-button value="quarantine">已下架隔离区</mdui-segmented-button>
+              <mdui-segmented-button value="comments">全站评论审核</mdui-segmented-button>
+            </mdui-segmented-button-group>
+            <mdui-text-field id="wk-search-input" variant="outlined" placeholder="搜索 ID / 名称 / 作者 / 评论..." style="min-width:240px;flex:1;"></mdui-text-field>
+            <mdui-button id="wk-search-btn" variant="tonal">检索</mdui-button>
+          </div>
+          <div id="wk-sub-filters" class="adm-toolbar" style="margin-top:10px;">
+            <mdui-segmented-button-group id="wk-vis-tabs" selects="single" value="all">
+              <mdui-segmented-button value="all" id="wk-vis-all">全部</mdui-segmented-button>
+              <mdui-segmented-button value="public" id="wk-vis-pub">公开大厅</mdui-segmented-button>
+              <mdui-segmented-button value="private" id="wk-vis-priv">私有推送</mdui-segmented-button>
+            </mdui-segmented-button-group>
+            <mdui-segmented-button-group id="wk-sort-tabs" selects="single" value="latest">
+              <mdui-segmented-button value="latest">最新</mdui-segmented-button>
+              <mdui-segmented-button value="downloads">下载最多</mdui-segmented-button>
+              <mdui-segmented-button value="likes">获赞最多</mdui-segmented-button>
+            </mdui-segmented-button-group>
+          </div>
+          <div id="wk-cmt-filters" class="adm-toolbar hidden" style="margin-top:10px;">
+            <mdui-segmented-button-group id="wk-cmt-store-tabs" selects="single" value="all">
+              <mdui-segmented-button value="all">全部评论</mdui-segmented-button>
+              <mdui-segmented-button value="theme">仅主题评论</mdui-segmented-button>
+              <mdui-segmented-button value="rpk">仅 RPK 评论</mdui-segmented-button>
+            </mdui-segmented-button-group>
+            <mdui-chip id="wk-cmt-only-replies">仅看二级回复</mdui-chip>
+            <span id="wk-cmt-summary" class="adm-hint-line"></span>
+          </div>
+          <div id="wk-cat-chips" class="adm-cat-chips" style="margin-top:10px;">
+            <mdui-chip selected data-cat="all">全部</mdui-chip>
+            <mdui-chip data-cat="dial">表盘</mdui-chip>
+            <mdui-chip data-cat="icon">图标</mdui-chip>
+            <mdui-chip data-cat="font">字体</mdui-chip>
+            <mdui-chip data-cat="wallpaper">壁纸</mdui-chip>
+            <mdui-chip data-cat="headframe">头像框</mdui-chip>
+            <mdui-chip data-cat="personal_bg">个人中心背景</mdui-chip>
+            <mdui-chip data-cat="theme">套装</mdui-chip>
+            <mdui-chip data-cat="diy">DIY</mdui-chip>
+          </div>
+          <div id="wk-list" class="adm-list-stack" style="margin-top:12px;"></div>
+          <div id="wk-pager" class="adm-pager hidden">
+            <mdui-button id="wk-prev-btn" variant="outlined" size="small">上一页</mdui-button>
+            <span id="wk-page-info" class="adm-hint-line">第 1 / 1 页</span>
+            <mdui-button id="wk-next-btn" variant="outlined" size="small">下一页</mdui-button>
+          </div>
+        </section>
+
+        <!-- View 3.5: Work Reports & Appeals Governance -->
+        <section id="adm-view-governance" class="adm-view hidden">
+          <div class="adm-sec-head">
+            <div>
+              <h2>作品举报与作者申诉治理中心</h2>
+              <p>AI 预审 + 人工分级裁决：支持下架违规作品、处罚作者、复核申诉恢复上架，以及严厉惩治恶意举报 / 倒打一耙行为</p>
+            </div>
+            <mdui-button id="gov-refresh-btn" variant="tonal">刷新队列</mdui-button>
+          </div>
+          <div class="adm-toolbar">
+            <mdui-segmented-button-group id="gov-kind-tabs" selects="single" value="reports">
+              <mdui-segmented-button value="reports">作品举报判决</mdui-segmented-button>
+              <mdui-segmented-button value="appeals">作者申诉复核</mdui-segmented-button>
+              <mdui-segmented-button value="sanctions">账号暂停与上传封禁</mdui-segmented-button>
+              <mdui-segmented-button value="imgmod">视觉 AI 审图日志</mdui-segmented-button>
+            </mdui-segmented-button-group>
+            <mdui-segmented-button-group id="gov-status-tabs" selects="single" value="pending">
+              <mdui-segmented-button value="pending">待处理</mdui-segmented-button>
+              <mdui-segmented-button value="all">全部记录</mdui-segmented-button>
+            </mdui-segmented-button-group>
+          </div>
+          <div id="gov-list" class="adm-list-stack" style="margin-top:12px;"></div>
+        </section>
+
+        <!-- View 3: Applications Approval Center -->
+        <section id="adm-view-applications" class="adm-view hidden">
+          <div class="adm-sec-head">
+            <div>
+              <h2>官方认证与管理员审批中心</h2>
+              <p>开发者认证标签可由最高/超级/子管理员审批；后台子管理员招募申请严格仅限超级管理员审批</p>
+            </div>
+            <mdui-button id="ap-refresh-btn" variant="tonal">刷新队列</mdui-button>
+          </div>
+          <div class="adm-toolbar">
+            <mdui-segmented-button-group id="ap-kind-tabs" selects="single" value="developer_badge">
+              <mdui-segmented-button value="developer_badge">开发者认证申请</mdui-segmented-button>
+              <mdui-segmented-button value="sub_admin" id="ap-tab-subadmin" class="super-only hidden">子管理员招募申请</mdui-segmented-button>
+            </mdui-segmented-button-group>
+            <mdui-segmented-button-group id="ap-status-tabs" selects="single" value="pending">
+              <mdui-segmented-button value="pending">待审核</mdui-segmented-button>
+              <mdui-segmented-button value="approved">已通过</mdui-segmented-button>
+              <mdui-segmented-button value="rejected">已驳回</mdui-segmented-button>
+            </mdui-segmented-button-group>
+          </div>
+          <div id="ap-list" class="adm-list-stack" style="margin-top:14px;"></div>
+        </section>
+
+        <!-- View 4: Official Studio / Admin Account & Publishing -->
+        <section id="adm-view-studio" class="adm-view hidden">
+          <div class="adm-sec-head">
+            <div>
+              <h2 id="st-heading">官方账号与作品发布</h2>
+              <p id="st-subheading">超级管理员直管 Tovi工作室（名称锁定不可改）；子管理员使用专属官方管理员账号（强制本人管理员署名）</p>
+            </div>
+          </div>
+          <div class="adm-two-col">
+            <div class="adm-card">
+              <div class="adm-card-title" id="st-profile-title">账号资料管理</div>
+              <div class="adm-studio-hero">
+                <img id="st-avatar-img" src="/assets/logo_128.png" alt="avatar" class="adm-studio-av" />
+                <div>
+                  <div style="display:flex;align-items:center;gap:6px;font-weight:800;font-size:17px;">
+                    <span id="st-nick-display">Tovi工作室</span>
+                    <span id="st-svg-badge" class="adm-svg-badge"><span class="tovi-ic" data-icon="badge_official" data-icon-size="14" style="color:#F59E0B;"></span><span id="st-svg-badge-lbl">官方认证</span></span>
+                  </div>
+                  <div id="st-bound-watch-tip" style="font-size:12.5px;color:rgb(var(--mdui-color-on-surface-variant));margin-top:4px;"></div>
+                </div>
+              </div>
+              <div class="adm-form-stack" style="margin-top:14px;">
+                <mdui-text-field id="st-name-input" variant="outlined" label="管理员账号显示名"></mdui-text-field>
+                <mdui-text-field id="st-bio-input" variant="outlined" rows="3" label="主页个人简介"></mdui-text-field>
+                <div class="adm-inline-row">
+                  <mdui-button id="st-avatar-pick-btn" variant="tonal">更换头像</mdui-button>
+                  <input id="st-avatar-file" type="file" accept="image/png,image/jpeg,image/webp" style="display:none;" />
+                  <mdui-button id="st-save-profile-btn" variant="filled">保存资料</mdui-button>
+                </div>
+              </div>
+            </div>
+
+            <div class="adm-card">
+              <div class="adm-card-title">校验并发布作品（强制管理员署名）</div>
+              <div class="adm-form-stack">
+                <mdui-text-field id="st-up-name" variant="outlined" label="作品名称 *" placeholder="填写作品标题"></mdui-text-field>
+                <mdui-segmented-button-group id="st-up-type" selects="single" value="9">
+                  <mdui-segmented-button value="9">表盘</mdui-segmented-button>
+                  <mdui-segmented-button value="10">图标</mdui-segmented-button>
+                  <mdui-segmented-button value="19">字体</mdui-segmented-button>
+                  <mdui-segmented-button value="15">壁纸</mdui-segmented-button>
+                  <mdui-segmented-button value="8">头像框</mdui-segmented-button>
+                </mdui-segmented-button-group>
+                <mdui-text-field id="st-up-desc" variant="outlined" rows="2" label="作品简介" placeholder="填写适配说明或亮点"></mdui-text-field>
+                <div class="adm-inline-row">
+                  <mdui-button id="st-up-pick-btn" variant="outlined">选择资源文件 (.zip / .ttf / .png)</mdui-button>
+                  <span id="st-up-file-name" style="font-size:12.5px;color:rgb(var(--mdui-color-on-surface-variant));">未选择文件</span>
+                  <input id="st-up-file" type="file" style="display:none;" />
+                </div>
+                <mdui-button id="st-up-submit-btn" variant="filled">通过固件校验并发布</mdui-button>
+                <div id="st-up-checks" class="adm-hint-line hidden"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="adm-card" style="margin-top:18px;">
+            <div class="adm-card-title" id="st-ann-card-title">发布全站公告（支持普通全站公告与版本更新公告）</div>
+            <div class="adm-form-stack">
+              <mdui-segmented-button-group id="st-ann-kind" selects="single" value="normal">
+                <mdui-segmented-button value="normal">普通全站公告（消息中心群发 · 超管/子管可用）</mdui-segmented-button>
+                <mdui-segmented-button value="update" class="super-only hidden">版本更新公告（二级归档 · 仅超管）</mdui-segmented-button>
+              </mdui-segmented-button-group>
+              <div class="adm-inline-row">
+                <mdui-text-field id="st-ann-ver" class="hidden" variant="outlined" label="版本号" placeholder="例如 v3.9.0" style="width:160px;"></mdui-text-field>
+                <mdui-text-field id="st-ann-title" variant="outlined" label="公告标题 *" placeholder="输入公告标题" style="flex:1;"></mdui-text-field>
+              </div>
+              <mdui-text-field id="st-ann-snippet" variant="outlined" label="列表摘要（选填）" placeholder="显示在消息列表或公告目录卡片上的精简摘要"></mdui-text-field>
+              <mdui-text-field id="st-ann-body" variant="outlined" rows="6" label="公告完整正文 *"></mdui-text-field>
+              <div style="display:flex;justify-content:flex-end;">
+                <mdui-button id="st-ann-submit-btn" variant="filled">发布普通全站公告</mdui-button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 5: Users, Mutes & Badges -->
+        <section id="adm-view-users" class="adm-view hidden">
+          <div class="adm-sec-head">
+            <div>
+              <h2>用户社区与标签治理</h2>
+              <p>管理表友禁言（手表与网页同步生效，最长 72 小时）与认证标签授予（原始绑定码对子管理员严格隐藏）</p>
+            </div>
+          </div>
+          <div class="adm-toolbar">
+            <mdui-text-field id="us-search-input" variant="outlined" placeholder="搜索昵称 / 公开ID (U_...) / 机型 / 固件..." style="min-width:220px;flex:1;"></mdui-text-field>
+            <mdui-button id="us-search-btn" variant="filled">搜索用户</mdui-button>
+          </div>
+          <div class="adm-toolbar" style="margin-top:10px;">
+            <mdui-segmented-button-group id="us-filter-tabs" selects="single" value="all">
+              <mdui-segmented-button value="all" id="us-flt-all">全部</mdui-segmented-button>
+              <mdui-segmented-button value="badged" id="us-flt-badged">已认证</mdui-segmented-button>
+              <mdui-segmented-button value="muted" id="us-flt-muted">禁言中</mdui-segmented-button>
+              <mdui-segmented-button value="violated" id="us-flt-violated">有违规</mdui-segmented-button>
+            </mdui-segmented-button-group>
+            <mdui-segmented-button-group id="us-sort-tabs" selects="single" value="active">
+              <mdui-segmented-button value="active">最近活跃</mdui-segmented-button>
+              <mdui-segmented-button value="violations">违规最多</mdui-segmented-button>
+              <mdui-segmented-button value="newest">注册最新</mdui-segmented-button>
+            </mdui-segmented-button-group>
+          </div>
+          <div id="us-list" class="adm-list-stack" style="margin-top:12px;"></div>
+          <div id="us-pager" class="adm-pager hidden">
+            <mdui-button id="us-prev-btn" variant="outlined" size="small">上一页</mdui-button>
+            <span id="us-page-info" class="adm-hint-line">第 1 / 1 页</span>
+            <mdui-button id="us-next-btn" variant="outlined" size="small">下一页</mdui-button>
+          </div>
+        </section>
+
+        <!-- View 6: Security Audit, Rollback, Team & Appeals -->
+        <section id="adm-view-security" class="adm-view hidden">
+          <div class="adm-sec-head">
+            <div>
+              <h2>安全风控、审计留痕与团队治理</h2>
+              <p>所有后台操作均写入 SHA-256 哈希链审计日志；超级管理员可一键撤销子管理员操作、管理风控封禁与审批申诉</p>
+            </div>
+            <mdui-button id="sec-refresh-btn" variant="tonal">刷新</mdui-button>
+          </div>
+          <div class="adm-toolbar">
+            <mdui-segmented-button-group id="sec-tabs" selects="single" value="audit">
+              <mdui-segmented-button value="audit">审计留痕与撤销</mdui-segmented-button>
+              <mdui-segmented-button value="violations">用户违规证据流</mdui-segmented-button>
+              <mdui-segmented-button value="team" class="super-only hidden">管理员团队与风控</mdui-segmented-button>
+              <mdui-segmented-button value="appeals" class="super-only hidden">封禁申诉审批</mdui-segmented-button>
+            </mdui-segmented-button-group>
+            <mdui-chip id="sec-only-rev-chip" class="super-only hidden">仅看可撤销</mdui-chip>
+            <span id="sec-chain-badge" class="adm-chain-ok">审计链校验中...</span>
+          </div>
+          <div id="sec-audit-bar" class="adm-toolbar" style="margin-top:10px;">
+            <mdui-text-field id="sec-audit-q" variant="outlined" placeholder="筛选操作者 / 摘要 / 作品ID / IP..." style="min-width:220px;flex:1;"></mdui-text-field>
+            <mdui-button id="sec-audit-search-btn" variant="tonal">筛选日志</mdui-button>
+            <mdui-chip id="sec-admin-filter-chip" class="hidden" deletable></mdui-chip>
+          </div>
+          <div id="sec-viol-bar" class="adm-toolbar hidden" style="margin-top:10px;">
+            <mdui-text-field id="sec-viol-q" variant="outlined" placeholder="筛选用户昵称 / 公开ID / 违规分类 / 原因 / 触发原文..." style="min-width:220px;flex:1;"></mdui-text-field>
+            <mdui-chip id="sec-viol-muted-chip">仅看触发禁言</mdui-chip>
+            <mdui-button id="sec-viol-search-btn" variant="tonal">筛选违规</mdui-button>
+            <mdui-button id="sec-viol-ai-btn" variant="filled" size="small">AI 扫描累犯与误杀</mdui-button>
+          </div>
+          <div id="sec-pane-audit" class="adm-list-stack" style="margin-top:14px;"></div>
+          <div id="sec-pane-violations" class="adm-list-stack hidden" style="margin-top:14px;"></div>
+          <div id="sec-pane-team" class="adm-list-stack hidden" style="margin-top:14px;"></div>
+          <div id="sec-pane-appeals" class="adm-list-stack hidden" style="margin-top:14px;"></div>
+        </section>
+
+        <!-- View 7: Super Admin Console (Strictly Super Admin Only) -->
+        <section id="adm-view-console" class="adm-view hidden">
+          <div class="adm-sec-head">
+            <div>
+              <h2>超级管理员安全控制台</h2>
+              <p>实时服务端运维诊断、审计链核验、快速下架/恢复、元数据快照与白名单诊断指令（全命令留痕）</p>
+            </div>
+          </div>
+          <div class="adm-console-chips" id="con-quick-chips">
+            <mdui-chip data-cmd="帮助">帮助 (help)</mdui-chip>
+            <mdui-chip data-cmd="状态">系统状态</mdui-chip>
+            <mdui-chip data-cmd="待审">待审队列</mdui-chip>
+            <mdui-chip data-cmd="机型统计">机型分布</mdui-chip>
+            <mdui-chip data-cmd="日志 30">系统日志</mdui-chip>
+            <mdui-chip data-cmd="自检 30">手表遥测</mdui-chip>
+            <mdui-chip data-cmd="审计校验">审计验链</mdui-chip>
+            <mdui-chip data-cmd="存储统计">存储统计</mdui-chip>
+            <mdui-chip data-cmd="云存储检查">双云检查</mdui-chip>
+            <mdui-chip data-cmd="管理员列表">管理员列表</mdui-chip>
+            <mdui-chip data-cmd="备份">生成备份</mdui-chip>
+            <mdui-chip data-cmd="清缓存">清缓存</mdui-chip>
+            <mdui-chip data-cmd="credit stats">积分概览</mdui-chip>
+          </div>
+          <div class="adm-terminal">
+            <div id="con-output" class="adm-terminal-out">Tovi 超级管理员控制台已就绪。支持中文或英文指令，点击上方快捷按钮或输入「帮助」查看全部指令...</div>
+            <div class="adm-terminal-input-row">
+              <span class="adm-prompt">tovi-super#</span>
+              <input id="con-input" type="text" placeholder="输入控制台指令，按 Enter 执行..." autocomplete="off" />
+              <mdui-button id="con-run-btn" variant="filled" size="small">执行</mdui-button>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 7C: Tovi AI Operations, Telemetry, Dynamic Pricing & Model Hub -->
+        <section id="adm-view-toviai" class="adm-view hidden">
+          <div class="adm-sec-head">
+            <div>
+              <h2>Tovi AI 全站运营、动态定价与模型路由中心</h2>
+              <p>实时掌握当天与近 30 天用量趋势、模型分布树状图及单用户细粒度用量（严格零聊天记录存储，保护用户隐私）</p>
+            </div>
+            <mdui-button id="tai-adm-refresh-btn" variant="tonal">刷新数据</mdui-button>
+          </div>
+
+          <div id="tai-adm-sub-note" class="adm-hint-line hidden" style="margin-bottom:14px;">
+            当前为子管理员视图：您可查阅全站当天与近 30 天统计图表、模型分布与单用户细粒度用量明细；动态定价引擎、模型聚合商与模型列表仅对超级管理员开放修改。
+          </div>
+
+          <div id="tai-adm-kpi-grid" class="adm-kpi-grid" style="margin-bottom:16px;"></div>
+
+          <!-- 30-Day Line Chart + Model Treemap -->
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;margin-bottom:16px;">
+            <div class="adm-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                <div class="adm-card-title" style="margin:0;">近 30 天趋势折线图（悬停查看每日明细）</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <mdui-button size="small" variant="filled" data-tai-metric="turns">对话数</mdui-button>
+                  <mdui-button size="small" variant="outlined" data-tai-metric="activeUsers">活跃人</mdui-button>
+                  <mdui-button size="small" variant="outlined" data-tai-metric="totalTokens">Tokens</mdui-button>
+                  <mdui-button size="small" variant="outlined" data-tai-metric="creditsCharged">Credit</mdui-button>
+                  <mdui-button size="small" variant="outlined" data-tai-metric="cnyCost">成本¥</mdui-button>
+                </div>
+              </div>
+              <div id="tai-adm-line-wrap"></div>
+            </div>
+
+            <div class="adm-card">
+              <div class="adm-card-title" style="margin-bottom:12px;">近 30 天模型调用占比树状图（Treemap）</div>
+              <div id="tai-adm-treemap-wrap"></div>
+            </div>
+          </div>
+
+          <!-- Per-User Detailed Usage (NO chat content!) -->
+          <div class="adm-card" style="margin-bottom:16px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+              <div>
+                <div class="adm-card-title" style="margin:0;">用户细粒度用量明细（不含任何聊天记录）</div>
+                <div style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));margin-top:2px;">
+                  展示每位用户的真实昵称、今日/累计次数、Credit、Tokens、估算费用、调用过的模型及最后一次对话时间与设备
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <mdui-text-field id="tai-adm-user-search" variant="outlined" placeholder="搜索昵称 / ID / 机型 / 模型" style="width:260px;"></mdui-text-field>
+                <mdui-select id="tai-adm-user-sort" variant="outlined" value="lastChatAt" style="width:155px;">
+                  <mdui-menu-item value="lastChatAt">按最近活跃</mdui-menu-item>
+                  <mdui-menu-item value="totalTurns">按累计对话</mdui-menu-item>
+                  <mdui-menu-item value="totalTokens">按 Tokens 量</mdui-menu-item>
+                  <mdui-menu-item value="totalCredits">按 Credit 抵扣</mdui-menu-item>
+                </mdui-select>
+              </div>
+            </div>
+            <div id="tai-adm-users-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+          </div>
+
+          <!-- Super Admin Only: Dynamic Pricing Engine -->
+          <div class="adm-card tai-adm-super hidden" style="margin-bottom:16px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+              <div>
+                <div class="adm-card-title" style="margin:0;">动态定价与配额引擎（仅超级管理员 · 实时同步官网公示表）</div>
+                <div id="tai-cfg-rmb-preview" style="font-size:12px;color:rgb(var(--mdui-color-primary));margin-top:3px;"></div>
+              </div>
+              <mdui-checkbox id="tai-cfg-enabled" checked>启用全站 Tovi AI 服务</mdui-checkbox>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px;">
+              <mdui-text-field id="tai-cfg-free" variant="outlined" type="number" label="每日免费次数"></mdui-text-field>
+              <mdui-text-field id="tai-cfg-cap" variant="outlined" type="number" label="每日 Credit 限购"></mdui-text-field>
+              <mdui-text-field id="tai-cfg-fx" variant="outlined" type="number" step="0.01" label="汇率 (1 USD = ¥)"></mdui-text-field>
+              <mdui-text-field id="tai-cfg-cny-unit" variant="outlined" type="number" step="0.0001" label="1 Credit 折合人民币 (¥)"></mdui-text-field>
+              <mdui-text-field id="tai-cfg-min-cr" variant="outlined" type="number" label="单条最低 Credit"></mdui-text-field>
+              <mdui-text-field id="tai-cfg-cache-cr" variant="outlined" type="number" label="FAQ 缓存单条 Credit"></mdui-text-field>
+              <mdui-text-field id="tai-cfg-off-in" variant="outlined" type="number" step="0.01" label="闲时新增输入 ($/1M)"></mdui-text-field>
+              <mdui-text-field id="tai-cfg-off-hit" variant="outlined" type="number" step="0.001" label="闲时缓存命中 ($/1M)"></mdui-text-field>
+              <mdui-text-field id="tai-cfg-off-out" variant="outlined" type="number" step="0.01" label="闲时输出 ($/1M)"></mdui-text-field>
+              <mdui-text-field id="tai-cfg-pk-in" variant="outlined" type="number" step="0.01" label="高峰新增输入 ($/1M)"></mdui-text-field>
+              <mdui-text-field id="tai-cfg-pk-hit" variant="outlined" type="number" step="0.001" label="高峰缓存命中 ($/1M)"></mdui-text-field>
+              <mdui-text-field id="tai-cfg-pk-out" variant="outlined" type="number" step="0.01" label="高峰输出 ($/1M)"></mdui-text-field>
+              <mdui-text-field id="tai-cfg-max-out" variant="outlined" type="number" label="最大输出 Tokens"></mdui-text-field>
+              <mdui-text-field id="tai-cfg-img-cnt" variant="outlined" type="number" label="单次最多传图张数"></mdui-text-field>
+              <mdui-text-field id="tai-cfg-img-mb" variant="outlined" type="number" label="单张图片上限 (MB)"></mdui-text-field>
+              <mdui-text-field id="tai-cfg-img-ttl" variant="outlined" type="number" label="图片保留时长 (分钟)"></mdui-text-field>
+            </div>
+            <mdui-button id="tai-cfg-save-btn" variant="filled">保存动态定价并实时生效</mdui-button>
+          </div>
+
+          <!-- Super Admin Only: Model Providers & Routing Model List -->
+          <div class="tai-adm-super hidden" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;">
+            <div class="adm-card">
+              <div class="adm-card-title" style="margin-bottom:10px;">模型聚合商管理（支持新增 OpenAI 兼容聚合商）</div>
+              <div id="tai-adm-providers-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
+              <div id="tai-fetched-models-box" class="adm-hint-line hidden" style="margin-bottom:14px;"></div>
+              <div class="adm-form-stack" style="padding-top:10px;border-top:1px solid rgba(128,128,128,0.18);">
+                <div style="font-size:13px;font-weight:700;">添加新模型聚合商</div>
+                <mdui-text-field id="tai-prov-name" variant="outlined" label="聚合商名称 *" placeholder="如：智谱开放平台 / OpenRouter / 自建中转"></mdui-text-field>
+                <mdui-text-field id="tai-prov-url" variant="outlined" label="OpenAI 兼容 Base URL *" placeholder="https://api.openai.com/v1"></mdui-text-field>
+                <mdui-text-field id="tai-prov-key" variant="outlined" type="password" toggle-password label="API Key *" placeholder="sk-..."></mdui-text-field>
+                <mdui-text-field id="tai-prov-notes" variant="outlined" label="备注说明"></mdui-text-field>
+                <mdui-button id="tai-prov-save-btn" variant="filled">添加模型聚合商</mdui-button>
+              </div>
+            </div>
+
+            <div class="adm-card">
+              <div class="adm-card-title" style="margin-bottom:10px;">实时路由模型列表（自动按角色与优先级调度）</div>
+              <div id="tai-adm-models-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
+              <div class="adm-form-stack" style="padding-top:10px;border-top:1px solid rgba(128,128,128,0.18);">
+                <div style="font-size:13px;font-weight:700;">新增 / 添加订阅模型到路由</div>
+                <mdui-text-field id="tai-mdl-id" variant="outlined" label="模型 ID (Model ID) *" placeholder="如：glm-5.3-flash 或从左侧一键填入"></mdui-text-field>
+                <mdui-text-field id="tai-mdl-name" variant="outlined" label="后台备注名称" placeholder="如：GLM 5.3 Flash 高难兜底"></mdui-text-field>
+                <mdui-select id="tai-mdl-prov" variant="outlined" label="所属聚合商" value="default_openai_env"></mdui-select>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <mdui-select id="tai-mdl-role" variant="outlined" label="调度角色" value="hard_escalate" style="flex:1;">
+                    <mdui-menu-item value="cheap_primary">低价主力（优先调度）</mdui-menu-item>
+                    <mdui-menu-item value="cheap_fallback">低价备用</mdui-menu-item>
+                    <mdui-menu-item value="hard_escalate">高难/深度兜底</mdui-menu-item>
+                    <mdui-menu-item value="vision_primary">视觉识图主力</mdui-menu-item>
+                    <mdui-menu-item value="vision_fallback">视觉识图备用</mdui-menu-item>
+                  </mdui-select>
+                  <mdui-text-field id="tai-mdl-prio" variant="outlined" type="number" label="优先级" value="35" style="width:96px;"></mdui-text-field>
+                </div>
+                <mdui-checkbox id="tai-mdl-vision">该模型支持图片理解（Vision）</mdui-checkbox>
+                <mdui-button id="tai-mdl-save-btn" variant="filled">保存路由模型</mdui-button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 7A-2: Official QQ Bot Governance Hub -->
+        <section id="adm-view-qqbot" class="adm-view hidden">
+          <div class="adm-sec-head">
+            <div>
+              <h2>官方 QQ 机器人治理与联调中心</h2>
+              <p>对接腾讯 QQ 开放平台官方 Webhook（Ed25519 验签 · op=13/12）、4 位一次性防混淆脱敏绑定、多 AI 难度自动轮换问答与群播报（零聊天正文存储）</p>
+            </div>
+            <mdui-button id="qqb-refresh-btn" variant="tonal">刷新数据</mdui-button>
+          </div>
+
+          <div id="qqb-sub-note" class="adm-hint-line hidden" style="margin-bottom:14px;">
+            您当前为子管理员身份，可查看机器人运行概况与脱敏数据；接入凭证、功能开关、群播报与用户强制解绑仅限超级管理员操作。
+          </div>
+
+          <div id="qqb-kpi-grid" class="adm-kpi-grid" style="margin-bottom:16px;"></div>
+
+          <!-- Webhook Setup & Credentials (Super Admin Only) -->
+          <div class="qqb-super" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:16px;">
+            <div class="adm-card">
+              <div class="adm-card-title" style="margin-bottom:8px;">腾讯 QQ 开放平台接入凭证与 Webhook（超管专享）</div>
+              <div class="adm-hint-line" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <span style="word-break:break-all;">回调地址：<code id="qqb-webhook-url">https://play.example.com/api/v1/qqbot/webhook</code></span>
+                <mdui-button id="qqb-copy-webhook-btn" variant="text" size="small">复制回调地址</mdui-button>
+              </div>
+              <div class="adm-form-stack">
+                <mdui-switch id="qqb-cfg-enabled">启用官方 QQ 机器人总开关</mdui-switch>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                  <mdui-text-field id="qqb-cfg-appid" variant="outlined" label="机器人 AppID *"></mdui-text-field>
+                  <mdui-text-field id="qqb-cfg-secret" variant="outlined" type="password" toggle-password label="机器人 AppSecret *" placeholder="留空则保持已存密钥"></mdui-text-field>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                  <mdui-text-field id="qqb-cfg-name" variant="outlined" label="机器人展示名称" value="Tovi Play 官方助手"></mdui-text-field>
+                  <mdui-text-field id="qqb-cfg-groupnum" variant="outlined" label="官方 QQ 群号" value="YOUR_COMMUNITY_GROUP"></mdui-text-field>
+                </div>
+                <mdui-text-field id="qqb-cfg-groupoid" variant="outlined" label="默认播报群 Group OpenID（进群后自动捕获，可一键填入）"></mdui-text-field>
+                <mdui-text-field id="qqb-cfg-allowed" variant="outlined" label="允许服务群白名单 Group OpenID（留空则所有已加群可用，逗号分隔）"></mdui-text-field>
+                <mdui-checkbox id="qqb-cfg-sandbox">沙箱测试环境（sandbox.api.sgroup.qq.com）</mdui-checkbox>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <mdui-button id="qqb-save-cfg-btn" variant="filled">保存全部配置</mdui-button>
+                  <mdui-button id="qqb-test-conn-btn" variant="tonal">测试连接（获取 AccessToken）</mdui-button>
+                  <mdui-button id="qqb-sync-menus-btn" variant="outlined">一键同步指令面板与菜单到 QQ</mdui-button>
+                </div>
+                <div id="qqb-conn-status" style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));"></div>
+              </div>
+            </div>
+
+            <div class="adm-card">
+              <div class="adm-card-title" style="margin-bottom:8px;">功能权限开关与防刷限流策略（超管专享）</div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px;margin-bottom:12px;">
+                <mdui-checkbox id="qqb-f-bind">4 位验证码绑定</mdui-checkbox>
+                <mdui-checkbox id="qqb-f-status">脱敏手表状态</mdui-checkbox>
+                <mdui-checkbox id="qqb-f-checkin">群内每日打卡</mdui-checkbox>
+                <mdui-checkbox id="qqb-f-search">站内作品检索</mdui-checkbox>
+                <mdui-checkbox id="qqb-f-push">一键推送手表</mdui-checkbox>
+                <mdui-checkbox id="qqb-f-redeem">60秒二次确认兑换</mdui-checkbox>
+                <mdui-checkbox id="qqb-f-ai">多 AI 自动轮换问答</mdui-checkbox>
+                <mdui-checkbox id="qqb-f-c2c">允许私聊机器人</mdui-checkbox>
+                <mdui-checkbox id="qqb-f-autobc">发版自动播报</mdui-checkbox>
+                <mdui-checkbox id="qqb-f-mod">启用分级协助群管</mdui-checkbox>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;">
+                <mdui-text-field id="qqb-l-cd" variant="outlined" type="number" label="AI 冷却(秒)"></mdui-text-field>
+                <mdui-text-field id="qqb-l-user" variant="outlined" type="number" label="单人日 AI 限额"></mdui-text-field>
+                <mdui-text-field id="qqb-l-group" variant="outlined" type="number" label="单群日 AI 上限"></mdui-text-field>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+                <mdui-text-field id="qqb-l-fails" variant="outlined" type="number" label="绑定输错锁定次数"></mdui-text-field>
+                <mdui-text-field id="qqb-l-lock" variant="outlined" type="number" label="锁定冷却(分钟)"></mdui-text-field>
+              </div>
+              <mdui-text-field id="qqb-cfg-welcome" variant="outlined" rows="2" label="进群自动欢迎语" style="margin-bottom:8px;"></mdui-text-field>
+              <mdui-text-field id="qqb-cfg-maint" variant="outlined" rows="2" label="停用维护提示语"></mdui-text-field>
+            </div>
+          </div>
+
+          <!-- Broadcast & Built-in Live Simulator (Super Admin Only) -->
+          <div class="qqb-super" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:16px;">
+            <div class="adm-card">
+              <div class="adm-card-title" style="margin-bottom:8px;">官方群手动播报 & 分群权限隔离管理</div>
+              <div class="adm-form-stack">
+                <mdui-text-field id="qqb-bc-gid" variant="outlined" label="目标群 Group OpenID（留空默认官方群）"></mdui-text-field>
+                <mdui-text-field id="qqb-bc-text" variant="outlined" rows="3" label="播报内容 *" placeholder="输入发版公告、Credit 活动通知或维护公告..."></mdui-text-field>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <mdui-button id="qqb-bc-send-btn" variant="filled">立即发送到 QQ 群</mdui-button>
+                </div>
+                <div style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));margin-top:6px;">
+                  新加入的第三方群默认保持「纯助手模式（关闭群管）」；仅对已授权且群主已授予机器人管理员的群开启分级协助群管：
+                </div>
+                <div id="qqb-groups-list" style="margin-top:4px;display:flex;flex-direction:column;gap:8px;"></div>
+                <div id="qqb-mod-events-box" style="margin-top:8px;"></div>
+              </div>
+            </div>
+
+            <div class="adm-card">
+              <div class="adm-card-title" style="margin-bottom:8px;">指令与多模型 Tovi AI 实时模拟调试台</div>
+              <div style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));margin-bottom:8px;">
+                无需先填 QQ 凭证，即可在后台直接实测 4 位码绑定、脱敏状态、打卡、检索、推送、60 秒兑换与多 AI 难度轮换！
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                <mdui-chip data-qqb-sim="/帮助">/帮助</mdui-chip>
+                <mdui-chip data-qqb-sim="/状态">/状态</mdui-chip>
+                <mdui-chip data-qqb-sim="/搜 字体">/搜 字体</mdui-chip>
+                <mdui-chip data-qqb-sim="/兼容 I31">/兼容 I31</mdui-chip>
+                <mdui-chip data-qqb-sim="/最新">/最新</mdui-chip>
+                <mdui-chip data-qqb-sim="在吗">测试非AI分流</mdui-chip>
+                <mdui-chip data-qqb-sim="我的 ND02 手表怎么安装超过 1MB 的 RPK 快应用？">测试多AI问答</mdui-chip>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+                <mdui-text-field id="qqb-sim-input" variant="outlined" label="输入模拟指令或 @提问" placeholder="例如：/绑定 K7M3 或直接提问" style="flex:1;"></mdui-text-field>
+                <mdui-button id="qqb-sim-run-btn" variant="filled" style="height:46px;">运行</mdui-button>
+              </div>
+              <pre id="qqb-sim-out" style="margin:0;padding:12px;border-radius:12px;background:rgba(128,128,128,0.08);font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto;">等待模拟执行...</pre>
+            </div>
+          </div>
+
+          <!-- Official Slash Menu Spec Reference -->
+          <div class="adm-card" style="margin-bottom:16px;">
+            <div class="adm-card-title" style="margin-bottom:8px;">QQ 开放平台（q.qq.com）推荐配置的「群内 / 指令菜单」清单</div>
+            <div id="qqb-slash-spec" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+          </div>
+
+          <!-- Bound QQ Users Governance Table -->
+          <div class="adm-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+              <div>
+                <div class="adm-card-title" style="margin:0;">已绑定 QQ 机器人用户明细（脱敏展示 · 零聊天正文）</div>
+                <div style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));margin-top:2px;">展示真实手表昵称、机型、脱敏 QQ OpenID、绑定时间与互动次数；超管可强制解绑或限制使用。</div>
+              </div>
+              <mdui-text-field id="qqb-user-search" variant="outlined" placeholder="搜索昵称 / ID / 机型" style="width:220px;"></mdui-text-field>
+            </div>
+            <div id="qqb-users-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+          </div>
+        </section>
+
+        <!-- View 7B: Super Admin Credit Governance (Strictly Super Admin Only) -->
+        <section id="adm-view-credits" class="adm-view hidden">
+          <div class="adm-sec-head">
+            <div>
+              <h2>Credit 积分全局治理中心（超级管理员专享）</h2>
+              <p>发行权与调控权仅归属超级管理员、Tovi 工作室与顶级命令行；实时监控发行量、流通量、平台统筹留存量与官方活动</p>
+            </div>
+            <mdui-button id="cred-refresh-btn" variant="tonal">刷新数据</mdui-button>
+          </div>
+          <div id="cred-kpi-grid" class="adm-kpi-grid" style="margin-bottom:16px;"></div>
+          <div class="adm-card" style="margin-bottom:16px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+              <div>
+                <h3 style="margin:0;font-size:15.5px;display:flex;align-items:center;gap:8px;">
+                  <span>Tovi AI 通货膨胀风险雷达 & 行为安全守卫</span>
+                  <span id="cred-inf-badge" class="adm-pill">待评估</span>
+                </h3>
+                <div style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));margin-top:3px;">
+                  结合全站发行量、人均余额、兑换消耗率、头部集中度、进行中活动与违规退款垫付实时判定通胀风险；AI 安全守卫同时对异常大额超发与恶意管理操作拥有直接拦截权。
+                </div>
+              </div>
+              <mdui-button id="cred-inf-run-btn" variant="filled" size="small">立即执行 AI 通胀研判</mdui-button>
+            </div>
+            <div id="cred-inf-body" class="adm-hint-line">点击右侧「立即执行 AI 通胀研判」或进入本页自动评估全站 Credit 经济健康度...</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px;margin-bottom:16px;">
+            <div class="adm-card">
+              <h3 style="margin:0 0 10px;font-size:15px;">定向发行 / 核减用户 Credit</h3>
+              <div class="adm-form-stack">
+                <mdui-text-field id="cred-adj-tok" variant="outlined" label="目标用户 Token 或公开 ID (U_...) *"></mdui-text-field>
+                <mdui-text-field id="cred-adj-delta" variant="outlined" type="number" label="调整数额（正数发行 / 负数核减）*"></mdui-text-field>
+                <mdui-text-field id="cred-adj-reason" variant="outlined" label="审计与通知理由 *" placeholder="如：官方活动奖励 / 违规刷分核减"></mdui-text-field>
+                <mdui-button id="cred-adj-btn" variant="filled">执行积分调整</mdui-button>
+              </div>
+            </div>
+            <div class="adm-card">
+              <h3 style="margin:0 0 10px;font-size:15px;">创建官方 Credit 积分活动</h3>
+              <div class="adm-form-stack">
+                <mdui-text-field id="cred-ev-title" variant="outlined" label="活动名称 *" placeholder="如：v5.2.0 正式版上线庆典福利"></mdui-text-field>
+                <mdui-text-field id="cred-ev-desc" variant="outlined" label="活动说明" placeholder="简述参与条件与福利内容"></mdui-text-field>
+                <div style="display:flex;gap:8px;">
+                  <mdui-text-field id="cred-ev-reward" variant="outlined" type="number" label="单人奖励 Credit *" value="100" style="flex:1;"></mdui-text-field>
+                  <mdui-text-field id="cred-ev-max" variant="outlined" type="number" label="限领人数 (0不限)" value="0" style="flex:1;"></mdui-text-field>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <mdui-text-field id="cred-ev-code" variant="outlined" label="兑换口令（留空则公开直领）" style="flex:1;"></mdui-text-field>
+                  <mdui-text-field id="cred-ev-days" variant="outlined" type="number" label="有效天数" value="30" style="width:110px;"></mdui-text-field>
+                </div>
+                <mdui-button id="cred-ev-create-btn" variant="filled">发布官方活动</mdui-button>
+              </div>
+            </div>
+            <div class="adm-card">
+              <h3 style="margin:0 0 10px;font-size:15px;">违规作品全额退还 Credit</h3>
+              <div class="adm-form-stack">
+                <mdui-select id="cred-ref-kind" variant="outlined" label="作品类型" value="theme">
+                  <mdui-menu-item value="theme">个性主题 / DIY 作品</mdui-menu-item>
+                  <mdui-menu-item value="rpk">RPK 快应用</mdui-menu-item>
+                </mdui-select>
+                <mdui-text-field id="cred-ref-id" variant="outlined" label="违规作品 ID *"></mdui-text-field>
+                <mdui-text-field id="cred-ref-reason" variant="outlined" label="退还说明 *" value="违规作品下架，全额退还已兑换用户 Credit"></mdui-text-field>
+                <mdui-button id="cred-ref-btn" variant="tonal" style="color:#B91C1C;">执行全额退还并追回作者激励</mdui-button>
+              </div>
+            </div>
+          </div>
+          <div class="adm-card" style="margin-bottom:16px;">
+            <h3 style="margin:0 0 10px;font-size:15px;">官方活动列表</h3>
+            <div id="cred-events-list" class="adm-list"></div>
+          </div>
+          <div class="adm-card">
+            <h3 style="margin:0 0 10px;font-size:15px;">最近全站 Credit 不可篡改流水</h3>
+            <div id="cred-ledger-list" class="adm-list"></div>
+          </div>
+        </section>
+
+        <!-- View 2B: RPK App Governance & AI Review Traces -->
+        <section id="adm-view-rpk" class="adm-view hidden">
+          <div class="adm-sec-head">
+            <div>
+              <h2>RPK 快应用独立治理中心</h2>
+              <p>专管全部 RPK 应用上架审核、在线应用列表、下架隔离与 AI 复审轨迹；支持全局人工+AI 与超管 AI快速审核模式切换</p>
+            </div>
+            <div class="adm-inline-row">
+              <mdui-button id="rpk-go-works-btn" variant="outlined" size="small">切换至主题作品治理</mdui-button>
+              <mdui-button id="rpk-gov-refresh-btn" variant="tonal">刷新列表</mdui-button>
+            </div>
+          </div>
+          <div id="rpk-review-mode-bar" class="adm-card" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+            <div style="flex:1;min-width:240px;">
+              <div style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:14.5px;">
+                <span>审核模式：</span>
+                <span id="rpk-mode-badge" class="adm-mini-tag">读取中...</span>
+              </div>
+              <div id="rpk-mode-desc" style="font-size:12.5px;opacity:.8;margin-top:4px;line-height:1.5;">
+                全局模式由 Tovi 智能审核引擎预检 + 人工审批；开启「AI快速审核模式」后去掉人工待审队列，改由 Tovi 智能审核引擎按均衡安全标准全自动终审（零高危红线且风险分 ≤ 45 自动上架，存在恶意或高风险特征则拦截进隔离区待人工复核）。
+              </div>
+            </div>
+            <div id="rpk-mode-toggle-wrap" class="super-only hidden" style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:13px;font-weight:700;">AI快速审核模式</span>
+              <mdui-switch id="rpk-relaxed-mode-sw"></mdui-switch>
+            </div>
+          </div>
+          <div id="rpk-gov-summary-bar" class="adm-kpi-grid" style="margin-bottom:14px;"></div>
+          <div class="adm-toolbar">
+            <mdui-segmented-button-group id="rpk-gov-tabs" selects="single" value="pending">
+              <mdui-segmented-button id="rpk-tab-pending" value="pending">待审新应用</mdui-segmented-button>
+              <mdui-segmented-button id="rpk-tab-quarantine" value="quarantine">AI复审隔离区</mdui-segmented-button>
+              <mdui-segmented-button id="rpk-tab-live" value="live">已上架应用</mdui-segmented-button>
+              <mdui-segmented-button id="rpk-tab-traces" value="traces">AI审查轨迹</mdui-segmented-button>
+            </mdui-segmented-button-group>
+            <mdui-text-field id="rpk-gov-search" variant="outlined" placeholder="搜索应用名 / 包名 / 作者..." style="flex:1;min-width:200px;"></mdui-text-field>
+          </div>
+          <div id="rpk-gov-count-line" class="adm-hint-line" style="margin-bottom:10px;"></div>
+          <div id="rpk-gov-list" class="adm-list-stack"></div>
+        </section>
+
+        <!-- View 8: Isolated Admin Security Settings -->
+        <section id="adm-view-settings" class="adm-view hidden">
+          <div class="adm-sec-head">
+            <div>
+              <h2>独立后台安全设置</h2>
+              <p>此处绑定的 QQ 邮箱与 2FA 动态口令与官网用户中心完全隔离；绑定后每次登录管理后台都将强制校验</p>
+            </div>
+          </div>
+          <div class="adm-two-col">
+            <div class="adm-card">
+              <div class="adm-card-title">1. 独立后台 QQ 邮箱验证</div>
+              <div id="set-email-status" class="adm-hint-line">读取中...</div>
+              <div class="adm-form-stack" style="margin-top:12px;">
+                <div class="adm-inline-row">
+                  <mdui-text-field id="set-adm-email" variant="outlined" label="后台专属 QQ 邮箱" placeholder="example@qq.com" style="flex:1;"></mdui-text-field>
+                  <mdui-button id="set-email-send-btn" variant="tonal">发送验证码</mdui-button>
+                </div>
+                <div class="adm-inline-row">
+                  <mdui-text-field id="set-adm-email-code" variant="outlined" label="6 位邮箱验证码" maxlength="6" style="flex:1;"></mdui-text-field>
+                  <mdui-button id="set-email-verify-btn" variant="filled">验证并绑定</mdui-button>
+                </div>
+              </div>
+            </div>
+
+            <div class="adm-card">
+              <div class="adm-card-title">2. 独立后台 2FA 动态口令（ToviAdmin）</div>
+              <div id="set-2fa-status" class="adm-hint-line">读取中...</div>
+              <div id="set-2fa-setup-area" class="adm-form-stack hidden" style="margin-top:12px;">
+                <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+                  <img id="set-2fa-qr" class="hidden" alt="2FA QR" style="width:136px;height:136px;border-radius:14px;background:#fff;padding:6px;border:1px solid rgba(var(--mdui-color-outline-variant),0.5);" />
+                  <div class="adm-secret-box" style="flex:1;min-width:180px;">
+                    <div style="font-size:12px;color:rgb(var(--mdui-color-on-surface-variant));margin-bottom:4px;">使用验证器 App 扫描左侧二维码，或手动输入密钥：</div>
+                    <code id="set-2fa-secret" style="font-weight:700;"></code>
+                  </div>
+                </div>
+                <div class="adm-inline-row">
+                  <mdui-text-field id="set-2fa-confirm-code" variant="outlined" label="输入验证器 6 位码" maxlength="6" style="flex:1;"></mdui-text-field>
+                  <mdui-button id="set-2fa-confirm-btn" variant="filled">确认开启</mdui-button>
+                </div>
+              </div>
+              <div class="adm-inline-row" style="margin-top:12px;">
+                <mdui-button id="set-2fa-start-btn" variant="tonal">生成独立 2FA 密钥</mdui-button>
+                <mdui-button id="set-2fa-disable-btn" variant="outlined" class="hidden">关闭后台 2FA</mdui-button>
+              </div>
+            </div>
+          </div>
+
+          <div class="adm-two-col" style="margin-top:18px;">
+            <div class="adm-card">
+              <div class="adm-card-title">3. 本人绑定手表 &amp; 扫码复核（仅自己可见）</div>
+              <div id="set-watch-info" class="adm-hint-line"></div>
+              <div style="margin-top:12px;">
+                <mdui-button id="set-test-qr-btn" variant="tonal">测试摄像头扫码核验（45 分钟免重复）</mdui-button>
+              </div>
+            </div>
+            <div class="adm-card">
+              <div class="adm-card-title">4. 轮换 32 位登录密钥</div>
+              <div class="adm-hint-line">如怀疑密钥泄露，可立即生成全新 32 位登录密钥（旧密钥即刻作废，需二次确认与手表扫码复核）。</div>
+              <div style="margin-top:12px;">
+                <mdui-button id="set-rotate-key-btn" variant="outlined">轮换 32 位登录密钥</mdui-button>
+              </div>
+            </div>
+          </div>
+
+          <div class="adm-card" style="margin-top:18px;">
+            <div class="adm-card-title">5. AI 安全审查引擎连通性检测</div>
+            <div id="set-ai-probe-status" class="adm-hint-line">点击下方按钮实时检测当前环境变量配置的 AI API 协议、主/备模型与响应延迟。</div>
+            <div style="margin-top:12px;">
+              <mdui-button id="set-ai-probe-btn" variant="tonal">实时探测 AI 引擎</mdui-button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </mdui-layout-main>
+
+    <!-- Mobile Bottom Bar -->
+    <mdui-navigation-bar id="adm-nav-bar" value="overview" class="adm-mobile-nav">
+      <mdui-navigation-bar-item value="overview"><span slot="icon" class="tovi-ic" data-icon="storefront"></span>总览</mdui-navigation-bar-item>
+      <mdui-navigation-bar-item value="works"><span slot="icon" class="tovi-ic" data-icon="tune"></span>作品</mdui-navigation-bar-item>
+      <mdui-navigation-bar-item value="applications"><span slot="icon" class="tovi-ic" data-icon="check"></span>审批</mdui-navigation-bar-item>
+      <mdui-navigation-bar-item value="security"><span slot="icon" class="tovi-ic" data-icon="shield_check"></span>安全</mdui-navigation-bar-item>
+      <mdui-navigation-bar-item value="settings"><span slot="icon" class="tovi-ic" data-icon="settings"></span>设置</mdui-navigation-bar-item>
+    </mdui-navigation-bar>
+  </mdui-layout>
+
+  <!-- ==================== Collapsible AI Governance Copilot Drawer ==================== -->
+  <aside id="adm-ai-drawer" class="adm-ai-drawer hidden">
+    <div class="adm-ai-head">
+      <div style="display:flex;align-items:center;gap:8px;font-weight:800;">
+        <span class="tovi-ic" data-icon="sparkles"></span>
+        <span>Tovi AI 治理副驾驶</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:4px;">
+        <mdui-button id="adm-ai-clear-btn" variant="text" size="small">清空对话</mdui-button>
+        <mdui-button-icon id="adm-ai-close-btn"><span class="tovi-ic" data-icon="close"></span></mdui-button-icon>
+      </div>
+    </div>
+    <div class="adm-ai-tip">
+      <div>实时接入全站待审队列、举报/申诉证据、违规明细流与崩溃预警，支持多轮追问与一键深度研判；内置 <b>防反代/防注入护盾</b>。</div>
+      <div id="adm-ai-quota-lbl" style="margin-top:4px;font-weight:700;color:rgb(var(--mdui-color-primary));">智能治理副驾驶就绪</div>
+    </div>
+    <div class="adm-ai-chips">
+      <mdui-chip data-ai-mode="daily_briefing" data-ai-prompt="请基于当前全站实时数据，生成一份按优先级排序的《社区安全与治理行动简报》，标明最需要优先处理的风险项。">全站治理简报</mdui-chip>
+      <mdui-chip data-ai-mode="user_risk_audit" data-ai-prompt="请扫描近7日高频违规用户与违规原文，重点判断哪些属于真实恶意行为、哪些可能是AI误杀，并给出处置建议。">扫描累犯与误杀</mdui-chip>
+      <mdui-chip data-ai-mode="report_arbitration" data-ai-prompt="请梳理当前待裁举报、待复核申诉及待审RPK的优先级，指出疑似恶意举报或高风险应用。">举报与RPK优先级</mdui-chip>
+      <mdui-chip data-ai-mode="draft_takedown" data-ai-prompt="请帮我拟写一份严谨友善、符合规范的违规作品下架与整改通知模板。">起草治理通知</mdui-chip>
+      <mdui-chip data-ai-mode="analyze_security" data-ai-prompt="请结合当前风控信号，分析是否存在异常操作或需要重点防范的社区安全漏洞。">风控研判</mdui-chip>
+    </div>
+    <div id="adm-ai-messages" class="adm-ai-messages"></div>
+    <div class="adm-ai-composer">
+      <mdui-text-field id="adm-ai-input" variant="outlined" rows="2" placeholder="输入用户昵称/公开ID/作品ID，或询问治理建议（支持多轮追问）..."></mdui-text-field>
+      <mdui-button id="adm-ai-send-btn" variant="filled">发送给 AI 副驾驶</mdui-button>
+    </div>
+  </aside>
+
+  <!-- ==================== Reusable Double-Confirmation Dialog ==================== -->
+  <mdui-dialog id="dlg-confirm" headline="高危操作二次确认" style="z-index:2700;">
+    <div id="dlg-confirm-body" style="font-size:14px;line-height:1.6;min-width:min(320px,84vw);"></div>
+    <mdui-text-field id="dlg-confirm-reason" class="hidden" variant="outlined" rows="3" label="操作理由（必填，将留痕并通知相关方）" style="margin-top:12px;"></mdui-text-field>
+    <mdui-text-field id="dlg-confirm-word" class="hidden" variant="outlined" label="请输入确认口令" style="margin-top:12px;"></mdui-text-field>
+    <mdui-button slot="action" variant="text" id="dlg-confirm-cancel">取消</mdui-button>
+    <mdui-button slot="action" variant="filled" id="dlg-confirm-ok">确认执行</mdui-button>
+  </mdui-dialog>
+
+  <!-- ==================== Mandatory Watch Camera QR Scanner Dialog (NO Manual Input!) ==================== -->
+  <mdui-dialog id="dlg-qr-scan" headline="安全异常 / 高危操作 · 请扫描本人手表二维码" style="z-index:2720;">
+    <div style="min-width:min(320px,86vw);max-width:440px;display:flex;flex-direction:column;gap:12px;">
+      <div id="qr-scan-reason" class="adm-err-banner"></div>
+      <div style="font-size:13px;color:rgb(var(--mdui-color-on-surface-variant));">
+        请在已绑定的智能手表上打开「Tovi Play → 右上角二维码」，将二维码对准下方摄像头扫描。<br />
+        <b>安全策略：此处严禁手动输入识别码，仅接受实时摄像头扫码核验。</b>
+      </div>
+      <div class="adm-qr-stage">
+        <video id="qr-video" autoplay playsinline muted></video>
+        <canvas id="qr-canvas" style="display:none;"></canvas>
+        <div class="adm-qr-frame"></div>
+      </div>
+      <div id="qr-scan-status" style="font-size:13px;text-align:center;color:rgb(var(--mdui-color-primary));font-weight:600;">正在启动摄像头...</div>
+    </div>
+    <mdui-button slot="action" variant="text" id="qr-scan-cancel">取消</mdui-button>
+  </mdui-dialog>
+
+  <!-- ==================== Global Quick-Jump Palette (Ctrl+K) ==================== -->
+  <mdui-dialog id="dlg-quick-jump" headline="全局快搜与直达 (Ctrl + K)" close-on-overlay-click>
+    <div style="min-width:min(340px,86vw);max-width:560px;display:flex;flex-direction:column;gap:12px;">
+      <mdui-text-field id="qj-input" variant="outlined" placeholder="输入作品名 / 作品ID / 用户昵称 / U_ID / 页面名，实时直达..." autocomplete="off"></mdui-text-field>
+      <div id="qj-results" class="adm-list-stack" style="max-height:52vh;overflow-y:auto;"></div>
+    </div>
+    <mdui-button slot="action" variant="text" id="qj-close">关闭</mdui-button>
+  </mdui-dialog>
+
+  <!-- ==================== Rich Work Detail Dialog (Official Style + Admin Power Tools) ==================== -->
+  <mdui-dialog id="dlg-adm-work-detail" headline="作品详情与后台治理" close-on-overlay-click style="z-index:2400;">
+    <div id="adm-work-det-body" class="adm-det-modal-body">加载中...</div>
+    <mdui-button slot="action" variant="text" id="adm-work-det-close">关闭</mdui-button>
+  </mdui-dialog>
+
+  <!-- ==================== Rich User Detail Dialog (Official Profile Style + Admin Power Tools) ==================== -->
+  <mdui-dialog id="dlg-adm-user-detail" headline="用户主页与治理档案" close-on-overlay-click style="z-index:2400;">
+    <div id="adm-user-det-body" class="adm-det-modal-body">加载中...</div>
+    <mdui-button slot="action" variant="text" id="adm-user-det-close">关闭</mdui-button>
+  </mdui-dialog>
+
+  <!-- ==================== Custom User Mute Dialog (1~72h) ==================== -->
+  <mdui-dialog id="dlg-mute-user" headline="禁言社区用户（手表与网页同步生效）" style="z-index:2550;">
+    <div style="min-width:min(320px,86vw);max-width:440px;display:flex;flex-direction:column;gap:12px;">
+      <div id="mu-target" style="font-size:14px;"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;" id="mu-presets">
+        <mdui-chip data-h="1">1小时</mdui-chip>
+        <mdui-chip data-h="6">6小时</mdui-chip>
+        <mdui-chip data-h="12">12小时</mdui-chip>
+        <mdui-chip data-h="24">24小时</mdui-chip>
+        <mdui-chip data-h="72">72小时(上限)</mdui-chip>
+      </div>
+      <mdui-text-field id="mu-hours" variant="outlined" type="number" min="1" max="72" value="24" label="禁言时长（1 ~ 72 小时）"></mdui-text-field>
+      <mdui-text-field id="mu-reason" variant="outlined" rows="3" label="禁言理由（必填，将通知对方）" placeholder="请明确说明违规行为..."></mdui-text-field>
+    </div>
+    <mdui-button slot="action" variant="text" id="mu-cancel">取消</mdui-button>
+    <mdui-button slot="action" variant="filled" id="mu-ok">确认禁言</mdui-button>
+  </mdui-dialog>
+
+  <!-- ==================== Custom Sub-Admin Ban Dialog (1~144h or Permanent) ==================== -->
+  <mdui-dialog id="dlg-ban-admin" headline="封禁子管理员账号" style="z-index:2550;">
+    <div style="min-width:min(330px,86vw);max-width:460px;display:flex;flex-direction:column;gap:14px;">
+      <div id="ban-adm-target" style="font-size:14px;line-height:1.5;"></div>
+      <mdui-segmented-button-group id="ban-adm-mode" selects="single" value="custom">
+        <mdui-segmented-button value="custom">自定义时长 (1~144小时)</mdui-segmented-button>
+        <mdui-segmented-button value="permanent">永久封禁</mdui-segmented-button>
+      </mdui-segmented-button-group>
+      <div id="ban-adm-hours-wrap" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;" id="ban-adm-presets">
+          <mdui-chip data-h="6">6小时</mdui-chip>
+          <mdui-chip data-h="12">12小时</mdui-chip>
+          <mdui-chip data-h="24">24小时</mdui-chip>
+          <mdui-chip data-h="72">72小时</mdui-chip>
+          <mdui-chip data-h="144">144小时(上限)</mdui-chip>
+        </div>
+        <mdui-text-field id="ban-adm-hours" variant="outlined" type="number" min="1" max="144" value="24" label="自定义封禁小时数（1 ~ 144）" helper="自定义最高只能填写 144 小时；再往上请切换「永久封禁」"></mdui-text-field>
+      </div>
+      <div id="ban-adm-perm-warn" class="adm-err-banner hidden">
+        警告：您正在执行<b>永久封禁</b>，该子管理员所有会话将立即失效，仅可通过申诉并由超级管理员人工解封。
+      </div>
+      <mdui-text-field id="ban-adm-reason" variant="outlined" rows="3" label="封禁理由（必填，将留痕并通知对方）" placeholder="请明确说明违规事实或风险原因..."></mdui-text-field>
+      <mdui-text-field id="ban-adm-perm-word" class="hidden" variant="outlined" label='请输入 "PERMANENT" 确认永久封禁'></mdui-text-field>
+    </div>
+    <mdui-button slot="action" variant="text" id="ban-adm-cancel">取消</mdui-button>
+    <mdui-button slot="action" variant="filled" id="ban-adm-ok">确认封禁</mdui-button>
+  </mdui-dialog>
+
+  <!-- ==================== One-Time Credentials Modal ==================== -->
+  <mdui-dialog id="dlg-creds" headline="一次性高安全凭据（请妥善保存）">
+    <div id="dlg-creds-body" style="min-width:min(320px,86vw);display:flex;flex-direction:column;gap:10px;font-size:13.5px;"></div>
+    <mdui-button slot="action" variant="filled" id="dlg-creds-close">我已妥善记录</mdui-button>
+  </mdui-dialog>
+
+  <mdui-dialog id="dlg-rpk-inspect" headline="RPK 应用深度核验" close-on-overlay-click>
+    <div id="rpk-inspect-body" class="adm-form-stack" style="width:100%;max-width:680px;"></div>
+    <mdui-button slot="action" variant="text" id="dlg-rpk-inspect-close">关闭</mdui-button>
+  </mdui-dialog>
+
+  <!-- Account Suspension Modal (DeviceId + WatchToken + Username + Email Multi-Lock) -->
+  <mdui-dialog id="dlg-suspend-account" headline="暂停作者账号（设备与令牌双锁）" close-on-overlay-click style="z-index:2550;">
+    <div class="adm-form-stack" style="width:100%;max-width:520px;">
+      <div id="sus-target-info" class="adm-hint-line"></div>
+      <div class="adm-danger-box">
+        <div class="adm-danger-box-title">强绑定防绕过机制</div>
+        <div style="font-size:12px;margin-top:4px;line-height:1.5;">暂停将同时锁定该账号的 <b>手表设备识别码 + 绑定令牌 + 登录账号 + 已验邮箱</b>，自动踢下线全部网页会话；用户在网页端将进入受限申诉页，手表端启动直接硬拦截。</div>
+      </div>
+      <mdui-select id="sus-policy" variant="outlined" label="违规政策分类 *" value="malicious_content">
+        <mdui-menu-item value="malicious_content">发布恶意/违规或有害内容</mdui-menu-item>
+        <mdui-menu-item value="abuse_circumvention">绕过平台风控、恶意刷量或滥用接口</mdui-menu-item>
+        <mdui-menu-item value="illegal_distribution">分发违规/侵权/涉诈或违法资源</mdui-menu-item>
+        <mdui-menu-item value="harassment">严重骚扰、人身攻击或破坏社区秩序</mdui-menu-item>
+        <mdui-menu-item value="copyright_violation">多次侵权抄袭或盗用他人作品</mdui-menu-item>
+        <mdui-menu-item value="custom">违反《Tovi Play 用户协议与社区安全规范》</mdui-menu-item>
+      </mdui-select>
+      <mdui-text-field id="sus-hours" variant="outlined" type="number" label="暂停时长（小时；0 = 永久暂停）" value="0" min="0"></mdui-text-field>
+      <mdui-checkbox id="sus-allow-export" checked>允许用户在受限页面自助导出个人数据 (JSON)</mdui-checkbox>
+      <mdui-text-field id="sus-reason" variant="outlined" rows="3" label="具体违规原因说明（至少 4 字，将展示给用户）*" placeholder="写明事实依据与违反的条款..."></mdui-text-field>
+    </div>
+    <mdui-button slot="action" variant="text" id="dlg-sus-cancel">取消</mdui-button>
+    <mdui-button slot="action" variant="filled" id="dlg-sus-confirm">确认暂停账号</mdui-button>
+  </mdui-dialog>
+
+  <!-- Smart Upload-API Ban Modal (1..144h, >144h => Permanent) -->
+  <mdui-dialog id="dlg-upload-ban" headline="封禁作品上传接口" close-on-overlay-click style="z-index:2550;">
+    <div class="adm-form-stack" style="width:100%;max-width:500px;">
+      <div id="ub-target-info" class="adm-hint-line"></div>
+      <div style="font-size:12px;padding:8px 10px;border-radius:10px;background:rgb(var(--mdui-color-surface-container));line-height:1.5;">
+        封禁后将阻止该作者及同设备调用 <b>全部作品上传/更新接口</b>（主题、DIY、字体、创作工坊、RPK 网页/手表上传）。支持 <b>1 ~ 144 小时</b>；填 0 或大于 144 小时将自动升级为<b>永久封禁上传接口</b>。
+      </div>
+      <mdui-text-field id="ub-hours" variant="outlined" type="number" label="封禁时长（1~144 小时；0 或 >144 自动永久）" value="24" min="0"></mdui-text-field>
+      <mdui-checkbox id="ub-perm">直接永久封禁上传接口</mdui-checkbox>
+      <mdui-text-field id="ub-reason" variant="outlined" rows="3" label="封禁原因（至少 4 字，将通知该作者）*" placeholder="例如：多次上传低质刷屏作品或未整改违规包..."></mdui-text-field>
+    </div>
+    <mdui-button slot="action" variant="text" id="dlg-ub-cancel">取消</mdui-button>
+    <mdui-button slot="action" variant="filled" id="dlg-ub-confirm">确认封禁上传</mdui-button>
+  </mdui-dialog>
+
+  <mdui-dialog id="dlg-report-adjudicate" headline="作品举报人工判决" close-on-overlay-click>
+    <div class="adm-form-stack" style="min-width:min(340px,86vw);max-width:560px;">
+      <div id="radj-summary" class="adm-hint-line"></div>
+      <mdui-select id="radj-verdict" variant="outlined" label="判决结果 *" value="uphold_takedown">
+        <mdui-menu-item value="uphold_takedown">举报成立 · 仅下架该作品</mdui-menu-item>
+        <mdui-menu-item value="uphold_punish">举报成立 · 下架作品并处罚作者</mdui-menu-item>
+        <mdui-menu-item value="dismiss">驳回举报 · 普通不成立</mdui-menu-item>
+        <mdui-menu-item value="malicious_punish">判定恶意举报 / 倒打一耙 · 严厉处罚举报者</mdui-menu-item>
+      </mdui-select>
+      <div id="radj-author-box" class="adm-form-stack hidden" style="padding:10px;border-radius:10px;background:rgb(var(--mdui-color-surface-container));">
+        <div style="font-size:12.5px;font-weight:700;">处罚作品上传者（可选）：</div>
+        <mdui-text-field id="radj-author-mute" variant="outlined" type="number" label="全站禁言时长（小时，0=不禁言，最高 72）" value="24"></mdui-text-field>
+        <mdui-checkbox id="radj-author-warn" checked>同步发送正式违规书面警告</mdui-checkbox>
+      </div>
+      <div id="radj-malicious-box" class="adm-form-stack adm-danger-box hidden">
+        <div class="adm-danger-box-title">严惩恶意举报 / 疯狂举报 / 倒打一耙（可组合勾选）：</div>
+        <mdui-checkbox id="radj-rep-warn" checked>① 书面严厉警告通知</mdui-checkbox>
+        <mdui-select id="radj-rep-mute" variant="outlined" label="② 全站同步禁言（手表 + 网页）" value="24">
+          <mdui-menu-item value="0">不禁言</mdui-menu-item>
+          <mdui-menu-item value="12">禁言 12 小时</mdui-menu-item>
+          <mdui-menu-item value="24">禁言 24 小时</mdui-menu-item>
+          <mdui-menu-item value="48">禁言 48 小时</mdui-menu-item>
+          <mdui-menu-item value="72">禁言 72 小时（上限）</mdui-menu-item>
+        </mdui-select>
+        <mdui-select id="radj-rep-ban" variant="outlined" label="③ 封禁举报功能权限" value="30">
+          <mdui-menu-item value="0">不封禁举报权限</mdui-menu-item>
+          <mdui-menu-item value="7">封禁举报功能 7 天</mdui-menu-item>
+          <mdui-menu-item value="30">封禁举报功能 30 天</mdui-menu-item>
+          <mdui-menu-item value="-1">永久封禁举报功能</mdui-menu-item>
+        </mdui-select>
+        <mdui-checkbox id="radj-rep-credit" checked>④ 公开记入社区不良信用档案</mdui-checkbox>
+      </div>
+      <mdui-text-field id="radj-note" variant="outlined" rows="3" label="明确判决理由（必填，将通知相关用户）*" placeholder="请写明事实依据与处置原因..."></mdui-text-field>
+    </div>
+    <mdui-button slot="action" variant="text" id="dlg-radj-cancel">取消</mdui-button>
+    <mdui-button slot="action" variant="filled" id="dlg-radj-confirm">确认执行判决</mdui-button>
+  </mdui-dialog>
+
+  <mdui-dialog id="dlg-appeal-review" headline="作者申诉复核裁决" close-on-overlay-click>
+    <div class="adm-form-stack" style="min-width:min(340px,86vw);max-width:560px;">
+      <div id="aplr-summary" class="adm-hint-line"></div>
+      <mdui-select id="aplr-decision" variant="outlined" label="复核决定 *" value="approve_restore">
+        <mdui-menu-item value="approve_restore">申诉通过 · 恢复作品上架并撤销禁言</mdui-menu-item>
+        <mdui-menu-item value="reject">申诉驳回 · 维持原下架/处罚决定</mdui-menu-item>
+      </mdui-select>
+      <div id="aplr-counter-box" class="adm-form-stack adm-danger-box">
+        <mdui-checkbox id="aplr-counter-on">反查追罚原恶意举报人（认定原举报属倒打一耙）</mdui-checkbox>
+        <mdui-select id="aplr-counter-mute" variant="outlined" label="追罚原举报人禁言时长" value="24">
+          <mdui-menu-item value="0">不禁言</mdui-menu-item>
+          <mdui-menu-item value="12">禁言 12 小时</mdui-menu-item>
+          <mdui-menu-item value="24">禁言 24 小时</mdui-menu-item>
+          <mdui-menu-item value="48">禁言 48 小时</mdui-menu-item>
+          <mdui-menu-item value="72">禁言 72 小时</mdui-menu-item>
+        </mdui-select>
+        <mdui-select id="aplr-counter-ban" variant="outlined" label="追罚封禁原举报人举报权限" value="30">
+          <mdui-menu-item value="7">封禁 7 天</mdui-menu-item>
+          <mdui-menu-item value="30">封禁 30 天</mdui-menu-item>
+          <mdui-menu-item value="-1">永久封禁举报功能</mdui-menu-item>
+        </mdui-select>
+      </div>
+      <mdui-text-field id="aplr-note" variant="outlined" rows="3" label="复核裁决说明（必填）*" placeholder="写明复核依据与结果通知..."></mdui-text-field>
+    </div>
+    <mdui-button slot="action" variant="text" id="dlg-aplr-cancel">取消</mdui-button>
+    <mdui-button slot="action" variant="filled" id="dlg-aplr-confirm">确认裁决</mdui-button>
+  </mdui-dialog>
+
+  <script src="/assets/admin.js?v=619"></script>
+
+</body>
+</html>
