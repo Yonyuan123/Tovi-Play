@@ -51,14 +51,14 @@ def _normalize_rpk_media_url(u, public_base):
     return s
 
 
-def _refresh_rpk_pkg_url(rpk_url, fallback_url=""):
-    """Resolve RPK package download URL: active provider (S3 Object Storage or COS) with HK /rpk-media/pkgs/ fallback."""
+def _refresh_rpk_pkg_pair(rpk_url, fallback_url="", public_base=""):
+    """Resolve (primary, fallback) RPK package download URLs: Dual-Cert primary + Relay fallback for watch compatibility."""
     s = str(rpk_url or "").strip()
     fb = str(fallback_url or "").strip()
     if not s:
         s = fb
     if not s:
-        return ""
+        return "", ""
     key = cos_sync.extract_storage_key(s)
     if not key:
         no_qs = s.split("?", 1)[0]
@@ -66,21 +66,36 @@ def _refresh_rpk_pkg_url(rpk_url, fallback_url=""):
             fn = no_qs.split("/rpk-media/pkgs/", 1)[1].lstrip("/")
             if fn:
                 key = f"rpk_apps/{fn}"
+    pub_base = (str(public_base or "").strip() or os.environ.get("TOVI_PUBLIC_BASE", "https://play.example.com")).rstrip("/")
+    relay_base = os.environ.get("TOVI_WATCH_RELAY_BASE", "https://api.example.com").rstrip("/")
     cb, cr, _, _, _ = cos_sync._get_cos_config()
     if cb and cr and cos_sync.is_cos_healthy_nonblocking():
         if key and key.startswith("rpk_apps/"):
             quoted = "/".join(urllib.parse.quote(seg, safe="-_.~") for seg in key.split("/") if seg)
-            return f"https://{cb}.cos.{cr}.myqcloud.com/{quoted}"
+            fn = key[len("rpk_apps/"):].lstrip("/")
+            return f"https://{cb}.cos.{cr}.myqcloud.com/{quoted}", (f"{pub_base}/rpk-media/pkgs/{fn}" if fn else fb)
     # Private S3 Object Storage presigned URLs (?AWSAccessKeyId=...) fail in Watch native installer/downloaders;
-    # serve clean query-free Shanghai Relay /rpk-media/pkgs/ URL (with HK self-healing S3 backfill).
+    # serve Dual-Cert Primary (play.example.com, RSA+ECDSA + HTTP-80 fallback) with Relay fallback.
     if cos_sync.s3_enabled() and key and key.startswith("rpk_apps/"):
         fn = key[len("rpk_apps/"):].lstrip("/")
         if cos_sync.s3_is_private() and fn:
-            relay_base = os.environ.get("TOVI_WATCH_RELAY_BASE", "https://api.example.com").rstrip("/")
-            return f"{relay_base}/rpk-media/pkgs/{fn}"
+            hk_u = f"{pub_base}/rpk-media/pkgs/{fn}"
+            relay_u = f"{relay_base}/rpk-media/pkgs/{fn}"
+            return hk_u, (relay_u if relay_u != hk_u else "")
         sb, _, _, _, se, st, _ = cos_sync._get_s3_config()
-        return cos_sync._s3_public_url(se, sb, key, st)
-    return fb or s
+        pub_s3 = cos_sync._s3_public_url(se, sb, key, st)
+        return pub_s3, (f"{pub_base}/rpk-media/pkgs/{fn}" if fn else fb)
+    if key and key.startswith("rpk_apps/"):
+        fn = key[len("rpk_apps/"):].lstrip("/")
+        if fn:
+            hk_u = f"{pub_base}/rpk-media/pkgs/{fn}"
+            relay_u = f"{relay_base}/rpk-media/pkgs/{fn}"
+            return hk_u, (relay_u if relay_u != hk_u else "")
+    return (fb or s), (fb if fb and fb != s else "")
+
+
+def _refresh_rpk_pkg_url(rpk_url, fallback_url="", public_base=""):
+    return _refresh_rpk_pkg_pair(rpk_url, fallback_url=fallback_url, public_base=public_base)[0]
 
 
 def normalize_rpk_record_urls(app_obj, public_base):
@@ -100,7 +115,7 @@ def normalize_rpk_record_urls(app_obj, public_base):
                 p2[pk] = _normalize_rpk_media_url(p2[pk], public_base)
         pvs.append(p2)
     out["previewImages"] = pvs
-    out["rpkUrl"] = _refresh_rpk_pkg_url(out.get("rpkUrl"), out.get("rpkFallbackUrl") or "")
+    out["rpkUrl"], out["rpkFallbackUrl"] = _refresh_rpk_pkg_pair(out.get("rpkUrl"), out.get("rpkFallbackUrl") or "", public_base=public_base)
     return out
 
 
@@ -182,8 +197,7 @@ def _compact_rpk_app(app_obj, caller_tok="", stats_map=None, watches_map=None, c
         previews.append(p2)
     icon_url = _normalize_rpk_media_url(app_obj.get("iconUrl"), media_base) or f"{public_base}/assets/logo_128.png"
     icon_watch = _normalize_rpk_media_url(app_obj.get("iconWatchUrl"), media_base) or icon_url
-    rpk_fallback = str(app_obj.get("rpkFallbackUrl") or "")
-    rpk_url = _refresh_rpk_pkg_url(app_obj.get("rpkUrl"), rpk_fallback)
+    rpk_url, rpk_fallback = _refresh_rpk_pkg_pair(app_obj.get("rpkUrl"), app_obj.get("rpkFallbackUrl") or "", public_base=public_base)
     size_bytes = int(app_obj.get("sizeBytes") or 0)
     size_kb = max(1, (size_bytes + 1023) // 1024)
     rcat = str(app_obj.get("rpkCategory") or "tool")
@@ -281,8 +295,8 @@ def _compact_rpk_app(app_obj, caller_tok="", stats_map=None, watches_map=None, c
                 "sha256": (str(v.get("sha256") or "") if can_view_hist_detail else ""),
                 "permissions": (list(v.get("permissions") or []) if can_view_hist_detail else []),
                 "features": (list(v.get("features") or []) if can_view_hist_detail else []),
-                "rpkUrl": ("" if (hide_urls or not can_view_hist_detail) else _refresh_rpk_pkg_url(v.get("rpkUrl"), v.get("rpkFallbackUrl") or "")),
-                "rpkFallbackUrl": ("" if (hide_urls or not can_view_hist_detail) else (v.get("rpkFallbackUrl") or "")),
+                "rpkUrl": ("" if (hide_urls or not can_view_hist_detail) else _refresh_rpk_pkg_pair(v.get("rpkUrl"), v.get("rpkFallbackUrl") or "", public_base=public_base)[0]),
+                "rpkFallbackUrl": ("" if (hide_urls or not can_view_hist_detail) else _refresh_rpk_pkg_pair(v.get("rpkUrl"), v.get("rpkFallbackUrl") or "", public_base=public_base)[1]),
             }
             for v in raw_hist_versions
         ]),
@@ -1855,8 +1869,10 @@ def register_rpk_routes(app, deps):
                 author_token=sa.get("ownerToken") or "", price=cprice,
             )
             is_locked = bool(cprice > 0 and not unlocked)
-            rpk_u = "" if is_locked else _refresh_rpk_pkg_url(sa.get("rpkUrl"), sa.get("rpkFallbackUrl") or "")
-            rpk_fb = "" if is_locked else (sa.get("rpkFallbackUrl") or "")
+            if is_locked:
+                rpk_u, rpk_fb = "", ""
+            else:
+                rpk_u, rpk_fb = _refresh_rpk_pkg_pair(sa.get("rpkUrl"), sa.get("rpkFallbackUrl") or "", public_base=_pub_base)
             b_info = beta_channel.get_beta_info(sd, sa["id"], viewer_token=caller_tok)
             info = {
                 "appId": sa["id"],

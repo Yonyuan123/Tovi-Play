@@ -405,26 +405,28 @@ def resolve_url_pair(u):
         if s.startswith(prefix):
             s = f"{DL_BASE}/{s[len(prefix):]}"
             break
-    # Watch-safe canonical query-free short URLs via Shanghai Relay (primary) + HK Direct (fallback).
+    # Watch-safe canonical query-free short URLs via Dual-Cert Primary (play.example.com, RSA+ECDSA + HTTP-80 fallback)
+    # with Shanghai Relay (api.example.com) as fallback.
     # XTC Watch native C++ downloadThemeRes & <image> reject private S3 Object Storage presigned query URLs (?AWSAccessKeyId=...)
-    # with st=0/403. HK /z/, /p/, /rpk/ handlers automatically self-heal/backfill from S3 Object Storage on any local miss.
+    # with st=0/403, and legacy ND02 firmware fails TLS handshake on ECDSA-only :8452 certs.
+    # HK /z/, /p/, /rpk/ handlers automatically self-heal/backfill from S3 Object Storage on any local miss.
     s_key = cos_sync.extract_storage_key(s)
     if s_key and s_key.startswith(("p/", "img/")):
-        relay_u = f"{WATCH_RELAY_BASE}/{s_key}"
         hk_u = f"{PUBLIC_BASE}/{s_key}"
-        return relay_u, (hk_u if hk_u != relay_u else "")
+        relay_u = f"{WATCH_RELAY_BASE}/{s_key}"
+        return hk_u, (relay_u if relay_u != hk_u else "")
     if s_key and s_key.startswith(("z/", "rpk/")) and cos_sync.s3_enabled() and cos_sync.s3_is_private():
         cb, cr, _, _, _ = cos_sync._get_cos_config()
         if not (cb and cr and cos_sync.is_cos_healthy_nonblocking()):
-            relay_u = f"{WATCH_RELAY_BASE}/{s_key}"
             hk_u = f"{PUBLIC_BASE}/{s_key}"
-            return relay_u, (hk_u if hk_u != relay_u else "")
+            relay_u = f"{WATCH_RELAY_BASE}/{s_key}"
+            return hk_u, (relay_u if relay_u != hk_u else "")
     p, fb = cos_sync.build_dual_urls(s)
     return (p or s), fb
 
 
 def _to_watch_thumb_url(preview_url):
-    """Map canonical /p/{cat}/{filename} preview URL to tiny 72x72 cached /p/thumb/{cat}/{filename} via Shanghai Relay."""
+    """Map canonical /p/{cat}/{filename} preview URL to tiny 72x72 cached /p/thumb/{cat}/{filename} via Dual-Cert Primary."""
     s = str(preview_url or "").strip()
     if not s:
         return ""
@@ -436,7 +438,7 @@ def _to_watch_thumb_url(preview_url):
     fn = m.group(2)
     if cat == "thumb":
         return s
-    return f"{WATCH_RELAY_BASE}/p/thumb/{cat}/{fn}"
+    return f"{PUBLIC_BASE}/p/thumb/{cat}/{fn}"
 
 
 def normalize_public_url(u):
@@ -799,8 +801,8 @@ def _apply_icon_safety_gate(out_dict, raw_item, caller_tok="", watches_map=None)
         return
     is_direct_icon = (str(raw_item.get("category") or "").lower() == "icon") or (str(raw_item.get("resType") or "") == "10")
     if is_direct_icon and raw_item.get("id"):
-        out_dict["resUrl"] = f"{WATCH_RELAY_BASE}/z/icon-compat/{raw_item['id']}.zip"
-        out_dict["resUrlFallback"] = f"{PUBLIC_BASE}/z/icon-compat/{raw_item['id']}.zip"
+        out_dict["resUrl"] = f"{PUBLIC_BASE}/z/icon-compat/{raw_item['id']}.zip"
+        out_dict["resUrlFallback"] = f"{WATCH_RELAY_BASE}/z/icon-compat/{raw_item['id']}.zip"
         out_dict["iconCompatMode"] = True
         out_dict["iconCompatNote"] = ICON_COMPAT_NOTE
         out_dict["iconBlocked"] = False
@@ -810,8 +812,8 @@ def _apply_icon_safety_gate(out_dict, raw_item, caller_tok="", watches_map=None)
             if isinstance(pt, dict) and (str(pt.get("category") or "").lower() == "icon" or str(pt.get("resType") or "") == "10"):
                 pt2 = dict(pt)
                 part_id = str(pt2.get("itemId") or pt2.get("id") or f"{raw_item.get('id')}_p{idx}")
-                pt2["resUrl"] = f"{WATCH_RELAY_BASE}/z/icon-compat/{part_id}.zip"
-                pt2["resUrlFallback"] = f"{PUBLIC_BASE}/z/icon-compat/{part_id}.zip"
+                pt2["resUrl"] = f"{PUBLIC_BASE}/z/icon-compat/{part_id}.zip"
+                pt2["resUrlFallback"] = f"{WATCH_RELAY_BASE}/z/icon-compat/{part_id}.zip"
                 pt2["iconCompatMode"] = True
                 pt2["iconBlocked"] = False
                 safe_parts.append(pt2)
@@ -1862,12 +1864,7 @@ async def handle_diy_create(request):
         p_ok, _ = await asyncio.to_thread(upload_file_to_cos, out_png, f"p/diy/{res_key}.png", "image/png")
         if p_ok:
             preview_url = f"{COS_PUBLIC_BASE}/p/diy/{res_key}.png"
-        for lp in (out_zip, out_png):
-            try:
-                if os.path.isfile(lp):
-                    os.remove(lp)
-            except Exception:
-                pass
+        # Keep local hot-cache copies (out_zip, out_png) on disk for zero cold-miss watch download latency.
 
     visibility = body.get("visibility") if body.get("visibility") in ("public", "private") else "public"
     target_tokens = body.get("targetTokens") or []
@@ -2123,12 +2120,7 @@ async def handle_diy_font(request):
         p_ok, _ = await asyncio.to_thread(upload_file_to_cos, out_png, f"p/diy/{res_key}.png", "image/png")
         if p_ok:
             preview_url = f"{COS_PUBLIC_BASE}/p/diy/{res_key}.png"
-        for lp in (out_zip, out_png):
-            try:
-                if os.path.isfile(lp):
-                    os.remove(lp)
-            except Exception:
-                pass
+        # Keep local hot-cache copies (out_zip, out_png) on disk for zero cold-miss watch download latency.
 
     if visibility == "private" and not target_tokens and owner_token:
         target_tokens = [owner_token]
@@ -5983,12 +5975,7 @@ async def handle_upload(request):
             bg_ok, _ = await asyncio.to_thread(upload_file_to_cos, out_pbg, f"img/pbg/{res_key}.png", "image/png")
             if bg_ok:
                 album_img_url = f"{COS_PUBLIC_BASE}/img/pbg/{res_key}.png"
-        for p in (out_zip, out_png, out_jpg, out_pbg):
-            if os.path.isfile(p):
-                try:
-                    os.remove(p)
-                except Exception:
-                    pass
+        # Keep local hot-cache copies on disk for zero cold-miss watch download latency.
 
     default_desc_map = {
         "dial": "用户上传自定义表盘 · 已通过固件校验",
@@ -7232,12 +7219,7 @@ async def handle_studio_publish(request):
             j_ok, _ = await asyncio.to_thread(upload_file_to_cos, out_jpg, f"img/comm/{res_key}.jpg", "image/jpeg")
             if j_ok:
                 album_img_url = f"{COS_PUBLIC_BASE}/img/comm/{res_key}.jpg"
-        for lp in (out_zip, out_png, out_jpg):
-            if lp and os.path.isfile(lp):
-                try:
-                    os.remove(lp)
-                except Exception:
-                    pass
+        # Keep local hot-cache copies on disk for zero cold-miss watch download latency.
 
     proj_key = f"proj/work/{item_id}.json"
     proj_blob = json.dumps({"kind": kind, "name": raw_name, "project": spec}, ensure_ascii=False).encode("utf-8")
