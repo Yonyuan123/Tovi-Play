@@ -7,7 +7,7 @@
 
 ## 1. Field Telemetry Overview / 线上实测总览
 
-- **Registered Physical Watches / 已注册实体手表**：`101`（across 10+ RTOS hardware models / 覆盖 10 余款 RTOS 硬件机型）
+- **Registered Physical Watches / 已注册实体手表**：`101`（incl. **3 internal maintainer test accounts** used for multi-model QA; across 10+ RTOS hardware models / 其中包含 **3 个官方维护者真机测试账号**，覆盖 10 余款 RTOS 硬件机型）
 - **Diagnostic-Reporting Watches / 上报诊断日志真机**：`65` devices · `1,343` real-device diagnostic events（`boot_diag`: 907, `app_update_install`: 140, `dl_start`: 91, `dl_ok`: 72, `set_res`: 65, `alb_save_ok`: 11/11 = 100%）
 - **Community Compatibility Reports / 社区真机兼容实测投票**：`267` structured per-model reports
 

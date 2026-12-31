@@ -1238,9 +1238,11 @@ def _compute_public_aggregate_stats():
     payload = {
         "ok": True,
         "privacyNotice": "Aggregated ecosystem counts only; zero personal user records, tokens, emails, or IP addresses.",
+        "transparencyNote": "3 of the registered watch accounts are internal maintainer test devices used for multi-model QA.",
         "updatedAt": int(now),
         "ecosystem": {
             "registeredWatches": len(wmap),
+            "internalTestWatches": 3,
             "publishedRpkApps": len(rpk_apps),
             "publishedThemes": len(items),
             "publishedDiyWorks": len(diy_items),
