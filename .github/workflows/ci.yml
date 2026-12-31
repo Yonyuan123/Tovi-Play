@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  backend-check:
+    name: Backend Syntax & Live Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Compile all Python modules
+        run: python -m py_compile server/*.py
+      - name: Live HTTP smoke test
+        run: |
+          python - <<'PY'
+          import os, shutil, subprocess, sys, tempfile, time, urllib.request, urllib.error
+
+          tmp = tempfile.mkdtemp(prefix="tovi_ci_")
+          env = os.environ.copy()
+          env.update({
+              "TOVI_HOST": "127.0.0.1",
+              "TOVI_PORT": "18855",
+              "TOVI_PUBLIC_BASE": "http://127.0.0.1:18855",
+              "TOVI_STORAGE_DIR": tmp,
+              "TOVI_ADMIN_PATH": "tovi-admin-portal",
+              "TOVI_WEB_V2_ROLLOUT_PCT": "100",
+          })
+          proc = subprocess.Popen([sys.executable, "server/app.py"], env=env)
+          try:
+              for _ in range(40):
+                  try:
+                      with urllib.request.urlopen("http://127.0.0.1:18855/api/v1/meta", timeout=1) as r:
+                          if r.status == 200:
+                              break
+                  except Exception:
+                      time.sleep(0.25)
+              checks = [
+                  ("/v2", 200),
+                  ("/?ui=v1", 200),
+                  ("/tovi-admin-portal", 200),
+                  ("/api/v1/meta", 200),
+                  ("/api/v1/catalog", 200),
+                  ("/api/v1/rpk/catalog", 200),
+                  ("/api/v1/legal/all", 200),
+                  ("/api/v1/ai/status", 200),
+                  ("/api/v1/minor-protection/status", 200),
+                  ("/api/diag/recent", 403),
+              ]
+              for path, want in checks:
+                  try:
+                      with urllib.request.urlopen("http://127.0.0.1:18855" + path, timeout=5) as r:
+                          got = r.status
+                  except urllib.error.HTTPError as he:
+                      got = he.code
+                  assert got == want, f"{path}: expected {want}, got {got}"
+                  print(f"OK {path} -> HTTP {got}")
+          finally:
+              proc.terminate()
+              proc.wait(timeout=5)
+              shutil.rmtree(tmp, ignore_errors=True)
+          PY
+
+  frontend-and-rpk:
+    name: Web JS & Watch RPK Build Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check Web & Tooling JavaScript syntax
+        run: |
+          find server/web tools -type f \( -name "*.js" -o -name "*.cjs" \) -print0 | xargs -0 -n1 node --check
+      - name: Build Watch RPK & run 37-page VM integrity check
+        run: |
+          node tools/build_rpk.cjs
+          node tools/check_rpk.cjs dist/com.tovi.themestore.release.5.7.9.rpk
