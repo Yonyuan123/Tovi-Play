@@ -22,7 +22,7 @@
 - **直接浏览真实线上社区作品**：[RPK 应用频道](https://play.tovistudio.top/v2#/apps) · [主题与字体频道](https://play.tovistudio.top/v2#/themes) · [实时热度榜](https://play.tovistudio.top/v2#/ranks)
 - **直接下载手表端安装包（`.rpk`）**：前往 **[GitHub Releases 下载页](https://github.com/Yonyuan123/Tovi-Play/releases)** 获取最新及近期历史版本安装包，其 `SHA-256` 与官网 `/rpk/latest.rpk` 完全一致。
 
-> **开源历史说明**：本项目自 `v1.0` 至 `v5.7.8` 为闭源迭代开发（近期 `v5.7.5`～`v5.7.9` 安装包已归档至 Releases），自 `v5.7.9` 起正式以 **GNU AGPL-3.0** 协议公开开源，后续所有功能开发、缺陷修复与路线图推进均在 GitHub 持续增量提交并接受 CI 自动验证。
+> **开源历史说明**：本项目于 **2026 年 12 月 10 日**正式立项（`v1.0.0`），闭源迭代至 `v5.7.8`（近期 `v5.7.5`～`v5.7.9` 安装包已归档至 Releases），于 **2026 年 12 月 31 日**（`v5.7.9`）正式以 **GNU AGPL-3.0** 协议公开开源；后续所有功能开发、缺陷修复与路线图推进均在 GitHub 持续增量提交并接受 CI 自动验证。
 
 ---
 

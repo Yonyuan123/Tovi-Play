@@ -39,3 +39,9 @@ All notable changes to **Tovi Play** are documented in this file.
 
 ### Added / 新增
 - Dual-column layout fixes, per-format MD3 file icons, and OOM-safe paginated directory browsing in the watch File Manager / 修复双栏排版与排行加载显示，新增多格式 MD3 图标并强化低内存防 OOM 分页浏览。
+
+## [1.0.0 – 5.7.4] - 2026-12-10 to 2026-12-29
+
+### Project Inception & Closed-Source Evolution / 项目立项与前期演进
+- **Project started on 2026-12-10** (`v1.0.0`): Initial ES5 RTOS smartwatch theme & QuickApp store prototype, RPK build/check CLI toolchain, custom watch dial & CJK font compilers, Web V1/V2 storefronts, multi-resolution adaptation (`240×240` to `240×360`), watch File Workbench, and community ecosystem growth to 100+ registered watches before formally open-sourcing at `v5.7.9` on `2026-12-31`.
+- **项目于 2026 年 12 月 10 日正式立项**（`v1.0.0`）：历经近三周高强度闭源迭代至 `v5.7.8`，完成纯 ES5 37 页手表客户端、RPK 编译自检工具链、表盘/字体编译器、V1/V2 双版官网与文件工作台，并积累 100+ 真实注册手表用户；于 **2026 年 12 月 31 日**（`v5.7.9`）正式以 GNU AGPL-3.0 协议公开开源。

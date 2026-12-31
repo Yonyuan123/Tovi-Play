@@ -38,7 +38,7 @@ Rather than claiming static user counts without evidence—or exposing any perso
 | **Binary Checksum Cross-Check** | Compare `sha256` of [`play.tovistudio.top/rpk/latest.rpk`](https://play.tovistudio.top/rpk/latest.rpk) against [GitHub Release v5.7.9](https://github.com/Yonyuan123/Tovi-Play/releases/tag/v5.7.9) | Both serve the exact release binary (`65aac4d18e4c887b961f939ff66ebdf0e023ee0e7b9c2bce2f0540b99f5966ae`) |
 | **Open CI Verification** | Inspect [GitHub Actions CI](https://github.com/Yonyuan123/Tovi-Play/actions/workflows/ci.yml) | Every push runs automated Python smoke tests, RPK static OOM/firmware analyzer unit tests, JS syntax checks & 37-page watch RPK builds |
 
-> **Development History Note**: Tovi Play was developed privately from `v1.0` through `v5.7.8` (recent release binaries `v5.7.5`–`v5.7.9` are archived under [Releases](https://github.com/Yonyuan123/Tovi-Play/releases)) and formally open-sourced under **GNU AGPL-3.0** at `v5.7.9`. All ongoing development, bug fixes, and roadmap milestones are now published openly via incremental commits and CI.
+> **Development History Note**: Started on **December 10, 2026** (`v1.0.0`), Tovi Play was developed privately through `v5.7.8` (recent release binaries `v5.7.5`–`v5.7.9` are archived under [Releases](https://github.com/Yonyuan123/Tovi-Play/releases)) and formally open-sourced under **GNU AGPL-3.0** at `v5.7.9` on **December 31, 2026**. All ongoing development, bug fixes, and roadmap milestones are now published openly via incremental commits and CI.
 
 ---
 
