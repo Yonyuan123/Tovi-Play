@@ -588,6 +588,18 @@ def create_admin_email_otp(storage_dir, admin_id, target_email, purpose="bind"):
     return True, "验证码已生成", code
 
 
+def rollback_admin_email_otp(storage_dir, admin_id, purpose="bind"):
+    """Roll back OTP cooldown record when SMTP delivery fails so the admin can retry immediately."""
+    p = _p(storage_dir, "email_otps.json")
+    key = f"{admin_id}:{purpose}"
+    with _LOCK:
+        data = _read_json(p, {"otps": {}})
+        otps = data.get("otps") or {}
+        if key in otps:
+            otps.pop(key, None)
+            _write_json(p, {"otps": otps})
+
+
 def verify_admin_email_otp(storage_dir, admin_id, code, purpose="bind", expected_email=""):
     p = _p(storage_dir, "email_otps.json")
     now = int(time.time())

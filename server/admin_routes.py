@@ -377,6 +377,7 @@ def register_admin_routes(app, ctx):
                 f"管理员 {rec.get('displayName')} 您好：\n\n您正在登录 Tovi 个性主题商店高安全管理后台，独立后台邮箱验证码为：\n\n    {code}\n\n10 分钟内有效，请勿泄露给任何人。如非本人操作请立即联系超级管理员吊销密钥！\n",
             )
         except Exception as e:
+            admin_store.rollback_admin_email_otp(_sd(), rec["adminId"], purpose="admin_login")
             return web.json_response({"ok": False, "error": f"邮件发送失败: {e}"}, status=502, headers=_admin_headers())
         return web.json_response({"ok": True, "message": "验证码已发送至后台专属 QQ 邮箱"}, headers=_admin_headers())
 
@@ -545,6 +546,7 @@ def register_admin_routes(app, ctx):
                 f"管理员 {rec.get('displayName')} 您好：\n\n您正在绑定 Tovi 管理后台专属 QQ 邮箱（与官网个人中心完全隔离），验证码为：\n\n    {code}\n\n10 分钟内有效。绑定后每次登录后台都将强制验证此邮箱。\n",
             )
         except Exception as e:
+            admin_store.rollback_admin_email_otp(_sd(), rec["adminId"], purpose="bind")
             return web.json_response({"ok": False, "error": f"邮件发送失败: {e}"}, status=502, headers=_admin_headers())
         return web.json_response({"ok": True, "message": "验证码已发送至该 QQ 邮箱"}, headers=_admin_headers())
 
