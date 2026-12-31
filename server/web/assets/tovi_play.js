@@ -535,17 +535,21 @@
     const sum = $("rpk-inspect-summary");
     sum.classList.remove("hidden");
     const sc = ins.staticScan || {};
+    const cr = ins.compatReport || null;
     const authDisplay = ($("rpk-up-author") && $("rpk-up-author").value) || curNick || "当前账号昵称";
+    const crAdvsHtml = (cr && (cr.advisories || []).length)
+      ? `<div style="margin-top:8px;display:flex;flex-direction:column;gap:5px;">${cr.advisories.slice(0, 5).map((a) => `<div style="padding:6px 8px;border-radius:8px;font-size:12px;background:${a.severity === "warn" ? "rgba(217,119,6,.1)" : "rgba(128,128,128,.08)"};"><b>${a.severity === "warn" ? "[注意]" : "[提示]"} ${esc(a.title)}</b>：${esc(a.detail)}<div style="opacity:.8;">建议：${esc(a.advice)}</div></div>`).join("")}</div>`
+      : "";
     sum.innerHTML = `
       <div style="display:flex;gap:12px;align-items:center;">
         ${ins.iconDataUrl ? `<img src="${ins.iconDataUrl}" style="width:52px;height:52px;border-radius:12px;border:1px solid rgba(128,128,128,.2);flex-shrink:0;" />` : ""}
         <div style="font-size:12.5px;line-height:1.55;min-width:0;">
           <div style="font-size:14px;"><b>${esc(ins.name)}</b> <span style="opacity:.75;">v${esc(ins.versionName)} (${ins.versionCode})</span></div>
           <div>包名：<code>${esc(ins.packageName)}</code> · 作者：<b>${esc(authDisplay)}</b></div>
-          <div>大小 ${fmtSize(ins.sizeBytes)} · 共 ${ins.fileCount} 个文件 · 静态扫描：<b>${esc(sc.riskLevel || "LOW")}</b>${ins.recommendChunkedWrite ? " · 建议手表端分片直写" : ""}</div>
+          <div>大小 ${fmtSize(ins.sizeBytes)} · 共 ${ins.fileCount} 个文件 · 静态扫描：<b>${esc(sc.riskLevel || "LOW")}</b>${cr ? ` · 健康评级 <b>${esc(cr.healthGrade || "A")}</b> · OOM 风险 <b>${esc(cr.oomRisk || "LOW")}</b>` : ""}${ins.recommendChunkedWrite ? " · 建议手表端分片直写" : ""}</div>
           ${ins.existingApp ? `<div style="color:#d97706;">提示：该包名已上架，请切换到「更新已有作品」通道发布迭代版本。</div>` : ""}
         </div>
-      </div>`;
+      </div>${crAdvsHtml}`;
   }
 
   async function submitRpkUpload() {

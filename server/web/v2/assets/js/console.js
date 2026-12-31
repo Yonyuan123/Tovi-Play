@@ -358,9 +358,37 @@
       fd.append("file", f);
       const r = await V2.api("/api/v1/rpk/inspect", { method: "POST", body: fd });
       if (r.ok && r.data) {
-        // FIXED: backend returns { inspect: { packageName, name, versionName, versionCode } }
+        // FIXED: backend returns { inspect: { packageName, name, versionName, versionCode, compatReport } }
         const mf = r.data.inspect || r.data.manifest || r.data;
-        inspBox.innerHTML = `<span style="color:var(--ok);font-weight:600;">校验通过</span> · 包名 <code>${V2.esc(mf.packageName || mf.package || "-")}</code> · v${V2.esc(mf.versionName || "1.0")} (code ${Number(mf.versionCode || 1)}) · ${V2.fmtSize(f.size)}`;
+        const cr = mf.compatReport || null;
+        let html = `<div><span style="color:var(--ok);font-weight:700;">校验通过</span> · 包名 <code>${V2.esc(mf.packageName || mf.package || "-")}</code> · v${V2.esc(mf.versionName || "1.0")} (code ${Number(mf.versionCode || 1)}) · ${V2.fmtSize(f.size)}</div>`;
+        if (cr) {
+          const gClr = cr.healthGrade === "A" ? "var(--ok)" : (cr.healthGrade === "B" ? "#D97706" : "var(--danger)");
+          const oomClr = cr.oomRisk === "LOW" ? "var(--ok)" : (cr.oomRisk === "MEDIUM" ? "#D97706" : "var(--danger)");
+          const mtx = (cr.firmwareMatrix || []).map((m) => {
+            const c = m.status === "ok" ? "var(--ok)" : (m.status === "caution" ? "#D97706" : "var(--danger)");
+            return `<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:11.5px;background:var(--bg-subtle);border:1px solid var(--border);"><span style="width:6px;height:6px;border-radius:50%;background:${c};"></span><b>${V2.esc(m.tier)}</b></span>`;
+          }).join("");
+          const advs = (cr.advisories || []).slice(0, 6).map((a) => {
+            const isW = a.severity === "warn";
+            const bdr = isW ? "rgba(217,119,6,.35)" : "var(--border)";
+            const bg = isW ? "rgba(217,119,6,.07)" : "var(--bg-subtle)";
+            const tag = isW ? `<span style="color:#D97706;font-weight:700;">[注意]</span>` : `<span style="color:var(--accent-ink);font-weight:700;">[提示]</span>`;
+            return `<div style="padding:8px 10px;border-radius:10px;border:1px solid ${bdr};background:${bg};font-size:12px;line-height:1.55;"><div>${tag} <b>${V2.esc(a.title)}</b></div><div style="color:var(--ink-secondary);margin-top:2px;">${V2.esc(a.detail)}</div><div style="color:var(--ink-tertiary);margin-top:2px;">建议：${V2.esc(a.advice)}</div></div>`;
+          }).join("");
+          html += `
+            <div style="margin-top:10px;padding:12px;border-radius:var(--r-md);border:1px solid var(--border);background:var(--bg-surface);display:flex;flex-direction:column;gap:8px;">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;">
+                <span>静态健康评级：<b style="color:${gClr};">${V2.esc(cr.healthGrade || "A")}</b></span>
+                <span>OOM 风险：<b style="color:${oomClr};">${V2.esc(cr.oomRisk || "LOW")}</b></span>
+                ${cr.totalImageRamKb ? `<span style="color:var(--ink-secondary);">图片显存估算：${V2.esc(String(cr.totalImageRamKb))} KB</span>` : ""}
+              </div>
+              ${mtx ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">${mtx}</div>` : ""}
+              ${advs ? `<div style="display:flex;flex-direction:column;gap:6px;">${advs}</div>` : `<div style="font-size:12px;color:var(--ok);">未发现 OOM 或固件模块兼容风险，可直接发布。</div>`}
+            </div>
+          `;
+        }
+        inspBox.innerHTML = html;
         const nmInp = pane.querySelector("#v2-rpk-name");
         if (nmInp && !nmInp.value && mf.name) nmInp.value = mf.name;
       } else {

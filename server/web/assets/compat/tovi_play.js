@@ -546,17 +546,19 @@ var __async = (__this, __arguments, generator) => {
       const sum = $("rpk-inspect-summary");
       sum.classList.remove("hidden");
       const sc = ins.staticScan || {};
+      const cr = ins.compatReport || null;
       const authDisplay = $("rpk-up-author") && $("rpk-up-author").value || curNick || "\u5F53\u524D\u8D26\u53F7\u6635\u79F0";
+      const crAdvsHtml = cr && (cr.advisories || []).length ? `<div style="margin-top:8px;display:flex;flex-direction:column;gap:5px;">${cr.advisories.slice(0, 5).map((a) => `<div style="padding:6px 8px;border-radius:8px;font-size:12px;background:${a.severity === "warn" ? "rgba(217,119,6,.1)" : "rgba(128,128,128,.08)"};"><b>${a.severity === "warn" ? "[\u6CE8\u610F]" : "[\u63D0\u793A]"} ${esc(a.title)}</b>\uFF1A${esc(a.detail)}<div style="opacity:.8;">\u5EFA\u8BAE\uFF1A${esc(a.advice)}</div></div>`).join("")}</div>` : "";
       sum.innerHTML = `
       <div style="display:flex;gap:12px;align-items:center;">
         ${ins.iconDataUrl ? `<img src="${ins.iconDataUrl}" style="width:52px;height:52px;border-radius:12px;border:1px solid rgba(128,128,128,.2);flex-shrink:0;" />` : ""}
         <div style="font-size:12.5px;line-height:1.55;min-width:0;">
           <div style="font-size:14px;"><b>${esc(ins.name)}</b> <span style="opacity:.75;">v${esc(ins.versionName)} (${ins.versionCode})</span></div>
           <div>\u5305\u540D\uFF1A<code>${esc(ins.packageName)}</code> \xB7 \u4F5C\u8005\uFF1A<b>${esc(authDisplay)}</b></div>
-          <div>\u5927\u5C0F ${fmtSize(ins.sizeBytes)} \xB7 \u5171 ${ins.fileCount} \u4E2A\u6587\u4EF6 \xB7 \u9759\u6001\u626B\u63CF\uFF1A<b>${esc(sc.riskLevel || "LOW")}</b>${ins.recommendChunkedWrite ? " \xB7 \u5EFA\u8BAE\u624B\u8868\u7AEF\u5206\u7247\u76F4\u5199" : ""}</div>
+          <div>\u5927\u5C0F ${fmtSize(ins.sizeBytes)} \xB7 \u5171 ${ins.fileCount} \u4E2A\u6587\u4EF6 \xB7 \u9759\u6001\u626B\u63CF\uFF1A<b>${esc(sc.riskLevel || "LOW")}</b>${cr ? ` \xB7 \u5065\u5EB7\u8BC4\u7EA7 <b>${esc(cr.healthGrade || "A")}</b> \xB7 OOM \u98CE\u9669 <b>${esc(cr.oomRisk || "LOW")}</b>` : ""}${ins.recommendChunkedWrite ? " \xB7 \u5EFA\u8BAE\u624B\u8868\u7AEF\u5206\u7247\u76F4\u5199" : ""}</div>
           ${ins.existingApp ? `<div style="color:#d97706;">\u63D0\u793A\uFF1A\u8BE5\u5305\u540D\u5DF2\u4E0A\u67B6\uFF0C\u8BF7\u5207\u6362\u5230\u300C\u66F4\u65B0\u5DF2\u6709\u4F5C\u54C1\u300D\u901A\u9053\u53D1\u5E03\u8FED\u4EE3\u7248\u672C\u3002</div>` : ""}
         </div>
-      </div>`;
+      </div>${crAdvsHtml}`;
     });
   }
   function submitRpkUpload() {

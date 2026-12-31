@@ -561,6 +561,7 @@ def register_rpk_routes(app, deps):
                 "permissions": res["permissions"],
                 "features": res["features"],
                 "staticScan": res["staticScan"],
+                "compatReport": res.get("compatReport") or {},
                 "recommendChunkedWrite": res["recommendChunkedWrite"],
                 "largePackageNotice": res["largePackageNotice"],
                 "iconDataUrl": icon_b64,

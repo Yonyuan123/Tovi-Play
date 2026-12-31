@@ -19,6 +19,31 @@ jobs:
         run: pip install -r requirements.txt
       - name: Compile all Python modules
         run: python -m py_compile server/*.py
+      - name: Test RPK static OOM & firmware analyzer
+        run: |
+          python - <<'PY'
+          import io, json, sys, zipfile
+          from PIL import Image
+          sys.path.insert(0, "server")
+          import rpk_engine
+
+          buf = io.BytesIO()
+          with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+              zf.writestr("manifest.json", json.dumps({
+                  "package": "com.ci.testapp", "name": "CI Test", "versionName": "1.0.0",
+                  "versionCode": 1, "minPlatformVersion": 1100, "features": [{"name": "system.fetch"}],
+              }))
+              zf.writestr("app.js", 'const z = $app_require$("@app-module/system.zip"); const fn = () => { setInterval(function(){}, 15); };')
+              ib = io.BytesIO()
+              Image.new("RGBA", (1024, 1024), (255, 0, 0, 255)).save(ib, "PNG")
+              zf.writestr("common/huge.png", ib.getvalue())
+          ok, res = rpk_engine.inspect_rpk_bytes(buf.getvalue())
+          assert ok and res.get("compatReport")
+          codes = {a["code"] for a in res["compatReport"]["advisories"]}
+          for req in ("OVERSIZED_IMAGE_DIM", "UNBOUNDED_INTERVAL", "FAST_INTERVAL_TIMER", "ES6_SYNTAX_RISK", "UNDECLARED_FEATURES", "HIGH_MIN_PLATFORM"):
+              assert req in codes, f"Missing {req}"
+          print("RPK_ANALYZER_CI_OK:", sorted(codes))
+          PY
       - name: Live HTTP smoke test
         run: |
           python - <<'PY'

@@ -6,6 +6,7 @@ All notable changes to **Tovi Play** are documented in this file.
 ## [5.7.9] - 2026-12-31
 
 ### Added / 新增
+- **Enhanced RPK Static OOM & Firmware Analyzer / RPK 静态防 OOM 与固件兼容分析器**: Added automatic detection for oversized image dimensions/RAM budgets, progressive JPEGs, near-200KB JS bundles, unbounded/ultra-fast `setInterval` timers, ES6+ syntax risks, undeclared `@app-module/system.*` features, and per-tier RTOS firmware matrices — surfaced directly in Play Console (V2 & V1) before publishing (`Closes #3`).
 - **Auto System-Language i18n / 自动系统语言适配**: Automatic browser language detection (`zh-CN`, `zh-HK`, `en`, `ja`, `ko`) across Web V2 & V1 storefronts and login flows, plus a self-authored V2 topbar language picker.
 - **Open-Source Integration / 开源入口**: Added official GitHub repository links (`Yonyuan123/Tovi-Play`, GNU AGPL-3.0) to Watch Settings, Watch About, Web V2 Settings, and Web V1 Settings.
 - **OSS Governance & CI / 开源规范与自动化 CI**: Added bilingual docs (`README.md` / `README_CN.md`), Issue/PR templates, `CODE_OF_CONDUCT.md`, and GitHub Actions CI (`py_compile` + live smoke + JS check + RPK build/VM check).

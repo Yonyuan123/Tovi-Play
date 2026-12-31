@@ -463,6 +463,238 @@ def _static_scan_js(rel_path, text):
     return flags, domains
 
 
+# Known RTOS firmware module compatibility notes (informational advisories for creators)
+FIRMWARE_MODULE_NOTES = {
+    "system.zip": "ZIP 解压模块仅较新固件支持，老款 1050 机型建议内置纯 JS 降级方案。",
+    "system.space": "相册分页接口（system.space）在部分老固件返回 202，请做好 fail 回调兜底。",
+    "system.audio": "音频播放模块需控制并发实例数，切页时务必 stop/release 防止音频通道锁死。",
+    "system.media": "媒体/相机接口在低内存机型易触发 OOM，拍照后建议立即压缩并释放临时文件。",
+    "system.file": "文件读写请严格分页并限制单次 readText 长度，避免一次性读取大目录导致手表卡死。",
+}
+
+_APP_MODULE_RE = re.compile(r"@app-module/(system\.[a-zA-Z0-9_]+)")
+_SET_INTERVAL_RE = re.compile(r"\bsetInterval\s*\([^;]{0,160}?,\s*(\d+)\s*\)")
+_ES6_ARROW_OR_ASYNC_RE = re.compile(r"(?:\basync\s+function\b|\bconst\s+[A-Za-z_$][\w$]*\s*=|\blet\s+[A-Za-z_$][\w$]*\s*=|\)\s*=>\s*\{)")
+_IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
+
+
+def _analyze_rpk_compat_and_oom(files_meta, zf, manifest, declared_features, js_texts, unpacked_bytes):
+    """
+    Creator-friendly static OOM prevention & RTOS firmware compatibility analyzer.
+    Non-blocking advisories surfaced in Play Console before publishing.
+    """
+    advisories = []
+    declared_set = set(declared_features or [])
+    imported_modules = set()
+    oversized_images = 0
+    progressive_jpegs = 0
+    total_img_ram_bytes = 0
+    max_img_ram_bytes = 0
+    large_js_files = 0
+    fast_timer_files = 0
+    unbounded_interval_files = 0
+    es6_files = []
+
+    # 1. Image asset OOM & progressive JPEG inspection (header-only Pillow probe)
+    for fm in files_meta:
+        p = fm["path"]
+        pl = p.lower()
+        sz = int(fm.get("size") or 0)
+        if pl.endswith(_IMAGE_EXTS):
+            if sz > 256 * 1024:
+                oversized_images += 1
+                advisories.append({
+                    "severity": "warn",
+                    "code": "LARGE_IMAGE_FILE",
+                    "file": p,
+                    "title": f"单张图片体积偏大 ({sz // 1024} KB)",
+                    "detail": f"资源 {p} 体积超过 256 KB，弱网下发缓慢且解压后易占满手表图形缓存。",
+                    "advice": "建议压缩至 <=240×240 / <=120 KB，优先使用 8-bit PNG 或 Baseline JPEG。",
+                })
+            try:
+                raw_img = zf.read(fm["origName"])
+                with Image.open(io.BytesIO(raw_img)) as im:
+                    w, h = im.size
+                    ram_b = int(w) * int(h) * 4
+                    total_img_ram_bytes += ram_b
+                    if ram_b > max_img_ram_bytes:
+                        max_img_ram_bytes = ram_b
+                    if w > 480 or h > 480 or ram_b > 1024 * 1024:
+                        oversized_images += 1
+                        advisories.append({
+                            "severity": "warn",
+                            "code": "OVERSIZED_IMAGE_DIM",
+                            "file": p,
+                            "title": f"超高分辨率图片 OOM 风险 ({w}×{h})",
+                            "detail": f"{p} 解码后显存占用约 {ram_b // 1024} KB，超出手表屏幕分辨率易触发看门狗重启。",
+                            "advice": "建议将表端贴图缩放至 <=360×360（常规图标 <=96×96）。",
+                        })
+                    if (im.format or "").upper() == "JPEG" and im.info.get("progressive"):
+                        progressive_jpegs += 1
+                        advisories.append({
+                            "severity": "warn",
+                            "code": "PROGRESSIVE_JPEG",
+                            "file": p,
+                            "title": "检测到渐进式 JPEG",
+                            "detail": f"{p} 为 Progressive JPEG，部分 RTOS 硬件解码器会黑屏或花屏。",
+                            "advice": "请重新导出为标准 Baseline JPEG（progressive=False）或 PNG。",
+                        })
+            except Exception:
+                pass
+        elif pl.endswith(".js") and sz > 180 * 1024:
+            large_js_files += 1
+            advisories.append({
+                "severity": "warn",
+                "code": "LARGE_JS_BUNDLE",
+                "file": p,
+                "title": f"单个 JS 文件接近 200 KB 上限 ({sz // 1024} KB)",
+                "detail": f"{p} 体积偏大，低内存手表加载页面时可能卡顿或超限失败。",
+                "advice": "建议使用 esbuild 压缩并拆分公共模块，将单文件控制在 160 KB 以内。",
+            })
+
+    if total_img_ram_bytes > 6 * 1024 * 1024:
+        advisories.append({
+            "severity": "warn",
+            "code": "HIGH_IMAGE_RAM_BUDGET",
+            "file": "(assets)",
+            "title": f"整包图片解码内存预算偏高 ({total_img_ram_bytes // (1024 * 1024)} MB)",
+            "detail": "若多张大图同时挂载到页面 DOM，极易在 240×240 低内存机型上引发 OOM 闪退。",
+            "advice": "请结合分页/懒加载渲染图片，避免一次性渲染过多大图节点。",
+        })
+
+    # 2. JS timer leaks, ES6 syntax risk, and undeclared @app-module features
+    for rel_p, txt in js_texts:
+        for m in _APP_MODULE_RE.finditer(txt):
+            imported_modules.add(m.group(1))
+        has_interval = "setInterval(" in txt or "setInterval (" in txt
+        has_clear = "clearInterval" in txt
+        if has_interval and not has_clear:
+            unbounded_interval_files += 1
+            advisories.append({
+                "severity": "warn",
+                "code": "UNBOUNDED_INTERVAL",
+                "file": rel_p,
+                "title": "定时器未配对清理 (setInterval)",
+                "detail": f"{rel_p} 调用了 setInterval 但同文件未检测到 clearInterval，退出页面后可能持续泄漏内存与电量。",
+                "advice": "请在 onHide / onDestroy 生命周期中统一 clearInterval 清理定时器。",
+            })
+        for tm in _SET_INTERVAL_RE.finditer(txt):
+            try:
+                ms = int(tm.group(1))
+                if 0 < ms < 50:
+                    fast_timer_files += 1
+                    advisories.append({
+                        "severity": "warn",
+                        "code": "FAST_INTERVAL_TIMER",
+                        "file": rel_p,
+                        "title": f"高频定时器卡顿风险 ({ms}ms)",
+                        "detail": f"{rel_p} 设置了 {ms}ms 高频 setInterval，低主频手表易造成界面掉帧或看门狗重启。",
+                        "advice": "建议将轮询间隔调整至 >=100ms（后台状态轮询建议 >=2000ms）。",
+                    })
+                    break
+            except Exception:
+                pass
+        if _ES6_ARROW_OR_ASYNC_RE.search(txt):
+            es6_files.append(rel_p)
+
+    if es6_files:
+        sample = ", ".join(es6_files[:3]) + (" 等" if len(es6_files) > 3 else "")
+        advisories.append({
+            "severity": "warn",
+            "code": "ES6_SYNTAX_RISK",
+            "file": es6_files[0],
+            "title": f"检测到疑似 ES6+ 语法 ({len(es6_files)} 个文件)",
+            "detail": f"{sample} 含有 const/let/箭头函数或 async 语法，老款 RTOS 快应用引擎仅支持 ES5，真机可能直接白屏。",
+            "advice": "请使用 esbuild / babel 降级编译为 ES5 后再打包发布。",
+        })
+
+    # 3. Manifest features vs JS @app-module cross-check
+    undeclared = sorted(m for m in imported_modules if m not in declared_set and m != "system.router")
+    if undeclared:
+        advisories.append({
+            "severity": "warn",
+            "code": "UNDECLARED_FEATURES",
+            "file": "manifest.json",
+            "title": f"manifest.json 缺少 {len(undeclared)} 项模块声明",
+            "detail": f"代码引用了 {', '.join(undeclared[:5])}，但未在 manifest.json 的 features 字段声明。",
+            "advice": "请在 manifest.json 的 features 数组中补齐对应模块名，否则部分固件会拒绝调用。",
+        })
+
+    # 4. Firmware generation compatibility notes
+    min_plat = 1050
+    try:
+        min_plat = int(manifest.get("minPlatformVersion") or 1050)
+    except Exception:
+        min_plat = 1050
+    if min_plat > 1050:
+        advisories.append({
+            "severity": "info",
+            "code": "HIGH_MIN_PLATFORM",
+            "file": "manifest.json",
+            "title": f"minPlatformVersion={min_plat} 高于基础兼容线 (1050)",
+            "detail": "部分老款 1050 平台手表系统安装器会直接拒绝安装该版本。",
+            "advice": "如未依赖新平台独占特性，建议保持 minPlatformVersion 为 1050。",
+        })
+
+    for mod_name in sorted(imported_modules | declared_set):
+        if mod_name in FIRMWARE_MODULE_NOTES:
+            advisories.append({
+                "severity": "info",
+                "code": "FIRMWARE_MODULE_NOTE",
+                "file": "manifest.json",
+                "title": f"固件模块提示：{mod_name}",
+                "detail": FIRMWARE_MODULE_NOTES[mod_name],
+                "advice": "建议在多机型真机上实测并做好错误回调降级。",
+            })
+
+    warn_cnt = sum(1 for a in advisories if a.get("severity") == "warn")
+    info_cnt = sum(1 for a in advisories if a.get("severity") == "info")
+    oom_score = (
+        oversized_images * 25
+        + (20 if total_img_ram_bytes > 6 * 1024 * 1024 else 0)
+        + large_js_files * 20
+        + fast_timer_files * 20
+        + unbounded_interval_files * 10
+        + (15 if unpacked_bytes > 8 * 1024 * 1024 else 0)
+    )
+    oom_risk = "HIGH" if oom_score >= 50 else ("MEDIUM" if oom_score >= 20 else "LOW")
+    health_grade = "A" if warn_cnt == 0 else ("B" if warn_cnt <= 2 else "C")
+
+    firmware_matrix = [
+        {
+            "tier": "基础 1050 机型 (240×240)",
+            "status": "risk" if (min_plat > 1050 or bool(es6_files) or oom_risk == "HIGH") else ("caution" if warn_cnt > 0 else "ok"),
+            "note": "ES6 语法或高平台版本可能不兼容" if (min_plat > 1050 or es6_files) else ("建议关注内存占用" if oom_risk != "LOW" else "静态指标兼容良好"),
+        },
+        {
+            "tier": "主流方屏机型 (240×285)",
+            "status": "caution" if (oom_risk == "HIGH" or bool(undeclared) or progressive_jpegs > 0) else "ok",
+            "note": "存在未声明模块或渐进式图" if (undeclared or progressive_jpegs) else ("高内存占用风险" if oom_risk == "HIGH" else "兼容良好"),
+        },
+        {
+            "tier": "大屏高配机型 (240×320 / 240×360)",
+            "status": "caution" if (bool(undeclared) or progressive_jpegs > 0) else "ok",
+            "note": "请补齐 manifest 模块声明" if undeclared else "兼容良好",
+        },
+    ]
+
+    return {
+        "healthGrade": health_grade,
+        "oomRisk": oom_risk,
+        "oomScore": min(100, oom_score),
+        "warnCount": warn_cnt,
+        "infoCount": info_cnt,
+        "maxImageRamKb": max_img_ram_bytes // 1024,
+        "totalImageRamKb": total_img_ram_bytes // 1024,
+        "oversizedImageCount": oversized_images,
+        "largeJsCount": large_js_files,
+        "undeclaredFeatures": undeclared,
+        "importedModules": sorted(imported_modules),
+        "firmwareMatrix": firmware_matrix,
+        "advisories": advisories[:16],
+    }
+
+
 def inspect_rpk_bytes(raw_bytes):
     """
     Validate and inspect an uploaded .rpk (or .zip containing a single .rpk).
@@ -590,6 +822,7 @@ def inspect_rpk_bytes(raw_bytes):
         js_total_bytes = 0
         code_samples = []
         file_hashes = {}
+        js_texts = []
 
         for fm in files_meta:
             p = fm["path"]
@@ -599,6 +832,7 @@ def inspect_rpk_bytes(raw_bytes):
                 txt = raw_f.decode("utf-8", errors="replace")
                 if p.lower().endswith(".js"):
                     js_total_bytes += len(raw_f)
+                    js_texts.append((p, txt))
                     fl, doms = _static_scan_js(p, txt)
                     scan_flags.extend(fl)
                     all_domains.update(doms)
@@ -609,6 +843,8 @@ def inspect_rpk_bytes(raw_bytes):
                             "head": txt[:900],
                             "tail": txt[-400:] if len(txt) > 1200 else "",
                         })
+
+        compat_report = _analyze_rpk_compat_and_oom(files_meta, zf, manifest, features, js_texts, total_unpacked)
 
         high_cnt = sum(1 for f in scan_flags if f.get("severity") == "HIGH")
         med_cnt = sum(1 for f in scan_flags if f.get("severity") == "MEDIUM")
@@ -642,6 +878,7 @@ def inspect_rpk_bytes(raw_bytes):
                 "domains": sorted(all_domains)[:40],
                 "jsBytes": js_total_bytes,
             },
+            "compatReport": compat_report,
             "codeSamples": code_samples,
             "recommendChunkedWrite": len(effective_bytes) > WARN_CHUNKED_BYTES,
             "largePackageNotice": len(effective_bytes) > WARN_LARGE_BYTES,
