@@ -256,7 +256,38 @@ _OVR_MEM = {}  # (lang, hash) -> dst
 _OVR_LOADED_PATH = ""
 _MAX_LRU = 30000
 _RATE_BUCKETS = {}
-_METRICS = {"hits": 0, "misses": 0, "overrideHits": 0, "llmCalls": 0, "bgQueued": 0, "bgDone": 0}
+_METRICS = {"hits": 0, "misses": 0, "overrideHits": 0, "templateHits": 0, "coalescedHits": 0, "llmCalls": 0, "bgQueued": 0, "bgDone": 0}
+
+_INFLIGHT_FUTURES = {}  # (lang, norm_key) -> asyncio.Future
+_DYN_TOKEN_RE = re.compile(r"\d{4}-\d{1,2}-\d{1,2}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?|v?\d+\.\d+(?:\.\d+)*|\d+(?:\.\d+)?%?")
+
+def _extract_num_template(text):
+    """For short UI strings containing dynamic counters/dates/versions, replace dynamic tokens with ⟪0⟫, ⟪1⟫
+    so '共 12 条评论' and '共 98 条评论' share ONE single cached LLM translation!"""
+    s = str(text or "")
+    if len(s) > 120 or "\n" in s:
+        return None, None
+    slots = []
+    def _rep(m):
+        idx = len(slots)
+        if idx >= 4:
+            return m.group(0)
+        slots.append(m.group(0))
+        return f"⟪{idx}⟫"
+    tpl = _DYN_TOKEN_RE.sub(_rep, s)
+    if not slots or tpl == s or not re.search(r"[\u4e00-\u9fff]", tpl):
+        return None, None
+    return tpl, slots
+
+
+def _restore_num_template(translated_tpl, slots):
+    out = str(translated_tpl or "")
+    for i, tok in enumerate(slots):
+        ph = f"⟪{i}⟫"
+        if ph not in out:
+            return None
+        out = out.replace(ph, tok, 1)
+    return out
 
 _BG_QUEUE = None
 _BG_WORKER_TASK = None
@@ -280,11 +311,11 @@ def normalize_lang(raw):
     if not s:
         return "zh-CN"
     low = s.lower().replace("_", "-")
-    if low in ("zh", "zh-cn", "zh-hans", "zh-sg"):
+    if low in ("zh", "zh-cn", "zh-sg") or low.startswith("zh-hans"):
         return "zh-CN"
-    if low in ("zh-tw", "zh-hant-tw"):
+    if low in ("zh-tw", "zh-hant-tw") or low.startswith("zh-tw-"):
         return "zh-TW"
-    if low in ("zh-hk", "zh-mo", "zh-hant", "zh-hant-hk"):
+    if low in ("zh-hk", "zh-mo", "zh-hant") or low.startswith("zh-hant"):
         return "zh-HK"
     for code in SUPPORTED_LANGS:
         if low == code.lower() or low.startswith(code.lower() + "-"):
@@ -521,7 +552,7 @@ _TRANSLATE_SYS_PROMPT = (
     "1. Produce natural, idiomatic, human-sounding localization (never robotic or overly literal).\n"
     "2. TERMINOLOGY LOCK — NEVER translate or alter these brand/technical tokens: 'Tovi Play', 'NovaStore', 'RPK', 'DIY', "
     "'Credit', 'RTOS', 'SFON', 'PNG', 'JPG', 'ZIP', '2FA', 'TOTP', 'GitHub', 'AGPL-3.0', package IDs (e.g. com.xxx.yyy), "
-    "version numbers, file paths, code blocks, 8-character watch tokens, URLs, or emojis.\n"
+    "version numbers, file paths, code blocks, 8-character watch tokens, URLs, placeholders like ⟪0⟫ / ⟪1⟫, or emojis.\n"
     "3. Translate EVERY Chinese phrase in UI buttons, headings, descriptions, changelogs, legal clauses, comments, and error messages "
     "so ZERO Simplified Chinese characters remain (unless target is Traditional Chinese).\n"
     "4. Keep concise button/tab labels short so UI layouts stay clean.\n"
@@ -692,30 +723,81 @@ async def translate_batch(storage_dir, lang, texts, client_ip="local", budget_se
             result[s] = to_traditional_chinese(s, variant=lang)
         return result
 
-    # Per-IP soft rate guard (240 uncached batches / minute)
+    # Template deduplication for short dynamic-counter/date/version strings (e.g. "共 128 条评论" -> "共 ⟪0⟫ 条评论")
+    # Reuses ONE cached LLM translation across infinite counter/date variations!
+    tpl_map = {}  # orig -> (tpl, slots)
+    tpl_needed = []
+    still_raw = []
+    for s in missing:
+        tpl, slots = _extract_num_template(s)
+        if tpl and slots:
+            tpl_map[s] = (tpl, slots)
+            tpl_needed.append(tpl)
+        else:
+            still_raw.append(s)
+    if tpl_needed:
+        tpl_found, _ = _lookup_many(storage_dir, lang, list(dict.fromkeys(tpl_needed)))
+        new_missing = []
+        for s in missing:
+            if s in tpl_map:
+                tpl, slots = tpl_map[s]
+                tr_t = tpl_found.get(tpl)
+                if tr_t:
+                    restored = _restore_num_template(tr_t, slots)
+                    if restored:
+                        result[s] = restored
+                        _METRICS["templateHits"] += 1
+                        continue
+            new_missing.append(s)
+        missing = new_missing
+        if not missing:
+            return result
+
+    # Per-IP soft rate guard (tighter 45 uncached batches/min for anonymous/web IPs to protect AI balance; cache hits remain unlimited!)
     if client_ip not in ("bg_worker", "prewarm", "middleware"):
         now = time.time()
         bucket = _RATE_BUCKETS.get(client_ip) or []
         bucket = [ts for ts in bucket if now - ts < 60.0]
-        if len(bucket) >= 240:
+        ip_limit = 60 if str(client_ip).startswith("auth:") else 45
+        if len(bucket) >= ip_limit:
             for s in missing:
                 result[s] = s
             return result
         bucket.append(now)
         _RATE_BUCKETS[client_ip] = bucket
 
-    # If budget-constrained (middleware), cap inline translation to first 18 items and offload the rest
-    inline_missing = missing
-    overflow_missing = []
-    if budget_sec is not None and len(missing) > 18:
-        inline_missing = missing[:18]
-        overflow_missing = missing[18:]
-        enqueue_background_translate(storage_dir, lang, overflow_missing)
+    # Singleflight coalescing: wait on identical in-flight LLM translations instead of double-billing!
+    loop = asyncio.get_running_loop()
+    wait_futs = {}  # orig -> Future
+    own_futs = {}   # canonical_text -> Future
+    to_translate_canon = []  # canonical strings (either tpl or orig)
+    orig_to_canon = {}
+    for s in missing:
+        canon = tpl_map[s][0] if s in tpl_map else s
+        orig_to_canon[s] = canon
+        ik = (lang, canon)
+        existing_fut = _INFLIGHT_FUTURES.get(ik)
+        if existing_fut is not None and not existing_fut.done():
+            wait_futs[s] = existing_fut
+            _METRICS["coalescedHits"] += 1
+        elif canon not in own_futs:
+            f = loop.create_future()
+            _INFLIGHT_FUTURES[ik] = f
+            own_futs[canon] = f
+            to_translate_canon.append(canon)
+
+    # If budget-constrained (middleware), cap inline translation to first 18 canonical items and offload the rest
+    inline_canon = to_translate_canon
+    overflow_canon = []
+    if budget_sec is not None and len(to_translate_canon) > 18:
+        inline_canon = to_translate_canon[:18]
+        overflow_canon = to_translate_canon[18:]
+        enqueue_background_translate(storage_dir, lang, overflow_canon)
 
     chunks = []
     cur_ch = []
     cur_chars = 0
-    for s in inline_missing:
+    for s in inline_canon:
         if cur_ch and (len(cur_ch) >= 16 or cur_chars + len(s) > 900):
             chunks.append(cur_ch)
             cur_ch = []
@@ -733,55 +815,84 @@ async def translate_batch(storage_dir, lang, texts, client_ip="local", budget_se
             return await _translate_llm_chunk(lang, ch, timeout_sec=chunk_timeout)
 
     async def _exec_all():
-        return await asyncio.gather(*[_run_chunk(ch) for ch in chunks], return_exceptions=True)
-
-    if budget_sec is not None:
-        try:
-            translated_chunks = await asyncio.wait_for(_exec_all(), timeout=float(budget_sec))
-        except asyncio.TimeoutError:
-            enqueue_background_translate(storage_dir, lang, inline_missing)
-            for s in missing:
-                result.setdefault(s, s)
-            return result
-    else:
-        translated_chunks = await _exec_all()
+        tasks = [_run_chunk(ch) for ch in chunks]
+        if wait_futs:
+            tasks.append(asyncio.gather(*wait_futs.values(), return_exceptions=True))
+        return await asyncio.gather(*tasks, return_exceptions=True)
 
     new_pairs = {}
-    still_missing = []
-    for ch, res_map in zip(chunks, translated_chunks):
-        if isinstance(res_map, dict):
-            for src in ch:
-                dst = res_map.get(src)
-                if dst:
-                    result[src] = dst
-                    new_pairs[src] = dst
-                else:
-                    still_missing.append(src)
+    canon_results = {}
+    try:
+        if chunks or wait_futs:
+            if budget_sec is not None:
+                try:
+                    all_res = await asyncio.wait_for(_exec_all(), timeout=float(budget_sec))
+                except asyncio.TimeoutError:
+                    if inline_canon:
+                        enqueue_background_translate(storage_dir, lang, inline_canon)
+                    all_res = []
+            else:
+                all_res = await _exec_all()
         else:
-            still_missing.extend(ch)
+            all_res = []
 
-    if still_missing and allow_retry and budget_sec is None:
-        retry_chunks = [still_missing[i:i + 8] for i in range(0, len(still_missing), 8)]
-        retry_res = await asyncio.gather(*[_run_chunk(ch) for ch in retry_chunks], return_exceptions=True)
-        for ch, rmap in zip(retry_chunks, retry_res):
-            for src in ch:
-                dst = rmap.get(src) if isinstance(rmap, dict) else None
-                if dst:
-                    result[src] = dst
-                    new_pairs[src] = dst
-                else:
-                    result.setdefault(src, src)
-    else:
-        if still_missing and budget_sec is not None:
+        translated_chunks = all_res[:len(chunks)] if all_res else []
+        still_missing = []
+        for ch, res_map in zip(chunks, translated_chunks):
+            if isinstance(res_map, dict):
+                for src in ch:
+                    dst = res_map.get(src)
+                    if dst:
+                        canon_results[src] = dst
+                        new_pairs[src] = dst
+                    else:
+                        still_missing.append(src)
+            else:
+                still_missing.extend(ch)
+
+        if still_missing and allow_retry and budget_sec is None:
+            retry_chunks = [still_missing[i:i + 8] for i in range(0, len(still_missing), 8)]
+            retry_res = await asyncio.gather(*[_run_chunk(ch) for ch in retry_chunks], return_exceptions=True)
+            for ch, rmap in zip(retry_chunks, retry_res):
+                for src in ch:
+                    dst = rmap.get(src) if isinstance(rmap, dict) else None
+                    if dst:
+                        canon_results[src] = dst
+                        new_pairs[src] = dst
+        elif still_missing and budget_sec is not None:
             enqueue_background_translate(storage_dir, lang, still_missing)
-        for src in still_missing:
-            result.setdefault(src, src)
 
-    for src in overflow_missing:
-        result.setdefault(src, src)
+        if new_pairs:
+            _store_many(storage_dir, lang, new_pairs, source="llm")
 
-    if new_pairs:
-        _store_many(storage_dir, lang, new_pairs, source="llm")
+        # Resolve own singleflight futures so waiting coroutines immediately get results
+        for canon, fut in own_futs.items():
+            if not fut.done():
+                fut.set_result(canon_results.get(canon, ""))
+            _INFLIGHT_FUTURES.pop((lang, canon), None)
+
+        # Collect outputs for both own and coalesced items
+        for s in missing:
+            canon = orig_to_canon[s]
+            tr_c = canon_results.get(canon)
+            if not tr_c and s in wait_futs and wait_futs[s].done() and not wait_futs[s].cancelled():
+                try:
+                    tr_c = wait_futs[s].result()
+                except Exception:
+                    tr_c = ""
+            if tr_c:
+                if s in tpl_map:
+                    restored = _restore_num_template(tr_c, tpl_map[s][1])
+                    result[s] = restored if restored else s
+                else:
+                    result[s] = tr_c
+            else:
+                result.setdefault(s, s)
+    finally:
+        for canon, fut in own_futs.items():
+            if not fut.done():
+                fut.set_result("")
+            _INFLIGHT_FUTURES.pop((lang, canon), None)
 
     return result
 

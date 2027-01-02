@@ -7,6 +7,7 @@
   "use strict";
 
   const LS_LANG = "tovi_lang_v6";
+  const LS_MANUAL = "tovi_lang_manual_v6";
   const LS_LANG_OLD = "tovi_lang_v5";
   const LS_SHOW_ORIG = "tovi_lang_show_orig_v5";
   const LS_TR_CACHE = "tovi_i18n_tr_cache_v60";
@@ -143,9 +144,10 @@
   const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "CODE", "PRE", "TEXTAREA", "SVG", "NOSCRIPT", "CANVAS"]);
   const AUTHOR_CLASS_RE = /\b(author-name|v2-author-name|cmt-author|pub-author|work-author-raw|adm-raw-val)\b/;
   const ATTR_LIST = ["label", "placeholder", "title", "aria-label", "helper", "data-tip", "alt"];
-  const MAX_LOCAL_CACHE = 1200;
+  const MAX_LOCAL_CACHE = 2400;
 
   let curLang = "zh-CN";
+  let isManualLang = false;
   let showOriginal = false;
   let trCache = {};
   let serverPacks = {}; // lang -> { src: dst } (includes Admin manual overrides, takes top precedence!)
@@ -166,9 +168,10 @@
   function normalizeLangCode(raw) {
     const s = String(raw || "").trim().toLowerCase().replace(/_/g, "-");
     if (!s) return "";
-    if (s === "zh" || s === "zh-cn" || s === "zh-hans" || s === "zh-sg") return "zh-CN";
-    if (s === "zh-tw" || s === "zh-hant-tw") return "zh-TW";
-    if (s === "zh-hk" || s === "zh-mo" || s === "zh-hant" || s === "zh-hant-hk") return "zh-HK";
+    // Full BCP-47 Chinese tags including Apple Safari iOS/macOS (zh-Hans-CN, zh-Hant-TW, zh-Hant-HK, zh-Hant-MO)
+    if (s === "zh" || s === "zh-cn" || s === "zh-sg" || s.indexOf("zh-hans") === 0) return "zh-CN";
+    if (s === "zh-tw" || s === "zh-hant-tw" || s.indexOf("zh-tw-") === 0) return "zh-TW";
+    if (s === "zh-hk" || s === "zh-mo" || s === "zh-hant" || s.indexOf("zh-hant") === 0) return "zh-HK";
     for (let i = 0; i < LANGS.length; i++) {
       const lc = LANGS[i].code.toLowerCase();
       if (s === lc || s.indexOf(lc + "-") === 0) return LANGS[i].code;
@@ -176,12 +179,25 @@
     return "";
   }
 
-  function detectSystemLang() {
+  function extractUrlLangParam() {
     try {
       const qs = new URLSearchParams(window.location.search).get("lang");
-      const normQs = normalizeLangCode(qs);
-      if (normQs) return normQs;
+      const nq = normalizeLangCode(qs);
+      if (nq) return nq;
+      const hash = String(window.location.hash || "");
+      const qIdx = hash.indexOf("?");
+      if (qIdx >= 0) {
+        const hq = new URLSearchParams(hash.slice(qIdx + 1)).get("lang");
+        const nh = normalizeLangCode(hq);
+        if (nh) return nh;
+      }
     } catch (_) {}
+    return "";
+  }
+
+  function detectSystemLang() {
+    const urlLang = extractUrlLangParam();
+    if (urlLang) return urlLang;
     const prefs = (Array.isArray(navigator.languages) && navigator.languages.length)
       ? navigator.languages
       : [navigator.language || navigator.userLanguage || "zh-CN"];
@@ -194,22 +210,27 @@
 
   (function hydrateBootState() {
     try {
-      const qs = new URLSearchParams(window.location.search).get("lang");
-      const saved = normalizeLangCode(safeLsGet(LS_LANG) || safeLsGet(LS_LANG_OLD));
-      if (qs && normalizeLangCode(qs)) {
-        curLang = normalizeLangCode(qs);
-      } else if (saved) {
+      const urlLang = extractUrlLangParam();
+      const manualFlag = safeLsGet(LS_MANUAL) === "1";
+      const saved = normalizeLangCode(safeLsGet(LS_LANG));
+      if (urlLang) {
+        curLang = urlLang;
+        isManualLang = false;
+      } else if (manualFlag && saved) {
         curLang = saved;
+        isManualLang = true;
       } else {
+        // Always auto-detect live OS/browser system language from ANY entry route unless user explicitly chose otherwise
         curLang = detectSystemLang();
+        isManualLang = false;
       }
       showOriginal = safeLsGet(LS_SHOW_ORIG) === "1";
+      document.documentElement.lang = curLang;
       const rawCache = safeLsGet(LS_TR_CACHE);
       if (rawCache) {
         const parsed = JSON.parse(rawCache);
         if (parsed && typeof parsed === "object") trCache = parsed;
       }
-      // Clean up legacy oversized 4000-entry cache key to free localStorage quota
       try { localStorage.removeItem("tovi_i18n_tr_cache_v54"); } catch (_) {}
     } catch (_) {}
   })();
@@ -542,6 +563,10 @@
         origBtn.textContent = showOriginal ? t("恢复译文") : t("显示原文");
       }
     });
+    document.querySelectorAll(".tovi-lang-auto-opt").forEach((el) => {
+      el.classList.toggle("active", !isManualLang);
+      el.style.background = !isManualLang ? "var(--bg-subtle,rgba(16,185,129,.12))" : "transparent";
+    });
     document.querySelectorAll(".tovi-lang-opt").forEach((el) => {
       const active = el.dataset.lang === curLang;
       el.classList.toggle("active", active);
@@ -552,21 +577,30 @@
     document.documentElement.lang = curLang;
   }
 
-  function setLang(code) {
+  function setLang(code, opts) {
+    const manual = !(opts && opts.manual === false);
     const norm = normalizeLangCode(code);
     if (!norm) return;
     curLang = norm;
+    isManualLang = manual;
     showOriginal = false;
     pendingQueue.clear();
     failCounts = {};
     safeLsSet(LS_LANG, norm);
+    safeLsSet(LS_MANUAL, manual ? "1" : "0");
     safeLsSet(LS_SHOW_ORIG, "0");
     updateControlsUi();
     hydrateServerPack(norm);
     requestAnimationFrame(() => scanVisibleDom(norm === "zh-CN"));
     try {
-      window.dispatchEvent(new CustomEvent("tovi:langchange", { detail: { lang: norm, showOriginal: false } }));
+      window.dispatchEvent(new CustomEvent("tovi:langchange", { detail: { lang: norm, showOriginal: false, manual } }));
     } catch (_) {}
+  }
+
+  function followSystemLang() {
+    safeLsSet(LS_MANUAL, "0");
+    const sys = detectSystemLang();
+    setLang(sys, { manual: false });
   }
 
   function toggleOriginal() {
@@ -613,7 +647,12 @@
         <span class="tovi-lang-cur-flag" style="display:inline-flex;align-items:center;">${getFlagSvg(cur.code)}</span>
         <span class="tovi-lang-cur-short">${cur.short}</span>
       </button>
-      <div class="tovi-lang-popmenu" role="menu" style="display:none;position:absolute;top:calc(100% + 8px);right:0;min-width:196px;max-height:72vh;overflow-y:auto;padding:6px;border-radius:14px;background:var(--bg-surface,#ffffff);color:var(--ink-primary,#111827);border:1px solid var(--border,rgba(0,0,0,.1));box-shadow:0 14px 36px rgba(0,0,0,.18);z-index:9500;flex-direction:column;gap:2px;">
+      <div class="tovi-lang-popmenu" role="menu" style="display:none;position:absolute;top:calc(100% + 8px);right:0;min-width:206px;max-height:72vh;overflow-y:auto;padding:6px;border-radius:14px;background:var(--bg-surface,#ffffff);color:var(--ink-primary,#111827);border:1px solid var(--border,rgba(0,0,0,.1));box-shadow:0 14px 36px rgba(0,0,0,.18);z-index:9500;flex-direction:column;gap:2px;">
+        <button type="button" role="menuitem" class="tovi-lang-auto-opt ${!isManualLang ? "active" : ""}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:7px 10px;border:0;border-radius:9px;background:${!isManualLang ? "var(--bg-subtle,rgba(16,185,129,.12))" : "transparent"};color:var(--ink-primary,inherit);font-size:12px;font-weight:700;cursor:pointer;text-align:left;white-space:nowrap;">
+          <span style="display:inline-flex;align-items:center;gap:8px;">${getFlagSvg(detectSystemLang())}<span>跟随系统语言</span></span>
+          <span style="font-size:10px;opacity:.6;font-weight:700;">AUTO</span>
+        </button>
+        <div style="height:1px;margin:4px 6px;background:var(--border,rgba(128,128,128,.18));"></div>
         <div style="padding:4px 8px 3px;font-size:10.5px;font-weight:700;opacity:.55;letter-spacing:.04em;">CORE · 核心语种</div>
         ${coreLangs.map(optHtml).join("")}
         <div style="height:1px;margin:4px 6px;background:var(--border,rgba(128,128,128,.18));"></div>
@@ -643,10 +682,17 @@
     document.addEventListener("click", (e) => {
       if (!wrap.contains(e.target)) closeMenu();
     });
+    const autoOpt = wrap.querySelector(".tovi-lang-auto-opt");
+    if (autoOpt) {
+      autoOpt.addEventListener("click", () => {
+        closeMenu();
+        followSystemLang();
+      });
+    }
     wrap.querySelectorAll(".tovi-lang-opt").forEach((item) => {
       item.addEventListener("click", () => {
         closeMenu();
-        setLang(item.dataset.lang);
+        setLang(item.dataset.lang, { manual: true });
       });
     });
     return wrap;
@@ -702,9 +748,20 @@
       scheduleScan(150);
     }, { passive: true });
     window.addEventListener("hashchange", () => {
+      const hl = extractUrlLangParam();
+      if (hl && hl !== curLang) {
+        setLang(hl, { manual: false });
+        return;
+      }
       if (curLang === "zh-CN" || showOriginal) return;
       scheduleScan(100);
       setTimeout(() => scheduleScan(240), 480);
+    });
+    window.addEventListener("languagechange", () => {
+      if (!isManualLang) {
+        const nextSys = detectSystemLang();
+        if (nextSys && nextSys !== curLang) setLang(nextSys, { manual: false });
+      }
     });
   }
 
@@ -725,6 +782,8 @@
     getLang: () => curLang,
     getRequestLang,
     setLang,
+    followSystemLang,
+    isAutoLang: () => !isManualLang,
     toggleOriginal,
     isShowingOriginal: () => showOriginal,
     t,

@@ -830,36 +830,68 @@
 
   function enforceAuthGate(msg) {
     state.guestSandbox = false;
+    state.forceLoginGate = true;
     syncShellVisibility();
     if (msg) snack(msg);
+  }
+
+  function ensureV1GuestBanner() {
+    let bar = document.getElementById("v1-guest-preview-bar");
+    const mainEl = document.querySelector(".tovi-main") || $("app-shell");
+    if (!bar && mainEl) {
+      bar = document.createElement("div");
+      bar.id = "v1-guest-preview-bar";
+      bar.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;margin:0 0 12px;border-radius:14px;background:rgba(216,67,38,.08);border:1px solid rgba(216,67,38,.22);font-size:13px;";
+      bar.innerHTML = `<div style="min-width:0;line-height:1.45;"><b>访客预览模式</b> · 当前仅可浏览与下载公开作品；推送至手表、评论、点赞、上传与 AI 助手需登录解锁。</div><mdui-button id="v1-guest-bar-login" variant="filled" size="small">绑定 / 登录手表</mdui-button>`;
+      mainEl.insertBefore(bar, mainEl.firstChild);
+      const lb = bar.querySelector("#v1-guest-bar-login");
+      if (lb) lb.addEventListener("click", () => enforceAuthGate());
+    }
+    return bar;
   }
 
   function syncShellVisibility() {
     const hasWatch = isAuthenticated();
     const guestSb = !hasWatch && state.guestSandbox;
-    $("bind-gate").classList.toggle("hidden", hasWatch || guestSb);
+    const guestPreview = !hasWatch && !guestSb && !state.forceLoginGate;
+    $("bind-gate").classList.toggle("hidden", hasWatch || guestSb || guestPreview);
     const shell = $("app-shell");
-    shell.classList.toggle("hidden", !hasWatch && !guestSb);
+    shell.classList.toggle("hidden", !hasWatch && !guestSb && !guestPreview);
     if (guestSb) shell.setAttribute("data-guest-sandbox", "1");
     else shell.removeAttribute("data-guest-sandbox");
+    if (guestPreview) shell.setAttribute("data-guest-preview", "1");
+    else shell.removeAttribute("data-guest-preview");
     if ($("sb-guest-banner")) $("sb-guest-banner").classList.toggle("hidden", !guestSb);
-    if ($("nav-rail")) $("nav-rail").classList.toggle("hidden", !hasWatch || guestSb);
-    if ($("nav-bar")) $("nav-bar").classList.toggle("hidden", !hasWatch || guestSb);
+    const gbar = ensureV1GuestBanner();
+    if (gbar) gbar.style.display = guestPreview ? "flex" : "none";
+    if ($("nav-rail")) $("nav-rail").classList.toggle("hidden", (!hasWatch && !guestPreview) || guestSb);
+    if ($("nav-bar")) $("nav-bar").classList.toggle("hidden", (!hasWatch && !guestPreview) || guestSb);
     const topChannel = document.querySelector(".topbar-channel");
-    if (topChannel) topChannel.classList.toggle("hidden", !hasWatch);
+    if (topChannel) topChannel.classList.toggle("hidden", !hasWatch && !guestPreview);
     $("active-watch-chip").classList.toggle("hidden", !hasWatch);
-    $("top-bind-btn").classList.toggle("hidden", !hasWatch);
+    $("top-bind-btn").classList.toggle("hidden", !hasWatch && !guestPreview);
+    const bindTxt = $("top-bind-btn") && $("top-bind-btn").querySelector(".top-bind-txt");
+    if (bindTxt) bindTxt.textContent = hasWatch ? "加手表" : "登录手表";
     if ($("top-credit-btn")) $("top-credit-btn").classList.toggle("hidden", !hasWatch);
     if ($("top-profile-btn")) $("top-profile-btn").classList.toggle("hidden", !hasWatch);
     if ($("top-settings-btn")) $("top-settings-btn").classList.toggle("hidden", !hasWatch);
     if (!hasWatch) {
-      document.querySelectorAll(".view-pane").forEach((el) => {
-        el.classList.toggle("hidden", !(guestSb && el.id === "view-sandbox"));
-      });
-      if (guestSb) state.view = "sandbox";
+      if (guestSb) {
+        document.querySelectorAll(".view-pane").forEach((el) => {
+          el.classList.toggle("hidden", el.id !== "view-sandbox");
+        });
+        state.view = "sandbox";
+      } else if (guestPreview) {
+        const allowGuestViews = ["lobby", "rank", "author", "sandbox"];
+        if (!allowGuestViews.includes(state.view)) state.view = "lobby";
+        document.querySelectorAll(".view-pane").forEach((el) => {
+          el.classList.toggle("hidden", el.id !== "view-" + state.view);
+        });
+      }
     }
     if (hasWatch) {
       state.guestSandbox = false;
+      state.forceLoginGate = false;
       const aw = getActiveWatch();
       if (aw) {
         state.activeToken = aw.token;
@@ -2509,25 +2541,27 @@
       try { window.ToviAI.close(true); } catch (_) {}
     }
     if (viewName === "ai") {
+      if (!isAuthenticated()) {
+        enforceAuthGate("访客预览模式暂不可使用 Tovi AI，请先绑定手表登录");
+        return;
+      }
       if (window.ToviAI && window.ToviAI.open) {
-        window.ToviAI.open(isAuthenticated() ? (state.view || "lobby") : (state.guestSandbox ? "sandbox" : "gate"));
+        window.ToviAI.open(state.view || "lobby");
       }
       return;
     }
-    // Strict centralized login-gate guard: unauthenticated users may ONLY access guest sandbox
+    // Strict guest-preview guard: unauthenticated visitors may browse lobby/rank/author/sandbox and download public works,
+    // while all write/watch-bound/account views strictly require watch login.
     if (!isAuthenticated()) {
-      if (viewName === "sandbox" && state.guestSandbox) {
-        state.view = "sandbox";
-        document.querySelectorAll(".view-pane").forEach((el) => {
-          el.classList.toggle("hidden", el.id !== "view-sandbox");
-        });
-        if (window.ToviSandbox) {
-          window.ToviSandbox.init();
-        }
+      const guestAllowed = ["lobby", "rank", "author", "sandbox"];
+      if (!guestAllowed.includes(viewName)) {
+        enforceAuthGate("访客预览模式受限：请先绑定并登录手表账号后使用该功能");
         return;
       }
-      enforceAuthGate("请先绑定并登录手表账号后再访问完整商店");
-      return;
+      state.forceLoginGate = false;
+      if (viewName === "sandbox") state.guestSandbox = true;
+      else state.guestSandbox = false;
+      syncShellVisibility();
     }
     if (viewName === "watches") {
       state.settingsSection = "watches";
@@ -4994,8 +5028,18 @@
     });
 
     if ($("gate-scan-btn")) $("gate-scan-btn").addEventListener("click", openQrScannerDialog);
+    if ($("gate-guest-preview-btn")) {
+      $("gate-guest-preview-btn").addEventListener("click", () => {
+        state.forceLoginGate = false;
+        state.guestSandbox = false;
+        syncShellVisibility();
+        switchView("lobby");
+        loadLobby();
+      });
+    }
     if ($("gate-sandbox-btn")) {
       $("gate-sandbox-btn").addEventListener("click", () => {
+        state.forceLoginGate = false;
         state.guestSandbox = true;
         syncShellVisibility();
         switchView("sandbox");
@@ -5096,7 +5140,13 @@
       setTimeout(() => bindByQrTicket(qrbInit), 250);
     }
 
-    $("top-bind-btn").addEventListener("click", () => { $("dlg-bind").open = true; });
+    $("top-bind-btn").addEventListener("click", () => {
+      if (!isAuthenticated()) {
+        enforceAuthGate();
+        return;
+      }
+      $("dlg-bind").open = true;
+    });
     if ($("prof-avatar-btn") && $("prof-avatar-raw")) {
       $("prof-avatar-btn").addEventListener("click", () => $("prof-avatar-raw").click());
       $("prof-avatar-raw").addEventListener("change", async (e) => {
@@ -6216,6 +6266,9 @@
       syncShellVisibility();
       if (state.watches.length) {
         await refreshAllBoundWatches();
+        loadLobby();
+      } else {
+        // Guest preview mode: immediately load public storefront catalog & RPK apps for browsing & public downloads
         loadLobby();
       }
     }

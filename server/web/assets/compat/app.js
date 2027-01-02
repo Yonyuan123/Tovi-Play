@@ -833,35 +833,66 @@
   }
   function enforceAuthGate(msg) {
     state.guestSandbox = false;
+    state.forceLoginGate = true;
     syncShellVisibility();
     if (msg) snack(msg);
+  }
+  function ensureV1GuestBanner() {
+    let bar = document.getElementById("v1-guest-preview-bar");
+    const mainEl = document.querySelector(".tovi-main") || $("app-shell");
+    if (!bar && mainEl) {
+      bar = document.createElement("div");
+      bar.id = "v1-guest-preview-bar";
+      bar.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;margin:0 0 12px;border-radius:14px;background:rgba(216,67,38,.08);border:1px solid rgba(216,67,38,.22);font-size:13px;";
+      bar.innerHTML = `<div style="min-width:0;line-height:1.45;"><b>\u8BBF\u5BA2\u9884\u89C8\u6A21\u5F0F</b> \xB7 \u5F53\u524D\u4EC5\u53EF\u6D4F\u89C8\u4E0E\u4E0B\u8F7D\u516C\u5F00\u4F5C\u54C1\uFF1B\u63A8\u9001\u81F3\u624B\u8868\u3001\u8BC4\u8BBA\u3001\u70B9\u8D5E\u3001\u4E0A\u4F20\u4E0E AI \u52A9\u624B\u9700\u767B\u5F55\u89E3\u9501\u3002</div><mdui-button id="v1-guest-bar-login" variant="filled" size="small">\u7ED1\u5B9A / \u767B\u5F55\u624B\u8868</mdui-button>`;
+      mainEl.insertBefore(bar, mainEl.firstChild);
+      const lb = bar.querySelector("#v1-guest-bar-login");
+      if (lb) lb.addEventListener("click", () => enforceAuthGate());
+    }
+    return bar;
   }
   function syncShellVisibility() {
     const hasWatch = isAuthenticated();
     const guestSb = !hasWatch && state.guestSandbox;
-    $("bind-gate").classList.toggle("hidden", hasWatch || guestSb);
+    const guestPreview = !hasWatch && !guestSb && !state.forceLoginGate;
+    $("bind-gate").classList.toggle("hidden", hasWatch || guestSb || guestPreview);
     const shell = $("app-shell");
-    shell.classList.toggle("hidden", !hasWatch && !guestSb);
+    shell.classList.toggle("hidden", !hasWatch && !guestSb && !guestPreview);
     if (guestSb) shell.setAttribute("data-guest-sandbox", "1");
     else shell.removeAttribute("data-guest-sandbox");
+    if (guestPreview) shell.setAttribute("data-guest-preview", "1");
+    else shell.removeAttribute("data-guest-preview");
     if ($("sb-guest-banner")) $("sb-guest-banner").classList.toggle("hidden", !guestSb);
-    if ($("nav-rail")) $("nav-rail").classList.toggle("hidden", !hasWatch || guestSb);
-    if ($("nav-bar")) $("nav-bar").classList.toggle("hidden", !hasWatch || guestSb);
+    const gbar = ensureV1GuestBanner();
+    if (gbar) gbar.style.display = guestPreview ? "flex" : "none";
+    if ($("nav-rail")) $("nav-rail").classList.toggle("hidden", !hasWatch && !guestPreview || guestSb);
+    if ($("nav-bar")) $("nav-bar").classList.toggle("hidden", !hasWatch && !guestPreview || guestSb);
     const topChannel = document.querySelector(".topbar-channel");
-    if (topChannel) topChannel.classList.toggle("hidden", !hasWatch);
+    if (topChannel) topChannel.classList.toggle("hidden", !hasWatch && !guestPreview);
     $("active-watch-chip").classList.toggle("hidden", !hasWatch);
-    $("top-bind-btn").classList.toggle("hidden", !hasWatch);
+    $("top-bind-btn").classList.toggle("hidden", !hasWatch && !guestPreview);
+    const bindTxt = $("top-bind-btn") && $("top-bind-btn").querySelector(".top-bind-txt");
+    if (bindTxt) bindTxt.textContent = hasWatch ? "\u52A0\u624B\u8868" : "\u767B\u5F55\u624B\u8868";
     if ($("top-credit-btn")) $("top-credit-btn").classList.toggle("hidden", !hasWatch);
     if ($("top-profile-btn")) $("top-profile-btn").classList.toggle("hidden", !hasWatch);
     if ($("top-settings-btn")) $("top-settings-btn").classList.toggle("hidden", !hasWatch);
     if (!hasWatch) {
-      document.querySelectorAll(".view-pane").forEach((el) => {
-        el.classList.toggle("hidden", !(guestSb && el.id === "view-sandbox"));
-      });
-      if (guestSb) state.view = "sandbox";
+      if (guestSb) {
+        document.querySelectorAll(".view-pane").forEach((el) => {
+          el.classList.toggle("hidden", el.id !== "view-sandbox");
+        });
+        state.view = "sandbox";
+      } else if (guestPreview) {
+        const allowGuestViews = ["lobby", "rank", "author", "sandbox"];
+        if (!allowGuestViews.includes(state.view)) state.view = "lobby";
+        document.querySelectorAll(".view-pane").forEach((el) => {
+          el.classList.toggle("hidden", el.id !== "view-" + state.view);
+        });
+      }
     }
     if (hasWatch) {
       state.guestSandbox = false;
+      state.forceLoginGate = false;
       const aw = getActiveWatch();
       if (aw) {
         state.activeToken = aw.token;
@@ -2491,24 +2522,25 @@
       }
     }
     if (viewName === "ai") {
+      if (!isAuthenticated()) {
+        enforceAuthGate("\u8BBF\u5BA2\u9884\u89C8\u6A21\u5F0F\u6682\u4E0D\u53EF\u4F7F\u7528 Tovi AI\uFF0C\u8BF7\u5148\u7ED1\u5B9A\u624B\u8868\u767B\u5F55");
+        return;
+      }
       if (window.ToviAI && window.ToviAI.open) {
-        window.ToviAI.open(isAuthenticated() ? state.view || "lobby" : state.guestSandbox ? "sandbox" : "gate");
+        window.ToviAI.open(state.view || "lobby");
       }
       return;
     }
     if (!isAuthenticated()) {
-      if (viewName === "sandbox" && state.guestSandbox) {
-        state.view = "sandbox";
-        document.querySelectorAll(".view-pane").forEach((el) => {
-          el.classList.toggle("hidden", el.id !== "view-sandbox");
-        });
-        if (window.ToviSandbox) {
-          window.ToviSandbox.init();
-        }
+      const guestAllowed = ["lobby", "rank", "author", "sandbox"];
+      if (!guestAllowed.includes(viewName)) {
+        enforceAuthGate("\u8BBF\u5BA2\u9884\u89C8\u6A21\u5F0F\u53D7\u9650\uFF1A\u8BF7\u5148\u7ED1\u5B9A\u5E76\u767B\u5F55\u624B\u8868\u8D26\u53F7\u540E\u4F7F\u7528\u8BE5\u529F\u80FD");
         return;
       }
-      enforceAuthGate("\u8BF7\u5148\u7ED1\u5B9A\u5E76\u767B\u5F55\u624B\u8868\u8D26\u53F7\u540E\u518D\u8BBF\u95EE\u5B8C\u6574\u5546\u5E97");
-      return;
+      state.forceLoginGate = false;
+      if (viewName === "sandbox") state.guestSandbox = true;
+      else state.guestSandbox = false;
+      syncShellVisibility();
     }
     if (viewName === "watches") {
       state.settingsSection = "watches";
@@ -4834,8 +4866,18 @@ ${reason}
       if (mi && mi.dataset.seed) applyTheme(document.documentElement.classList.contains("mdui-theme-dark"), mi.dataset.seed);
     });
     if ($("gate-scan-btn")) $("gate-scan-btn").addEventListener("click", openQrScannerDialog);
+    if ($("gate-guest-preview-btn")) {
+      $("gate-guest-preview-btn").addEventListener("click", () => {
+        state.forceLoginGate = false;
+        state.guestSandbox = false;
+        syncShellVisibility();
+        switchView("lobby");
+        loadLobby();
+      });
+    }
     if ($("gate-sandbox-btn")) {
       $("gate-sandbox-btn").addEventListener("click", () => {
+        state.forceLoginGate = false;
         state.guestSandbox = true;
         syncShellVisibility();
         switchView("sandbox");
@@ -4938,6 +4980,10 @@ ${reason}
       setTimeout(() => bindByQrTicket(qrbInit), 250);
     }
     $("top-bind-btn").addEventListener("click", () => {
+      if (!isAuthenticated()) {
+        enforceAuthGate();
+        return;
+      }
       $("dlg-bind").open = true;
     });
     if ($("prof-avatar-btn") && $("prof-avatar-raw")) {
@@ -6101,6 +6147,8 @@ ${reason}
       syncShellVisibility();
       if (state.watches.length) {
         await refreshAllBoundWatches();
+        loadLobby();
+      } else {
         loadLobby();
       }
     }

@@ -478,6 +478,11 @@
   }
 
   function openAiDrawer() {
+    if (!V2.isAuthed()) {
+      V2.toast("访客预览模式不可使用 Tovi AI，请先绑定手表登录");
+      openLoginSheet();
+      return;
+    }
     let threads = loadAiThreads();
     if (!threads.length) threads.push({ id: "v2_" + Date.now(), title: "新对话", updatedAt: Date.now(), messages: [] });
     let activeThreadId = threads[0].id;

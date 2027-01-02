@@ -33,8 +33,8 @@
     return `
       <div class="v2-callout">
         <div style="min-width:0;">
-          <div style="font-size:15.5px;font-weight:700;letter-spacing:-0.015em;">${V2.esc(title || "连接手表，开启完整 Tovi Play 体验")}</div>
-          <div style="font-size:13.5px;color:var(--ink-secondary);margin-top:3px;">${V2.esc(desc || "扫码、令牌授权或密码登录即可一键推送 RPK 应用、表盘字体与云端作品。")}</div>
+          <div style="font-size:15.5px;font-weight:700;letter-spacing:-0.015em;">${V2.esc(title || "访客预览模式 · 支持浏览与下载公开作品")}</div>
+          <div style="font-size:13.5px;color:var(--ink-secondary);margin-top:3px;">${V2.esc(desc || "未登录可浏览全站并下载开放直链的公开作品；绑定手表登录后解锁一键推送、评论点赞、发布作品与 Tovi AI 助手。")}</div>
         </div>
         <button type="button" class="v2-btn v2-btn-primary v2-btn-sm" id="v2-guest-login-btn">${V2.icon("watch", 17)}<span>绑定 / 登录手表</span></button>
       </div>
