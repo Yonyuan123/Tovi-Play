@@ -197,6 +197,10 @@
         <span slot="icon" class="tovi-ic" data-icon="bell"></span>
         <span>消息<span id="rail-msg-badge" class="nav-badge-dot hidden"></span></span>
       </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="pm">
+        <span slot="icon" class="tovi-ic" data-icon="comment"></span>
+        <span>私信<span class="tpm-badge-unread hidden" data-pm-unread-badge style="margin-left:3px;min-width:15px;height:15px;font-size:9.5px;"></span></span>
+      </mdui-navigation-rail-item>
       <mdui-navigation-rail-item value="apply">
         <span slot="icon" class="tovi-ic" data-icon="shield_check"></span>
         认证申请
@@ -250,7 +254,7 @@
           <div id="lobby-tags" class="tag-strip"></div>
 
           <div class="toolbar-row">
-            <mdui-text-field id="lobby-search" class="toolbar-search" variant="outlined" clearable placeholder="搜索作品名称、简介、标签或 6 位 DIY 口令">
+            <mdui-text-field id="lobby-search" class="toolbar-search" variant="outlined" clearable placeholder="搜索作品名称、创作者昵称、简介、标签或 6 位 DIY 口令">
               <span slot="icon" class="tovi-ic" data-icon="search"></span>
             </mdui-text-field>
             <mdui-select id="lobby-sort" class="toolbar-sort" variant="outlined" value="default" label="排序方式">
@@ -1065,6 +1069,11 @@
             <mdui-segmented-button id="prof-tab-followers" value="followers">粉丝</mdui-segmented-button>
           </mdui-segmented-button-group>
           <div id="prof-social-content"></div>
+        </div>
+
+        <!-- View: Standalone Fullscreen Private Messages & Collaboration Groups -->
+        <div id="view-pm" class="view-pane hidden">
+          <div id="v1-pm-standalone-host"></div>
         </div>
 
         <!-- View: Public Author Homepage -->
@@ -2825,9 +2834,9 @@
   <script src="/assets/sandbox/framebuffer_engine.js?v=610"></script>
   <script src="/assets/sandbox/api_bridge.js?v=610"></script>
   <script src="/assets/sandbox/sandbox_ui.js?v=610"></script>
-  <link rel="stylesheet" href="/assets/pm_ui.css?v=641" />
-  <script src="/assets/pm_ui.js?v=641"></script>
-  <script src="/assets/app.js?v=641"></script>
+  <link rel="stylesheet" href="/assets/pm_ui.css?v=650" />
+  <script src="/assets/pm_ui.js?v=650"></script>
+  <script src="/assets/app.js?v=650"></script>
   <script src="/assets/xmas_card.js?v=610"></script>
   <script src="/assets/newyear_2027.js?v=634" defer></script>
   <script src="/assets/tovi_play.js?v=636"></script>

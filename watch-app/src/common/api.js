@@ -1350,6 +1350,11 @@ function getPmShareCandidates(kind, q, cb) {
   fetchJson("/api/v1/pm/share-candidates?kind=" + encodeURIComponent(String(kind || "work")) + "&q=" + encodeURIComponent(String(q || "")), {}, cb);
 }
 
+function searchAuthors(q, limit, cb) {
+  var lim = Math.max(1, Math.min(20, Number(limit || 6)));
+  fetchJson("/api/v1/authors/search?q=" + encodeURIComponent(String(q || "")) + "&limit=" + lim, {}, cb);
+}
+
 module.exports = {
   fetchJson: fetchJson,
   getCatalog: getCatalog,
@@ -1463,5 +1468,6 @@ module.exports = {
   kickPmGroup: kickPmGroup,
   leavePmGroup: leavePmGroup,
   dissolvePmGroup: dissolvePmGroup,
-  getPmShareCandidates: getPmShareCandidates
+  getPmShareCandidates: getPmShareCandidates,
+  searchAuthors: searchAuthors
 };

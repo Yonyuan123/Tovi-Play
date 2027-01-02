@@ -33,7 +33,7 @@
     const head = (segs[0] || "discover").toLowerCase();
     document.body.classList.toggle("v2-on-search", head === "search");
     document.body.classList.toggle("v2-on-login", head === "login");
-    const navKey = (head === "home") ? "discover" : (head === "rank" ? "ranks" : (["discover", "apps", "themes", "ranks", "events", "console", "settings"].includes(head) ? head : ""));
+    const navKey = (head === "home") ? "discover" : (head === "rank" ? "ranks" : (["discover", "apps", "themes", "ranks", "events", "pm", "console", "settings"].includes(head) ? head : ""));
     V2.updateNavHighlight(navKey);
     if (head !== "themes" && V2.store && typeof V2.store.resetBatchState === "function") {
       V2.store.resetBatchState();
@@ -61,6 +61,8 @@
       await V2.social.renderAuthorOrProfile(stage, "", seq);
     } else if (head === "author" && segs[1]) {
       await V2.social.renderAuthorOrProfile(stage, segs[1], seq);
+    } else if (head === "pm") {
+      await V2.social.renderPmPage(stage, qs, seq);
     } else if (head === "messages" || head === "notices") {
       await V2.social.renderMessages(stage, seq);
     } else if (head === "credits" || head === "checkin") {
@@ -120,6 +122,9 @@
     const ai = document.getElementById("v2-btn-ai");
     if (ai) ai.onclick = () => V2.social.openAiDrawer();
 
+    const pmBtn = document.getElementById("v2-btn-pm");
+    if (pmBtn) pmBtn.onclick = () => V2.navigate("#/pm");
+
     const bell = document.getElementById("v2-btn-bell");
     if (bell) bell.onclick = () => V2.navigate("#/messages");
 
@@ -154,6 +159,9 @@
       window.__TOVI_V2_BOOTED__ = true;
       await handleQrDeepLink();
       await V2.refreshSession();
+      if (window.ToviPM && window.ToviPM.syncGlobalUnreadBadge) {
+        window.ToviPM.syncGlobalUnreadBadge().catch(() => {});
+      }
       await dispatchRoute();
     } catch (e) {
       const fb = document.getElementById("v2-boot-fallback");

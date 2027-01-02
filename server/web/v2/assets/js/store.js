@@ -683,101 +683,199 @@
     await loadRank();
   }
 
-  // ==================== 5. GLOBAL SEARCH (Race-Safe) ====================
+  // ==================== 5. GLOBAL SEARCH (Bilibili / Douyin Creator Fuzzy Search + Live Suggest) ====================
+  function highlightKw(text, kw) {
+    const raw = String(text || "");
+    const q = String(kw || "").trim();
+    if (!q) return V2.esc(raw);
+    const escRe = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return V2.esc(raw).replace(new RegExp(escRe, "gi"), (m) => `<span class="tcs-hl">${m}</span>`);
+  }
+
+  function renderCreatorSearchCard(a, kw) {
+    const pubId = a.publicId || a.token;
+    const followLbl = a.isBlockedByMe ? "已拉黑" : (a.isMutual ? "互相关注" : (a.isFollowing ? "已关注" : "+ 关注"));
+    const followCls = a.isBlockedByMe ? "v2-btn-subtle" : ((a.isFollowing || a.isMutual) ? "v2-btn-tonal" : "v2-btn-primary");
+    const samples = Array.isArray(a.sampleWorks) ? a.sampleWorks.slice(0, 3) : [];
+    const lvNum = (a.level && a.level.lv) ? `Lv.${a.level.lv}` : "";
+    return `
+      <div class="tcs-creator-card" data-creator-tok="${V2.esc(pubId)}">
+        <div class="tcs-creator-top">
+          <a href="#/author/${encodeURIComponent(pubId)}" style="text-decoration:none;flex-shrink:0;">
+            ${V2.renderAvatar({ url: a.avatarUrl, fallback: a.avatarUrlFallback, headframeUrl: a.headframeUrl, size: 54 })}
+          </a>
+          <div class="tcs-creator-info">
+            <a href="#/author/${encodeURIComponent(pubId)}" class="tcs-creator-name" style="text-decoration:none;">
+              <span>${highlightKw(a.nickname || "创作者", kw)}</span>
+              ${V2.renderVBadge(a.badge)}
+              ${lvNum ? `<span style="font-size:11px;padding:1px 6px;border-radius:6px;background:var(--pm-surf2);color:var(--pm-ink2);font-weight:700;">${lvNum}</span>` : ""}
+            </a>
+            <div class="tcs-creator-bio">${V2.esc(a.bio || "Tovi Play 创作者")}</div>
+            <div class="tcs-creator-stats tabular">
+              <span>粉丝 <b>${V2.fmtNum(a.followersCount || 0)}</b></span>
+              <span>作品 <b>${V2.fmtNum(a.worksCount || 0)}</b></span>
+              <span>获赞 <b>${V2.fmtNum(a.totalLikes || 0)}</b></span>
+            </div>
+          </div>
+          ${!a.isSelf ? `
+            <div class="tcs-creator-acts">
+              <button type="button" class="v2-btn ${followCls} v2-btn-sm" data-cs-follow="${V2.esc(pubId)}" data-cs-name="${V2.esc(a.nickname || "")}" data-cs-following="${a.isFollowing ? "1" : "0"}" data-cs-mutual="${a.isMutual ? "1" : "0"}" data-cs-blocked="${a.isBlockedByMe ? "1" : "0"}">${followLbl}</button>
+              <button type="button" class="v2-btn v2-btn-subtle v2-btn-sm" data-cs-pm="${V2.esc(pubId)}">发私信</button>
+            </div>
+          ` : `<span style="font-size:12px;color:var(--pm-ink3);">我自己</span>`}
+        </div>
+        ${samples.length ? `
+          <div class="tcs-samples">
+            ${samples.map((w) => `
+              <a href="#/item/${w.store === "rpk" ? "rpk" : "theme"}/${encodeURIComponent(w.id)}" class="tcs-sample-tile">
+                <img src="${V2.esc(w.previewUrl || "/assets/logo_128.png")}" loading="lazy" alt="" />
+                <div style="min-width:0;flex:1;">
+                  <div class="tcs-sample-name">${V2.esc(w.name || "作品")}</div>
+                  <div style="font-size:11px;color:var(--pm-ink3);">${w.store === "rpk" ? "RPK 应用" : "个性主题"}</div>
+                </div>
+              </a>
+            `).join("")}
+          </div>
+        ` : ""}
+      </div>
+    `;
+  }
+
   async function renderSearch(stage, queryParams, seq) {
     V2.hideStickyBar();
     const initQ = (queryParams && queryParams.get("q")) || storeState.searchQ || "";
     storeState.searchQ = initQ;
+    let activeTab = "all"; // all | creators | apps | themes
+    let lastData = { kw: "", apps: [], themes: [], authors: [], appTotal: 0, thTotal: 0 };
 
     stage.innerHTML = `
-      <div style="display:flex;gap:10px;align-items:center;margin-bottom:20px;">
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:16px;">
         <button type="button" class="v2-icon-btn" id="v2-srch-back" aria-label="返回">${V2.icon("chev_left")}</button>
-        <div class="v2-search-box">
+        <div class="v2-search-box" style="position:relative;">
           <span class="v2-search-box-ic">${V2.icon("search", 17)}</span>
-          <input type="text" class="v2-input v2-search-box-inp" id="v2-srch-inp" placeholder="搜索应用、主题或作者…" value="${V2.esc(initQ)}" autofocus />
+          <input type="text" class="v2-input v2-search-box-inp" id="v2-srch-inp" placeholder="搜索应用、主题或任意创作者名称…" value="${V2.esc(initQ)}" autofocus autocomplete="off" />
           <button type="button" class="v2-search-clear ${initQ ? "" : "hidden"}" id="v2-srch-clr" aria-label="清空">${V2.icon("close", 14)}</button>
+          <div id="v2-srch-suggest" class="tcs-suggest-pop hidden"></div>
         </div>
         <button type="button" class="v2-btn v2-btn-primary v2-btn-sm" id="v2-srch-go">搜索</button>
       </div>
+      <div id="v2-srch-tabs" style="margin-bottom:16px;"></div>
       <div id="v2-srch-res"></div>
     `;
 
     const inp = stage.querySelector("#v2-srch-inp");
     const clrBtn = stage.querySelector("#v2-srch-clr");
+    const sugBox = stage.querySelector("#v2-srch-suggest");
+    const tabsBox = stage.querySelector("#v2-srch-tabs");
     const resBox = stage.querySelector("#v2-srch-res");
     stage.querySelector("#v2-srch-back").onclick = () => V2.goBack("#/discover");
+
+    function hideSuggest() { if (sugBox) sugBox.classList.add("hidden"); }
+    document.addEventListener("click", (e) => { if (sugBox && !stage.contains(e.target)) hideSuggest(); }, { once: true });
+
     if (clrBtn) {
       clrBtn.onclick = () => {
         inp.value = "";
         clrBtn.classList.add("hidden");
+        hideSuggest();
         inp.focus();
         runSearch("");
       };
     }
 
-    let searchSeq = 0;
-    async function runSearch(q) {
-      const mySeq = ++searchSeq;
-      const kw = String(q || "").trim();
-      storeState.searchQ = kw;
-      if (!kw) {
-        resBox.innerHTML = `
-          <div class="v2-empty">
-            <div class="v2-empty-title">搜点什么？</div>
-            <div>支持同时检索 RPK 应用、表盘、全局字体与创作者主页</div>
-            <div class="v2-chip-row wrap-tags" style="justify-content:center;margin-top:8px;">
-              ${["表盘", "字体", "工具", "游戏", "天气", "音乐"].map((w) => `<button type="button" class="v2-chip" data-hotq="${w}">${w}</button>`).join("")}
-            </div>
-          </div>
-        `;
-        resBox.querySelectorAll("[data-hotq]").forEach((b) => {
-          b.onclick = () => { inp.value = b.dataset.hotq; runSearch(b.dataset.hotq); };
-        });
-        return;
-      }
-      resBox.innerHTML = V2.skelGrid(6);
-      const [r1, r2, r3] = await Promise.all([
-        V2.api(`/api/v1/rpk/catalog?q=${encodeURIComponent(kw)}&page=1&pageSize=30`),
-        V2.api(`/api/v1/catalog?category=all&q=${encodeURIComponent(kw)}&page=1&pageSize=30`),
-        V2.api(`/api/v1/authors/search?q=${encodeURIComponent(kw)}`)
-      ]);
-      if (mySeq !== searchSeq || (seq && !V2.isRouteActive(seq))) return;
+    function bindCreatorCardEvents(root) {
+      root.querySelectorAll("[data-cs-pm]").forEach((b) => {
+        b.onclick = () => {
+          if (!V2.isAuthed()) { V2.social.openLoginSheet(); return; }
+          if (window.ToviPM) window.ToviPM.openDmWithUser(b.dataset.csPm);
+        };
+      });
+      root.querySelectorAll("[data-cs-follow]").forEach((b) => {
+        b.onclick = async () => {
+          if (!V2.isAuthed()) { V2.social.openLoginSheet(); return; }
+          const tok = b.dataset.csFollow;
+          if (b.dataset.csBlocked === "1") { V2.toast("您已将对方拉黑，请在设置黑名单中移出"); return; }
+          if (b.dataset.csFollowing === "1" && window.ToviPM) {
+            window.ToviPM.openFollowActionModal({
+              targetToken: tok,
+              nickname: b.dataset.csName || tok,
+              isMutual: b.dataset.csMutual === "1",
+              onChanged: (st) => {
+                b.dataset.csFollowing = st.isFollowing ? "1" : "0";
+                b.dataset.csMutual = st.isMutual ? "1" : "0";
+                b.dataset.csBlocked = st.isBlockedByMe ? "1" : "0";
+                b.textContent = st.isBlockedByMe ? "已拉黑" : (st.isMutual ? "互相关注" : (st.isFollowing ? "已关注" : "+ 关注"));
+                b.className = `v2-btn ${st.isBlockedByMe ? "v2-btn-subtle" : ((st.isFollowing || st.isMutual) ? "v2-btn-tonal" : "v2-btn-primary")} v2-btn-sm`;
+              },
+            });
+            return;
+          }
+          const r = await V2.api(`/api/v1/authors/${encodeURIComponent(tok)}/follow`, { method: "POST" });
+          if (r.ok && r.data) {
+            b.dataset.csFollowing = r.data.following ? "1" : "0";
+            b.dataset.csMutual = r.data.isMutual ? "1" : "0";
+            b.textContent = r.data.isMutual ? "互相关注" : (r.data.following ? "已关注" : "+ 关注");
+            b.className = `v2-btn ${(r.data.following || r.data.isMutual) ? "v2-btn-tonal" : "v2-btn-primary"} v2-btn-sm`;
+            V2.toast(r.data.isMutual ? "已互相关注，可自由私信" : "已关注该创作者");
+          }
+        };
+      });
+    }
 
-      const apps = (r1.data && r1.data.items) || [];
-      const themes = (r2.data && r2.data.items) || [];
-      const authors = (r3.data && (r3.data.authors || r3.data.items)) || [];
+    function paintResults() {
+      const { kw, apps, themes, authors, appTotal, thTotal } = lastData;
+      if (!kw) { tabsBox.innerHTML = ""; return; }
+      tabsBox.innerHTML = `
+        <div class="v2-seg">
+          <button type="button" class="v2-seg-btn ${activeTab === "all" ? "active" : ""}" data-stab="all">综合</button>
+          <button type="button" class="v2-seg-btn ${activeTab === "creators" ? "active" : ""}" data-stab="creators">创作者 (${authors.length})</button>
+          <button type="button" class="v2-seg-btn ${activeTab === "apps" ? "active" : ""}" data-stab="apps">RPK 应用 (${appTotal})</button>
+          <button type="button" class="v2-seg-btn ${activeTab === "themes" ? "active" : ""}" data-stab="themes">主题 (${thTotal})</button>
+        </div>
+      `;
+      tabsBox.querySelectorAll("[data-stab]").forEach((b) => {
+        b.onclick = () => { activeTab = b.dataset.stab; paintResults(); };
+      });
 
       if (!apps.length && !themes.length && !authors.length) {
-        resBox.innerHTML = `<div class="v2-empty"><div class="v2-empty-title">未找到与「${V2.esc(kw)}」相关的内容</div><div>试试更短的关键词，或切换英文/中文名搜索</div></div>`;
+        resBox.innerHTML = `<div class="v2-empty"><div class="v2-empty-title">未找到与「${V2.esc(kw)}」相关的内容</div><div>试试更短的关键词，或搜索创作者昵称片段</div></div>`;
         return;
       }
 
       let html = "";
-      if (authors.length) {
+      if ((activeTab === "all" || activeTab === "creators") && authors.length) {
+        const showList = activeTab === "all" ? authors.slice(0, 3) : authors;
         html += `
           <section class="v2-sec">
-            <h2 class="v2-sec-title" style="margin-bottom:12px;">相关创作者 (${authors.length})</h2>
-            <div class="v2-chip-row" style="padding-top:6px;padding-bottom:8px;">
-              ${authors.map((a) => `
-                <a href="#/author/${encodeURIComponent(a.publicId || a.token)}" class="v2-chip" style="padding:6px 14px 6px 8px;min-height:46px;gap:8px;">
-                  ${V2.renderAvatar({ url: a.avatarUrl, fallback: a.avatarUrlFallback, headframeUrl: a.headframeUrl, size: 28 })}
-                  <span>${V2.esc(a.nickname || a.author || "创作者")}</span>
-                  ${V2.renderVBadge(a.badge)}
-                </a>
-              `).join("")}
+            <div class="v2-sec-head" style="margin-bottom:12px;">
+              <h2 class="v2-sec-title">相关创作者 (${authors.length})</h2>
+              ${(activeTab === "all" && authors.length > 3) ? `<button type="button" class="v2-btn v2-btn-subtle v2-btn-sm" id="v2-srch-all-creators">查看全部 ${authors.length} 位创作者 →</button>` : ""}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              ${showList.map((a) => renderCreatorSearchCard(a, kw)).join("")}
             </div>
           </section>
         `;
+      } else if (activeTab === "creators") {
+        html += `<div class="v2-empty"><div class="v2-empty-title">未找到名称与「${V2.esc(kw)}」相似的创作者</div></div>`;
       }
-      const appTotal = Number((r1.data && r1.data.total) || apps.length);
-      const thTotal = Number((r2.data && r2.data.total) || themes.length);
-      if (apps.length) {
+
+      if ((activeTab === "all" || activeTab === "apps") && apps.length) {
         html += `<section class="v2-sec"><h2 class="v2-sec-title" style="margin-bottom:12px;">RPK 应用 (${appTotal})</h2><div class="v2-grid" id="v2-srch-apps">${apps.map((it, i) => V2.renderAppCard(it, i)).join("")}</div>${appTotal > apps.length ? `<div style="text-align:center;margin-top:14px;"><button type="button" class="v2-btn v2-btn-subtle v2-btn-sm" id="v2-srch-more-apps" data-page="2">加载更多 RPK (${apps.length}/${appTotal})</button></div>` : ""}</section>`;
+      } else if (activeTab === "apps") {
+        html += `<div class="v2-empty"><div class="v2-empty-title">未找到相关 RPK 应用</div></div>`;
       }
-      if (themes.length) {
+
+      if ((activeTab === "all" || activeTab === "themes") && themes.length) {
         html += `<section class="v2-sec"><h2 class="v2-sec-title" style="margin-bottom:12px;">主题资源 (${thTotal})</h2><div class="v2-grid" id="v2-srch-themes">${themes.map((it, i) => V2.renderAppCard(it, i)).join("")}</div>${thTotal > themes.length ? `<div style="text-align:center;margin-top:14px;"><button type="button" class="v2-btn v2-btn-subtle v2-btn-sm" id="v2-srch-more-themes" data-page="2">加载更多主题 (${themes.length}/${thTotal})</button></div>` : ""}</section>`;
+      } else if (activeTab === "themes") {
+        html += `<div class="v2-empty"><div class="v2-empty-title">未找到相关主题资源</div></div>`;
       }
+
       resBox.innerHTML = html;
+      bindCreatorCardEvents(resBox);
+      const allCrBtn = resBox.querySelector("#v2-srch-all-creators");
+      if (allCrBtn) allCrBtn.onclick = () => { activeTab = "creators"; paintResults(); };
 
       const moreAppsBtn = resBox.querySelector("#v2-srch-more-apps");
       if (moreAppsBtn) {
@@ -785,7 +883,7 @@
           const pg = Number(moreAppsBtn.dataset.page || 2);
           moreAppsBtn.disabled = true;
           const mr = await V2.api(`/api/v1/rpk/catalog?q=${encodeURIComponent(kw)}&page=${pg}&pageSize=30`);
-          if (mySeq !== searchSeq || (seq && !V2.isRouteActive(seq))) return;
+          if (seq && !V2.isRouteActive(seq)) return;
           const next = (mr.data && mr.data.items) || [];
           const grid = resBox.querySelector("#v2-srch-apps");
           if (grid && next.length) grid.insertAdjacentHTML("beforeend", next.map((it, i) => V2.renderAppCard(it, i)).join(""));
@@ -800,7 +898,7 @@
           const pg = Number(moreThBtn.dataset.page || 2);
           moreThBtn.disabled = true;
           const mr = await V2.api(`/api/v1/catalog?category=all&q=${encodeURIComponent(kw)}&page=${pg}&pageSize=30`);
-          if (mySeq !== searchSeq || (seq && !V2.isRouteActive(seq))) return;
+          if (seq && !V2.isRouteActive(seq)) return;
           const next = (mr.data && mr.data.items) || [];
           const grid = resBox.querySelector("#v2-srch-themes");
           if (grid && next.length) grid.insertAdjacentHTML("beforeend", next.map((it, i) => V2.renderAppCard(it, i)).join(""));
@@ -811,13 +909,85 @@
       }
     }
 
+    let sugSeq = 0;
+    async function runSuggest(q) {
+      const myS = ++sugSeq;
+      const kw = String(q || "").trim();
+      if (!kw) { hideSuggest(); return; }
+      const r = await V2.api(`/api/v1/authors/search?q=${encodeURIComponent(kw)}&limit=5`);
+      if (myS !== sugSeq || !sugBox) return;
+      const list = (r.data && r.data.authors) || [];
+      if (!list.length) { hideSuggest(); return; }
+      sugBox.innerHTML = `
+        <div class="tcs-suggest-head"><span>相似创作者联想</span><span>点击直达主页</span></div>
+        ${list.map((a) => `
+          <a href="#/author/${encodeURIComponent(a.publicId || a.token)}" class="tcs-suggest-row">
+            ${V2.renderAvatar({ url: a.avatarUrl, fallback: a.avatarUrlFallback, headframeUrl: a.headframeUrl, size: 34 })}
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:5px;">
+                <span>${highlightKw(a.nickname || "创作者", kw)}</span>
+                ${V2.renderVBadge(a.badge, true)}
+              </div>
+              <div style="font-size:11.5px;color:var(--pm-ink3);">粉丝 ${V2.fmtNum(a.followersCount || 0)} · 作品 ${V2.fmtNum(a.worksCount || 0)}</div>
+            </div>
+            <span style="font-size:11.5px;color:var(--pm-accent);font-weight:700;">主页 →</span>
+          </a>
+        `).join("")}
+      `;
+      sugBox.classList.remove("hidden");
+    }
+
+    let searchSeq = 0;
+    async function runSearch(q) {
+      hideSuggest();
+      const mySeq = ++searchSeq;
+      const kw = String(q || "").trim();
+      storeState.searchQ = kw;
+      if (!kw) {
+        tabsBox.innerHTML = "";
+        resBox.innerHTML = `
+          <div class="v2-empty">
+            <div class="v2-empty-title">搜点什么？</div>
+            <div>支持模糊检索任意创作者昵称、RPK 应用、表盘与全局字体</div>
+            <div class="v2-chip-row wrap-tags" style="justify-content:center;margin-top:8px;">
+              ${["Tovi工作室", "表盘", "字体", "工具", "游戏", "天气"].map((w) => `<button type="button" class="v2-chip" data-hotq="${w}">${w}</button>`).join("")}
+            </div>
+          </div>
+        `;
+        resBox.querySelectorAll("[data-hotq]").forEach((b) => {
+          b.onclick = () => { inp.value = b.dataset.hotq; runSearch(b.dataset.hotq); };
+        });
+        return;
+      }
+      resBox.innerHTML = V2.skelGrid(6);
+      const [r1, r2, r3] = await Promise.all([
+        V2.api(`/api/v1/rpk/catalog?q=${encodeURIComponent(kw)}&page=1&pageSize=30`),
+        V2.api(`/api/v1/catalog?category=all&q=${encodeURIComponent(kw)}&page=1&pageSize=30`),
+        V2.api(`/api/v1/authors/search?q=${encodeURIComponent(kw)}&limit=24`)
+      ]);
+      if (mySeq !== searchSeq || (seq && !V2.isRouteActive(seq))) return;
+
+      lastData = {
+        kw,
+        apps: (r1.data && r1.data.items) || [],
+        themes: (r2.data && r2.data.items) || [],
+        authors: (r3.data && (r3.data.authors || r3.data.items)) || [],
+        appTotal: Number((r1.data && r1.data.total) || 0),
+        thTotal: Number((r2.data && r2.data.total) || 0),
+      };
+      paintResults();
+    }
+
     let timer = null;
+    let sugTimer = null;
     inp.oninput = () => {
       if (clrBtn) clrBtn.classList.toggle("hidden", !inp.value);
+      clearTimeout(sugTimer);
+      sugTimer = setTimeout(() => runSuggest(inp.value), 180);
       clearTimeout(timer);
-      timer = setTimeout(() => runSearch(inp.value), 260);
+      timer = setTimeout(() => runSearch(inp.value), 420);
     };
-    inp.onkeydown = (e) => { if (e.key === "Enter") { clearTimeout(timer); runSearch(inp.value); } };
+    inp.onkeydown = (e) => { if (e.key === "Enter") { clearTimeout(timer); clearTimeout(sugTimer); runSearch(inp.value); } };
     stage.querySelector("#v2-srch-go").onclick = () => runSearch(inp.value);
     runSearch(initQ);
   }

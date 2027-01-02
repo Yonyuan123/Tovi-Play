@@ -1621,9 +1621,7 @@
         if (window.ToviPM) {
           window.ToviPM.openDmWithUser(a.token, (tid) => {
             window.__toviPendingPmTid = tid;
-            switchView("messages");
-            const pmChip = document.querySelector('#msg-filter-chips [data-msg-cat="pm"]');
-            if (pmChip) pmChip.click();
+            switchView("pm");
           });
         }
       });
@@ -2613,8 +2611,8 @@
     document.querySelectorAll(".view-pane").forEach((el) => {
       el.classList.toggle("hidden", el.id !== "view-" + viewName);
     });
-    const railVal = ["lobby", "rank", "diy", "sandbox", "upload", "creator", "messages", "apply", "credits", "profile", "settings"].includes(viewName) ? viewName : "";
-    const barVal = ["lobby", "rank", "diy", "sandbox", "upload", "messages", "apply", "credits", "profile", "settings"].includes(viewName) ? viewName : "";
+    const railVal = ["lobby", "rank", "diy", "sandbox", "upload", "creator", "messages", "pm", "apply", "credits", "profile", "settings"].includes(viewName) ? viewName : "";
+    const barVal = ["lobby", "rank", "diy", "sandbox", "upload", "messages", "pm", "apply", "credits", "profile", "settings"].includes(viewName) ? viewName : "";
     state._syncingNav = true;
     clearTimeout(state._navSyncTimer);
     if ($("nav-rail") && $("nav-rail").value !== railVal) $("nav-rail").value = railVal;
@@ -2626,6 +2624,13 @@
     else if (viewName === "rank") loadRankView();
     else if (viewName === "creator" && window.ToviV5 && window.ToviV5.loadCreatorDashboard) window.ToviV5.loadCreatorDashboard();
     else if (viewName === "messages") loadMessagesView();
+    else if (viewName === "pm") {
+      if (window.ToviPM && $("v1-pm-standalone-host")) {
+        window.ToviPM.mountWorkspace($("v1-pm-standalone-host"), {
+          onExit: () => switchView("lobby"),
+        });
+      }
+    }
     else if (viewName === "apply") loadMyApplications();
     else if (viewName === "credits" && window.ToviCreditLegal && window.ToviCreditLegal.renderCreditDashboard) window.ToviCreditLegal.renderCreditDashboard();
     else if (viewName === "profile") loadAuthorView("my", state.activeToken, state.myProfileTab);
@@ -6048,6 +6053,56 @@
       if (nextV && nextV !== state.view) switchView(nextV);
     });
     $("rail-fab").addEventListener("click", () => switchView("upload"));
+    if ($("lobby-search")) {
+      let _v1CreatorTimer = null;
+      const runV1CreatorSearch = async (rawQ) => {
+        const kw = String(rawQ || "").trim();
+        let strip = $("v1-creator-search-strip");
+        if (!strip && $("lobby-grid") && $("lobby-grid").parentNode) {
+          strip = document.createElement("div");
+          strip.id = "v1-creator-search-strip";
+          strip.style.cssText = "display:flex;flex-direction:column;gap:10px;margin-bottom:16px;";
+          $("lobby-grid").parentNode.insertBefore(strip, $("lobby-grid"));
+        }
+        if (!strip) return;
+        if (!kw) { strip.innerHTML = ""; return; }
+        try {
+          const { data } = await apiJson(`/api/v1/authors/search?q=${encodeURIComponent(kw)}&limit=6`);
+          const list = (data && data.authors) || [];
+          if (!list.length) { strip.innerHTML = ""; return; }
+          strip.innerHTML = `
+            <div style="font-size:13px;font-weight:700;color:var(--pm-ink2);">相似创作者 (${list.length})</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;">
+              ${list.map((a) => `
+                <div class="tcs-creator-card" style="padding:12px 14px;">
+                  <div class="tcs-creator-top" style="gap:10px;">
+                    <img class="tpm-av" style="width:42px;height:42px;cursor:pointer;" src="${escHtml(a.avatarUrl || "/assets/logo_128.png")}" data-v1cs-go="${escHtml(a.publicId || a.token)}" alt="" />
+                    <div style="min-width:0;flex:1;cursor:pointer;" data-v1cs-go="${escHtml(a.publicId || a.token)}">
+                      <div style="font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(a.nickname || "创作者")}</div>
+                      <div style="font-size:11.5px;color:var(--pm-ink3);">粉丝 ${Number(a.followersCount || 0)} · 作品 ${Number(a.worksCount || 0)}</div>
+                    </div>
+                    ${!a.isSelf ? `<button type="button" class="tpm-btn primary" style="height:28px;font-size:12px;padding:0 10px;" data-v1cs-pm="${escHtml(a.publicId || a.token)}">发私信</button>` : ""}
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          `;
+          strip.querySelectorAll("[data-v1cs-go]").forEach((el) => {
+            el.onclick = () => openAuthorProfile(el.dataset.v1csGo);
+          });
+          strip.querySelectorAll("[data-v1cs-pm]").forEach((el) => {
+            el.onclick = () => {
+              if (!isAuthenticated()) { enforceAuthGate("请先绑定手表登录后发私信"); return; }
+              if (window.ToviPM) window.ToviPM.openDmWithUser(el.dataset.v1csPm, (tid) => { window.__toviPendingPmTid = tid; switchView("pm"); });
+            };
+          });
+        } catch (_) {}
+      };
+      $("lobby-search").addEventListener("input", () => {
+        clearTimeout(_v1CreatorTimer);
+        _v1CreatorTimer = setTimeout(() => runV1CreatorSearch($("lobby-search").value), 260);
+      });
+    }
     if ($("top-profile-btn")) $("top-profile-btn").addEventListener("click", () => switchView("profile"));
     if ($("top-settings-btn")) $("top-settings-btn").addEventListener("click", () => switchView("settings"));
     if ($("author-back-btn")) $("author-back-btn").addEventListener("click", () => switchView("lobby"));
