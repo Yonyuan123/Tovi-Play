@@ -12,7 +12,7 @@
 (function (global) {
   "use strict";
 
-  const ALLOWED_CLIENT_HOSTS = new Set(["play.example.com", "api.example.com", "localhost", "127.0.0.1"]);
+  const ALLOWED_CLIENT_HOSTS = new Set(["play.tovistudio.top", "tovi.xfane.com", "localhost", "127.0.0.1"]);
 
   const SVG = {
     sidebar: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>',
@@ -573,12 +573,18 @@
         }
         const fd = new FormData();
         fd.append("file", f);
+        const upHdr = { "X-Tovi-Client": "web", "X-Watch-Token": getToken(), "X-Tovi-AI-Ticket": aiState.ticket || "" };
+        try {
+          const rawS = localStorage.getItem("tovi_bound_watches_v3");
+          if (rawS) {
+            const ps = JSON.parse(rawS);
+            const aw = (ps && Array.isArray(ps.watches)) ? ps.watches.find((w) => w && w.token === upHdr["X-Watch-Token"]) : null;
+            if (aw && aw.sessionToken) upHdr["X-Web-Session"] = aw.sessionToken;
+          }
+        } catch (_) {}
         const r = await fetch("/api/v1/ai/upload-image", {
           method: "POST",
-          headers: {
-            "X-Watch-Token": getToken(),
-            "X-Tovi-AI-Ticket": aiState.ticket || "",
-          },
+          headers: upHdr,
           credentials: "same-origin",
           body: fd,
         });
@@ -652,9 +658,17 @@
   async function refreshStatus() {
     if (!isOfficialHost()) return;
     try {
-      const headers = {};
+      const headers = { "X-Tovi-Client": "web" };
       const tok = getToken();
       if (tok) headers["X-Watch-Token"] = tok;
+      try {
+        const rawS = localStorage.getItem("tovi_bound_watches_v3");
+        if (rawS && tok) {
+          const ps = JSON.parse(rawS);
+          const aw = (ps && Array.isArray(ps.watches)) ? ps.watches.find((w) => w && w.token === tok) : null;
+          if (aw && aw.sessionToken) headers["X-Web-Session"] = aw.sessionToken;
+        }
+      } catch (_) {}
       const devTok = getSelectedDeviceToken();
       const qs = devTok ? `?deviceToken=${encodeURIComponent(devTok)}` : "";
       const r = await fetch("/api/v1/ai/status" + qs, { headers, credentials: "same-origin" });
@@ -1193,17 +1207,24 @@
     };
 
     try {
-      const doPost = () => fetch("/api/v1/ai/chat/stream", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Watch-Token": getToken(),
-          "X-Tovi-AI-Ticket": aiState.ticket || "",
-        },
-        credentials: "same-origin",
-        body: JSON.stringify(reqBody),
-        signal: ctrl.signal,
-      });
+      const doPost = () => {
+        const chHdr = { "Content-Type": "application/json", "X-Tovi-Client": "web", "X-Watch-Token": getToken(), "X-Tovi-AI-Ticket": aiState.ticket || "" };
+        try {
+          const rawS = localStorage.getItem("tovi_bound_watches_v3");
+          if (rawS && chHdr["X-Watch-Token"]) {
+            const ps = JSON.parse(rawS);
+            const aw = (ps && Array.isArray(ps.watches)) ? ps.watches.find((w) => w && w.token === chHdr["X-Watch-Token"]) : null;
+            if (aw && aw.sessionToken) chHdr["X-Web-Session"] = aw.sessionToken;
+          }
+        } catch (_) {}
+        return fetch("/api/v1/ai/chat/stream", {
+          method: "POST",
+          headers: chHdr,
+          credentials: "same-origin",
+          body: JSON.stringify(reqBody),
+          signal: ctrl.signal,
+        });
+      };
 
       let resp = await doPost();
       if (resp.status === 403) {
@@ -1915,7 +1936,7 @@
 
   async function openWorkspace(prevViewName) {
     if (!isOfficialHost()) {
-      toast("请在 Tovi Play 官方域名（https://play.example.com）下使用 Tovi AI");
+      toast("请在 Tovi Play 官方域名（https://play.tovistudio.top）下使用 Tovi AI");
       return;
     }
     ensureMounted();

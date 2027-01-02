@@ -106,6 +106,19 @@ module.exports = function (toviRequire) {
             {
               type: "div",
               attr: {},
+              classList: function () { return ["tabChip", this.activeTab === "pm" ? "tabChipOn" : "tabChipOff"]; },
+              events: { click: function () { this.switchTab("pm"); } },
+              children: [
+                {
+                  type: "text",
+                  attr: { value: function () { return this.pmTabLbl; } },
+                  classList: function () { return ["tabTxt", this.activeTab === "pm" ? "tabTxtOn" : "tabTxtOff"]; }
+                }
+              ]
+            },
+            {
+              type: "div",
+              attr: {},
               classList: function () { return ["tabChip", this.activeTab === "msgs" ? "tabChipOn" : "tabChipOff"]; },
               events: { click: function () { this.switchTab("msgs"); } },
               children: [
@@ -124,7 +137,7 @@ module.exports = function (toviRequire) {
               children: [
                 {
                   type: "text",
-                  attr: { value: "我的关注" },
+                  attr: { value: "关注" },
                   classList: function () { return ["tabTxt", this.activeTab === "following" ? "tabTxtOn" : "tabTxtOff"]; }
                 }
               ]
@@ -263,6 +276,99 @@ module.exports = function (toviRequire) {
                 {
                   type: "div",
                   attr: {},
+                  shown: function () { return this.row.kind === "pm_create"; },
+                  classList: ["pmCreateBtn"],
+                  events: { click: function () { this.handleCreateGroup(); } },
+                  children: [
+                    { type: "image", attr: { src: "/common/img/ic/plus.png" }, classList: ["pmCreateIc"] },
+                    { type: "text", attr: { value: "新建 5 人开发者协作组" }, classList: ["pmCreateTxt"] }
+                  ]
+                },
+                {
+                  type: "div",
+                  attr: {},
+                  shown: function () { return this.row.kind === "pm_inv"; },
+                  classList: ["pmInvCard"],
+                  children: [
+                    { type: "text", attr: { value: function () { return "协作组邀请：" + this.row.title; } }, classList: ["pmInvTitle"] },
+                    { type: "text", attr: { value: function () { return this.row.sub; } }, classList: ["pmInvSub"] },
+                    {
+                      type: "div",
+                      attr: {},
+                      classList: ["pmInvRow"],
+                      children: [
+                        {
+                          type: "div",
+                          attr: {},
+                          classList: ["pmInvOk"],
+                          events: { click: function () { this.decideInvite(this.row, true); } },
+                          children: [{ type: "text", attr: { value: "同意入组" }, classList: ["pmInvBtnTxt"] }]
+                        },
+                        {
+                          type: "div",
+                          attr: {},
+                          classList: ["pmInvNo"],
+                          events: { click: function () { this.decideInvite(this.row, false); } },
+                          children: [{ type: "text", attr: { value: "拒绝" }, classList: ["pmInvBtnNoTxt"] }]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  type: "div",
+                  attr: {},
+                  shown: function () { return this.row.kind === "pm_thread"; },
+                  classList: function () { return ["msgCard", this.row.unread > 0 ? "msgUnread" : "msgRead"]; },
+                  events: { click: function () { this.openPmThread(this.row); } },
+                  children: [
+                    { type: "image", attr: { src: function () { return this.row.avatar; } }, classList: ["uAvatar"] },
+                    {
+                      type: "div",
+                      attr: {},
+                      classList: ["msgCol"],
+                      children: [
+                        {
+                          type: "div",
+                          attr: {},
+                          classList: ["nameRow"],
+                          children: [
+                            { type: "text", attr: { value: function () { return this.row.actorShort; } }, classList: ["msgName"] },
+                            { type: "text", attr: { value: function () { return this.row.tagStr; } }, classList: function () { return [this.row.mentionUnread > 0 ? "pmAtTag" : "msgTag"]; } }
+                          ]
+                        },
+                        {
+                          type: "text",
+                          attr: { value: function () { return this.row.sub; } },
+                          shown: function () { return !TS.shouldUseMarquee(this.row.fullSub || this.row.sub, 10, this.mqOn); },
+                          classList: ["msgSub"]
+                        },
+                        {
+                          type: "marquee",
+                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.row.fullSub || this.row.sub; } },
+                          shown: function () { return TS.shouldUseMarquee(this.row.fullSub || this.row.sub, 10, this.mqOn); },
+                          classList: ["msgSubMq"]
+                        }
+                      ]
+                    },
+                    {
+                      type: "div",
+                      attr: {},
+                      shown: function () { return this.row.unread > 0; },
+                      classList: ["pmUnreadDot"],
+                      children: [{ type: "text", attr: { value: function () { return this.row.unread > 99 ? "99" : String(this.row.unread); } }, classList: ["pmUnreadTxt"] }]
+                    },
+                    {
+                      type: "image",
+                      attr: { src: "/common/img/ic/arrow_r.png" },
+                      shown: function () { return this.row.unread <= 0; },
+                      classList: ["ic16r"]
+                    }
+                  ]
+                },
+                {
+                  type: "div",
+                  attr: {},
                   shown: function () { return this.row.kind === "fg"; },
                   classList: ["msgCard", "msgRead"],
                   events: { click: function () { this.openAuthor(this.row); } },
@@ -349,16 +455,52 @@ module.exports = function (toviRequire) {
       ".tabChip": {
         justifyContent: "center",
         alignItems: "center",
-        width: "106px",
+        width: "72px",
         height: "30px",
         borderRadius: "15px",
-        marginLeft: "4px",
-        marginRight: "4px",
+        marginLeft: "2px",
+        marginRight: "2px",
         "opacity:active": "0.7"
       },
       ".tabChipOn": { backgroundColor: TS.COLORS.primary },
       ".tabChipOff": { backgroundColor: TS.COLORS.surfaceHigh },
-      ".tabTxt": { fontSize: "14px", fontWeight: "bold", textAlign: "center" },
+      ".tabTxt": { fontSize: "13px", fontWeight: "bold", textAlign: "center" },
+      ".pmCreateBtn": {
+        flexDirection: "row",
+        justifyContent: "center",
+        alignItems: "center",
+        width: "228px",
+        height: "38px",
+        borderRadius: "15px",
+        backgroundColor: "#14352A",
+        borderWidth: "1px",
+        borderColor: "#22C55E",
+        "opacity:active": "0.75"
+      },
+      ".pmCreateIc": { width: "14px", height: "14px", marginRight: "5px" },
+      ".pmCreateTxt": { fontSize: "13px", fontWeight: "bold", color: "#4ADE80" },
+      ".pmInvCard": {
+        flexDirection: "column",
+        width: "228px",
+        borderRadius: "16px",
+        backgroundColor: "#1F2638",
+        borderWidth: "1px",
+        borderColor: "#3B82F6",
+        paddingLeft: "10px",
+        paddingRight: "10px",
+        paddingTop: "8px",
+        paddingBottom: "8px"
+      },
+      ".pmInvTitle": { fontSize: "13px", fontWeight: "bold", color: "#FFFFFF", lines: 1, textOverflow: "ellipsis" },
+      ".pmInvSub": { fontSize: "11px", color: "#93C5FD", marginTop: "2px", lines: 1, textOverflow: "ellipsis" },
+      ".pmInvRow": { flexDirection: "row", justifyContent: "space-between", width: "208px", marginTop: "7px" },
+      ".pmInvOk": { width: "108px", height: "28px", borderRadius: "14px", backgroundColor: TS.COLORS.primary, justifyContent: "center", alignItems: "center" },
+      ".pmInvNo": { width: "92px", height: "28px", borderRadius: "14px", backgroundColor: TS.COLORS.surfaceHigh, justifyContent: "center", alignItems: "center" },
+      ".pmInvBtnTxt": { fontSize: "12px", fontWeight: "bold", color: TS.COLORS.onPrimary },
+      ".pmInvBtnNoTxt": { fontSize: "12px", fontWeight: "bold", color: TS.COLORS.onSurfaceBody },
+      ".pmAtTag": { fontSize: "12px", fontWeight: "bold", color: "#FCA5A5", marginLeft: "4px", lines: 1 },
+      ".pmUnreadDot": { minWidth: "20px", height: "20px", borderRadius: "10px", backgroundColor: "#EF4444", justifyContent: "center", alignItems: "center", paddingLeft: "4px", paddingRight: "4px" },
+      ".pmUnreadTxt": { fontSize: "11px", fontWeight: "bold", color: "#FFFFFF" },
       ".tabTxtOn": { color: TS.COLORS.onPrimary },
       ".tabTxtOff": { color: TS.COLORS.onSurfaceBody },
       ".scroll": {
@@ -522,12 +664,18 @@ module.exports = function (toviRequire) {
     vm: {
       data: function () {
         return {
-          activeTab: "msgs",
+          activeTab: "pm",
           inAnnFolder: false,
           inUrgeFolder: false,
-          msgTabLbl: "消息动态",
+          pmTabLbl: "私信",
+          msgTabLbl: "动态",
           ownToken: "",
           unreadCount: 0,
+          pmUnreadTotal: 0,
+          pmThreads: [],
+          pmInvites: [],
+          pmCanCreateGroup: false,
+          pmLoading: false,
           annMeta: null,
           urgeMeta: null,
           urgeList: [],
@@ -546,11 +694,16 @@ module.exports = function (toviRequire) {
           mqScrollAmount: "25"
         };
       },
-      onInit: function () {
+      onInit: function (params) {
         var self = this;
         bridge.enableSwipeBack();
         self.syncFont();
         TS.syncMqPrefs(self, cache);
+        var rp = bridge.getRouterParams() || {};
+        var reqTab = String((params && params.tab) || rp.tab || "");
+        if (reqTab === "msgs" || reqTab === "following" || reqTab === "pm") {
+          self.activeTab = reqTab;
+        }
         cache.getPref("tovi_watch_token", "", function (tok) {
           if (tok) {
             self.ownToken = tok;
@@ -566,6 +719,9 @@ module.exports = function (toviRequire) {
       onShow: function () {
         this.syncFont();
         TS.syncMqPrefs(this, cache);
+        if (this.ownToken && this.activeTab === "pm") {
+          this.loadPmThreads(true);
+        }
       },
       syncFont: function () {
         var self = this;
@@ -754,6 +910,46 @@ module.exports = function (toviRequire) {
           if (out.length === 0) {
             out.push({ kind: "empty", title: this.loading ? "正在获取消息..." : "暂无消息 · 点此刷新" });
           }
+        } else if (this.activeTab === "pm") {
+          if (this.pmCanCreateGroup) {
+            out.push({ kind: "pm_create" });
+          }
+          if (this.pmInvites && this.pmInvites.length > 0) {
+            for (i = 0; i < this.pmInvites.length; i++) {
+              var inv = this.pmInvites[i];
+              if (!inv) continue;
+              out.push({
+                kind: "pm_inv",
+                inviteId: inv.inviteId || "",
+                title: String(inv.groupTitle || "协作组"),
+                sub: "来自 " + String((inv.inviter && inv.inviter.nickname) || "互关开发者") + " 的入组邀请"
+              });
+            }
+          }
+          if (this.pmThreads && this.pmThreads.length > 0) {
+            for (i = 0; i < this.pmThreads.length; i++) {
+              var th = this.pmThreads[i];
+              if (!th) continue;
+              var isGrp = th.kind === "group";
+              var prevRaw = String(th.lastPreview || "暂无私信记录").replace(/\s+/g, " ");
+              var tag = th.mentionUnread > 0 ? "·有人@你" : (isGrp ? ("·" + th.memberCount + "/5组") : (th.isMutual ? "·互关" : "·1+1"));
+              out.push({
+                kind: "pm_thread",
+                threadId: th.threadId || "",
+                title: String(th.title || "私信"),
+                actorShort: trimText(th.title || "私信", 7),
+                tagStr: tag,
+                mentionUnread: Number(th.mentionUnread || 0),
+                unread: Number(th.unreadCount || 0),
+                avatar: safeAvatar(th.avatarUrl, ""),
+                fullSub: prevRaw,
+                sub: trimText(prevRaw, 16)
+              });
+            }
+          }
+          if (out.length === 0 || (out.length === 1 && out[0].kind === "pm_create")) {
+            out.push({ kind: "empty", title: this.pmLoading ? "加密载入私信中..." : "暂无私信 · 去作者页发起" });
+          }
         } else {
           if (this.followingUsers && this.followingUsers.length > 0) {
             for (i = 0; i < this.followingUsers.length; i++) {
@@ -794,19 +990,84 @@ module.exports = function (toviRequire) {
             self.annMeta = res.announcementsMeta || null;
             self.urgeMeta = res.urgeMeta || null;
             self.unreadCount = Number(res.unreadCount || 0);
-            self.msgTabLbl = self.unreadCount > 0 ? ("消息(" + self.unreadCount + ")") : "消息动态";
+            self.msgTabLbl = self.unreadCount > 0 ? ("动态" + self.unreadCount) : "动态";
           }
           self.rebuildDisplayRows();
         });
+        self.loadPmThreads(false);
         if (self.activeTab === "following") {
           self.loadFollowing();
         }
+      },
+      loadPmThreads: function (silent) {
+        var self = this;
+        if (!silent) {
+          self.pmLoading = true;
+          if (self.activeTab === "pm") self.rebuildDisplayRows();
+        }
+        api.getPmThreads(function (ok, res) {
+          self.pmLoading = false;
+          if (ok && res) {
+            self.pmThreads = res.threads || [];
+            self.pmInvites = res.invites || [];
+            self.pmCanCreateGroup = !!res.canCreateGroup;
+            var u = 0;
+            for (var i = 0; i < self.pmThreads.length; i++) u += Number(self.pmThreads[i].unreadCount || 0);
+            u += self.pmInvites.length;
+            self.pmUnreadTotal = u;
+            self.pmTabLbl = u > 0 ? ("私信" + u) : "私信";
+          }
+          if (self.activeTab === "pm") self.rebuildDisplayRows();
+        });
+      },
+      openPmThread: function (row) {
+        if (!row || !row.threadId) return;
+        bridge.navPush("pmroom", { tid: String(row.threadId), title: String(row.title || "私信") });
+      },
+      decideInvite: function (row, accept) {
+        var self = this;
+        if (!row || !row.inviteId) return;
+        api.decidePmInvite(row.inviteId, !!accept, function (ok, res, err) {
+          bridge.toast(ok ? String((res && res.message) || (accept ? "已加入协作组" : "已拒绝邀请")) : api.humanError(res, err, "处理失败"));
+          if (ok) {
+            self.loadPmThreads(false);
+            if (accept && res && res.threadId) {
+              bridge.navPush("pmroom", { tid: String(res.threadId), title: String(row.title || "协作组") });
+            }
+          }
+        });
+      },
+      handleCreateGroup: function () {
+        var self = this;
+        bridge.openInputMethod({
+          inputText: "",
+          confirmText: "创建",
+          maxLength: 24
+        }, function (ok, txt) {
+          if (!ok) return;
+          var clean = String(txt || "").replace(/[\r\n\t]+/g, " ").replace(/^\s+|\s+$/g, "");
+          if (clean.length < 2) {
+            bridge.toast("协作组名称至少 2 个字");
+            return;
+          }
+          api.createPmGroup(clean, "", [], function (cok, cres, cerr) {
+            if (cok && cres && cres.threadId) {
+              bridge.toast("协作组已创建，可在详情邀请互关");
+              self.loadPmThreads(true);
+              bridge.navPush("pmroom", { tid: String(cres.threadId), title: clean });
+            } else {
+              bridge.toast(api.humanError(cres, cerr, "创建协作组失败"));
+            }
+          });
+        });
       },
       switchTab: function (tabId) {
         this.activeTab = tabId;
         this.rebuildDisplayRows();
         if (tabId === "following") {
           this.loadFollowing();
+        } else if (tabId === "pm") {
+          this.loadPmThreads(false);
         }
       },
       loadFollowing: function () {

@@ -83,7 +83,7 @@
     return document.getElementById(id);
   }
 
-  // Global image fallback: when primary storage (e.g. COS) fails, auto-switch to S3 Object Storage fallback.
+  // Global image fallback: when primary storage (e.g. COS) fails, auto-switch to Bitiful S4 fallback.
   document.addEventListener("error", (ev) => {
     const t = ev && ev.target;
     if (!t || t.tagName !== "IMG") return;
@@ -1243,6 +1243,7 @@
     else if (target === "security") {
       loadBindingStatus();
       if (window.ToviLoadQqBotCard) window.ToviLoadQqBotCard();
+      if (window.ToviPM && $("v1-pm-settings-host")) window.ToviPM.mountSettingsCard($("v1-pm-settings-host"));
     }
     else if (target === "account" || target === "appearance") loadProfile();
     else if (target === "device" && window.ToviPlayUI && window.ToviPlayUI.loadDeviceInfo) window.ToviPlayUI.loadDeviceInfo();
@@ -1532,7 +1533,10 @@
            <mdui-button class="creator-pref-btn" variant="outlined"><span slot="icon" class="tovi-ic" data-icon="settings"></span>设置</mdui-button>
            ${isFallback ? `<mdui-button class="creator-retry-btn" variant="text">刷新</mdui-button>` : ""}
          </div>`
-      : `<mdui-button class="creator-follow-btn" variant="${a.isFollowing ? "tonal" : "filled"}"><span slot="icon" class="tovi-ic" data-icon="${a.isFollowing ? "check" : "add"}"></span><span>${a.isFollowing ? "已关注" : "关注作者"}</span></mdui-button>`;
+      : `<div style="display:flex;gap:8px;flex-wrap:wrap;">
+           <mdui-button class="creator-follow-btn" variant="${a.isFollowing ? "tonal" : "filled"}"><span slot="icon" class="tovi-ic" data-icon="${a.isFollowing ? "check" : "add"}"></span><span>${a.isMutual ? "互相关注" : (a.isFollowing ? "已关注" : (a.isBlockedByMe ? "已拉黑" : "关注作者"))}</span></mdui-button>
+           ${(!a.isBlockedByMe && !a.hasBlockedMe && a.token !== "OFFICIAL" && a.token !== "SAFETY_BOT") ? `<mdui-button class="creator-dm-btn" variant="outlined"><span slot="icon" class="tovi-ic" data-icon="bubble"></span><span>发私信</span></mdui-button>` : ""}
+         </div>`;
     const badgeHtml = renderVBadge(a.badge, false);
     const levelHtml = a.level ? renderLevelPill(a.level, false) : "";
     const joinedTag = Number(a.joinedDays || 0) > 0 && a.token !== "OFFICIAL" && a.token !== "SAFETY_BOT"
@@ -1611,24 +1615,55 @@
     if (retryBtn) {
       retryBtn.addEventListener("click", () => loadAuthorView(prefix, token, activeTab));
     }
+    const dmBtn = heroEl.querySelector(".creator-dm-btn");
+    if (dmBtn) {
+      dmBtn.addEventListener("click", () => {
+        if (window.ToviPM) {
+          window.ToviPM.openDmWithUser(a.token, (tid) => {
+            window.__toviPendingPmTid = tid;
+            switchView("messages");
+            const pmChip = document.querySelector('#msg-filter-chips [data-msg-cat="pm"]');
+            if (pmChip) pmChip.click();
+          });
+        }
+      });
+    }
     const fBtn = heroEl.querySelector(".creator-follow-btn");
     if (fBtn) {
+      const syncV1Follow = () => {
+        const numEl = $(`${prefix}-followers-num`);
+        if (numEl) numEl.textContent = String(a.followersCount || 0);
+        fBtn.setAttribute("variant", a.isFollowing ? "tonal" : "filled");
+        const ic = fBtn.querySelector("[data-icon]");
+        if (ic) { ic.setAttribute("data-icon", a.isFollowing ? "check" : "add"); mountIcons(fBtn); }
+        const span = fBtn.querySelector("span:last-child");
+        if (span) span.textContent = a.isMutual ? "互相关注" : (a.isFollowing ? "已关注" : (a.isBlockedByMe ? "已拉黑" : "关注作者"));
+        if (dmBtn) dmBtn.style.display = (a.isBlockedByMe || a.hasBlockedMe) ? "none" : "";
+      };
       fBtn.addEventListener("click", async () => {
+        if (a.isBlockedByMe) { snack("您已将对方拉入黑名单，请在设置中移出黑名单"); return; }
+        if (a.isFollowing && window.ToviPM) {
+          window.ToviPM.openFollowActionModal({
+            targetToken: a.token,
+            nickname: a.nickname || a.token,
+            isMutual: Boolean(a.isMutual),
+            onChanged: (st) => {
+              a.isFollowing = Boolean(st.isFollowing);
+              a.isMutual = Boolean(st.isMutual);
+              a.isBlockedByMe = Boolean(st.isBlockedByMe);
+              if (st.followersCount !== undefined) a.followersCount = Number(st.followersCount || 0);
+              syncV1Follow();
+            },
+          });
+          return;
+        }
         const res = await apiJson(`/api/v1/authors/${encodeURIComponent(a.token)}/follow`, { method: "POST" });
         if (res.data && res.data.ok) {
           a.isFollowing = Boolean(res.data.following);
+          a.isMutual = Boolean(res.data.isMutual);
           a.followersCount = Number(res.data.followersCount || 0);
-          const numEl = $(`${prefix}-followers-num`);
-          if (numEl) numEl.textContent = String(a.followersCount);
-          fBtn.setAttribute("variant", a.isFollowing ? "tonal" : "filled");
-          const ic = fBtn.querySelector("[data-icon]");
-          if (ic) {
-            ic.setAttribute("data-icon", a.isFollowing ? "check" : "add");
-            mountIcons(fBtn);
-          }
-          const span = fBtn.querySelector("span:last-child");
-          if (span) span.textContent = a.isFollowing ? "已关注" : "关注作者";
-          snack(a.isFollowing ? "已关注 " + (a.nickname || a.token) : "已取消关注");
+          syncV1Follow();
+          snack(a.isMutual ? "已互相关注，现可自由私信" : (a.isFollowing ? "已关注 " + (a.nickname || a.token) : "已取消关注"));
         } else if (res.data && res.data.error) {
           snack(res.data.error);
         }
@@ -2197,9 +2232,12 @@
         subBtn.loading = true;
         subBtn.disabled = true;
         try {
+          const appHdr = { "Content-Type": "application/json", "X-Tovi-Client": "web", "X-Watch-Token": state.activeToken || sus.primaryToken || "" };
+          const awSus = getActiveWatch && getActiveWatch();
+          if (awSus && awSus.sessionToken) appHdr["X-Web-Session"] = awSus.sessionToken;
           const r = await fetch("/api/v1/account/suspension-appeal", {
             method: "POST",
-            headers: { "Content-Type": "application/json", "X-Watch-Token": state.activeToken || sus.primaryToken || "" },
+            headers: appHdr,
             body: JSON.stringify({ sanctionId: sus.sanctionId, token: state.activeToken || sus.primaryToken || "", explanation: exp, contact }),
           });
           const d = await r.json().catch(() => ({ ok: false, error: "服务器响应异常，请稍后重试" }));
@@ -4889,7 +4927,7 @@
 
   function _formatQrCamErr(err) {
     const nm = (err && err.name) || "";
-    if (nm === "SecurityError") return "摄像头权限仅支持 HTTPS 安全连接，请使用 https://play.example.com 访问。";
+    if (nm === "SecurityError") return "摄像头权限仅支持 HTTPS 安全连接，请使用 https://play.tovistudio.top 访问。";
     if (nm === "NotAllowedError" || nm === "PermissionDeniedError") return "浏览器已拒绝摄像头权限：请在地址栏或系统设置中允许本站使用「相机」，或直接点击下方「系统相机拍照扫码」。";
     if (nm === "NotFoundError" || nm === "DevicesNotFoundError") return "未检测到可用摄像头，请点击下方「系统相机拍照扫码」或改用手表令牌登录。";
     if (nm === "NotReadableError" || nm === "TrackStartError") return "摄像头正被其他程序占用或初始化失败，请重试或点击下方「系统相机拍照扫码」。";
@@ -5745,14 +5783,14 @@
         pill.className = "sec-status-pill " + (data.blocked ? "warn" : "ok");
         if (desc) {
           const grpTxt = Number(data.seenGroupCount || 0) > 1 ? ` · 已同步 ${data.seenGroupCount} 个群聊` : " · 全群与私聊互通";
-          desc.innerHTML = `已安全关联 QQ 账号（脱敏标识 <code>${escHtml(data.maskedQQOpenId || "-")}</code> · 绑定于 ${escHtml(data.boundAtText || "-")}${grpTxt}）。在官方群 <b>${escHtml(data.officialGroupNumber || "YOUR_COMMUNITY_GROUP")}</b> @<b>${escHtml(data.botName || "Tovi Play")}</b> 即可使用 <code>/状态</code>、<code>/打卡</code>、<code>/榜单</code>、<code>/推送</code> 与实库 Tovi AI；重新生成验证码可换绑。`;
+          desc.innerHTML = `已安全关联 QQ 账号（脱敏标识 <code>${escHtml(data.maskedQQOpenId || "-")}</code> · 绑定于 ${escHtml(data.boundAtText || "-")}${grpTxt}）。在官方群 <b>${escHtml(data.officialGroupNumber || "1141576689")}</b> @<b>${escHtml(data.botName || "Tovi Play")}</b> 即可使用 <code>/状态</code>、<code>/打卡</code>、<code>/榜单</code>、<code>/推送</code> 与实库 Tovi AI；重新生成验证码可换绑。`;
         }
         if (unbindBtn) unbindBtn.classList.remove("hidden");
       } else {
         pill.textContent = data.botEnabled ? "未绑定" : "未绑定（待超管启用）";
         pill.className = "sec-status-pill";
         if (desc) {
-          desc.innerHTML = `生成 4 位一次性防混淆验证码（仅 <b>3 分钟</b>有效，使用或过期后立即失效）。在官方反馈群 <b>${escHtml(data.officialGroupNumber || "YOUR_COMMUNITY_GROUP")}</b> 中 <b>@${escHtml(data.botName || "Tovi Play")}</b> 并发送 <code>/绑定 验证码</code> 即可安全绑定；群内全程脱敏展示，绝不暴露手表令牌、邮箱或密码。`;
+          desc.innerHTML = `生成 4 位一次性防混淆验证码（仅 <b>3 分钟</b>有效，使用或过期后立即失效）。在官方反馈群 <b>${escHtml(data.officialGroupNumber || "1141576689")}</b> 中 <b>@${escHtml(data.botName || "Tovi Play")}</b> 并发送 <code>/绑定 验证码</code> 即可安全绑定；群内全程脱敏展示，绝不暴露手表令牌、邮箱或密码。`;
         }
         if (unbindBtn) unbindBtn.classList.add("hidden");
       }
@@ -6056,7 +6094,19 @@
           $("msg-filter-chips").querySelectorAll("mdui-chip").forEach((c2) => {
             c2.selected = (c2 === ch);
           });
-          renderMessagesList();
+          const pmHost = $("v1-pm-host");
+          const msgList = $("msg-list");
+          if (state.msgFilter === "pm") {
+            if (msgList) msgList.classList.add("hidden");
+            if (pmHost) {
+              pmHost.classList.remove("hidden");
+              if (window.ToviPM) window.ToviPM.mountWorkspace(pmHost, {});
+            }
+          } else {
+            if (pmHost) pmHost.classList.add("hidden");
+            if (msgList) msgList.classList.remove("hidden");
+            renderMessagesList();
+          }
         });
       });
     }

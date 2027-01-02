@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Tovi Theme Store Backend Service (aiohttp)
-Listens on 127.0.0.1:8852, proxied by Nginx at https://api.example.com.
+Listens on 127.0.0.1:8852, proxied by Nginx at https://tovi.xfane.com:8452.
 """
 import asyncio
 import base64
@@ -45,6 +45,8 @@ import rpk_routes
 import sandbox_routes
 import safety_engine
 import link_inspector
+import pm_routes
+import pm_store
 from seed_assets import render_font_specimen_thumb, subset_ttf_for_watch
 from sfon_compiler import MAX_HAN_SFON_BYTES, compile_font_pair, compile_han_sfon_bounded, compile_ttf_to_sfon, gb2312_codepoints, verify_sfon
 import validator
@@ -53,15 +55,15 @@ import watch_store
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STORAGE_DIR = os.environ.get("TOVI_STORAGE_DIR", os.path.join(os.path.dirname(BASE_DIR), "storage"))
-PUBLIC_BASE = os.environ.get("TOVI_PUBLIC_BASE", "http://127.0.0.1:8852").rstrip("/")
-WATCH_RELAY_BASE = os.environ.get("TOVI_WATCH_RELAY_BASE", "").rstrip("/") or PUBLIC_BASE
+PUBLIC_BASE = os.environ.get("TOVI_PUBLIC_BASE", "https://play.tovistudio.top").rstrip("/")
+WATCH_RELAY_BASE = os.environ.get("TOVI_WATCH_RELAY_BASE", "https://static.tovistudio.top:8445").rstrip("/")
 STATIC_CDN_BASE = os.environ.get("TOVI_STATIC_CDN_BASE", "").rstrip("/")
 MEDIA_CDN_BASE = os.environ.get("TOVI_MEDIA_CDN_BASE", "").rstrip("/")
 API_RELAY_BASE = (
     os.environ.get("TOVI_API_RELAY_BASE", "").strip().rstrip("/")
     or (STATIC_CDN_BASE[:-len("/play-assets")] + "/play-api" if STATIC_CDN_BASE.endswith("/play-assets") else "")
 )
-DL_BASE = os.environ.get("TOVI_DL_BASE", "").rstrip("/") or (PUBLIC_BASE + "/z")
+DL_BASE = os.environ.get("TOVI_DL_BASE", "https://tovi-1464017249.cos.ap-shanghai.myqcloud.com/z").rstrip("/")
 COS_PUBLIC_BASE = DL_BASE[:-2] if DL_BASE.endswith("/z") else DL_BASE
 WEB_DIR = os.path.join(BASE_DIR, "web")
 
@@ -69,25 +71,25 @@ CATALOG_PATH = os.path.join(STORAGE_DIR, "catalog.json")
 DIY_INDEX_PATH = os.path.join(STORAGE_DIR, "diy_index.json")
 DIAG_LOG_PATH = os.path.join(STORAGE_DIR, "diag.log")
 RPK_DIR = os.path.join(STORAGE_DIR, "rpk")
-STORE_VERSION = "5.8.5"
-STORE_VERSION_CODE = 585
+STORE_VERSION = "5.8.6"
+STORE_VERSION_CODE = 586
 STORE_FORCE_UPDATE = (os.environ.get("TOVI_FORCE_UPDATE", "1") == "1")
 STORE_CHANGELOG = (
-    "1. 【标准 443 端口高速 S3 签名下载链路 4x-15x 提速】主题/字体/表盘主源升级为标准 443 端口 S3 签名高速源（TLS 1.2 RSA，16KB 手表窗口实测 442KB/s），并内置旧固件自动降级记忆零损耗切回直连；\n"
-    "2. 【对照官方 XTC 包深度省电优化】彻底根治设置/我的/绑定页 4.5 秒后台轮询泄漏，升级为分级退避轮询 + 官方同款引用计数唤醒锁（下载期不再常亮唤醒）+ 20% 低电量自适应省电 + 离线快速熔断；\n"
-    "3. 【修复 7 项核心 Bug + 预留 Tovi Chat（掌上QQRT）生态接口】修复详情页重复 onDestroy 导致永久限流、下载取消竞态、文件引擎唤醒锁泄漏、安装方式 2/4 异常、API 误重试及 ZIP 解压边界问题，并新增 Tovi Chat 一键免密 SSO 票据接口。"
+    "1. 【全面回退至 v5.7.8 经典极速下载链路与进度条】彻底移除导致小天才 C++ 底层拒连超时（st=0/45s假死）的带参 S3 与非 443 端口主源，全面恢复标准 443 纯净短链直连 + 经典平滑进度条，实测恢复 1-7 秒秒下；\n"
+    "2. 【全端上线「私信与协作组」加密系统 + 新增合规专项协议】支持互相关注、双图标取消关注/拉黑弹窗、未互关 1+1 防骚扰、互关 30 条/分纯文本+表情先审后发、长按撤回/引用/多选转发/举报、绿色认证开发者 5 人协作组（@提及/公告/头像/严审 RPK/一键内测码分享）、AES-256-GCM 全量加密落盘（含评论区）；\n"
+    "3. 【修复相册多选图片偏移渲染 Bug】重写相册网格为原生 stack 叠层与等宽边框，彻底消除多选时的图片偏移错位。"
 )
-RPK_COS_URL = f"{COS_PUBLIC_BASE}/rpk/tovi_play_5.8.5.rpk"
+RPK_COS_URL = f"{COS_PUBLIC_BASE}/rpk/tovi_play_5.8.6.rpk"
 
-# Targeted beta rollout (aligned with v5.8.5 stable global rollout)
-BETA_VERSION = os.environ.get("TOVI_BETA_VERSION", "5.8.5").strip()
-BETA_VERSION_CODE = int(os.environ.get("TOVI_BETA_VERSION_CODE", "585") or 585)
+# Targeted beta rollout (aligned with v5.8.6 stable global rollout)
+BETA_VERSION = os.environ.get("TOVI_BETA_VERSION", "5.8.6").strip()
+BETA_VERSION_CODE = int(os.environ.get("TOVI_BETA_VERSION_CODE", "586") or 586)
 BETA_TARGET_TOKENS = {
     watch_store.normalize_token(t)
-    for t in os.environ.get("TOVI_BETA_TARGETS", "").split(",")
+    for t in os.environ.get("TOVI_BETA_TARGETS", "FB36QNQD").split(",")
     if watch_store.normalize_token(t)
 }
-BETA_RPK_FILENAME = os.environ.get("TOVI_BETA_RPK_FILE", "tovi_play_5.8.5.rpk").strip()
+BETA_RPK_FILENAME = os.environ.get("TOVI_BETA_RPK_FILE", "tovi_play_5.8.6.rpk").strip()
 
 
 def _resolve_latest_rpk_path():
@@ -432,8 +434,8 @@ def build_album_img_url(x):
 
 
 LEGACY_PUBLIC_PREFIXES = (
-    "https://cdn.example.com/",
-    "http://cdn.example.com/",
+    "https://tovi-1464017249.cos.ap-shanghai.myqcloud.com/",
+    "http://tovi-1464017249.cos.ap-shanghai.myqcloud.com/",
 )
 
 
@@ -441,20 +443,22 @@ def resolve_url_pair(u):
     s = str(u or "").strip()
     if not s:
         return "", ""
-    for legacy_prefix in ("https://your-bucket.s3.example.com/", "http://your-bucket.s3.example.com/"):
+    for legacy_prefix in ("https://tovi.s3.bitiful.net/", "http://tovi.s3.bitiful.net/"):
         if s.startswith(legacy_prefix):
             s = f"{COS_PUBLIC_BASE}/{s[len(legacy_prefix):]}"
             break
-    for prefix in ("http://127.0.0.1/tovi-z/", "https://api.example.com/z/", "https://play.example.com/z/"):
+    for prefix in ("http://127.0.0.1/tovi-z/", "https://tovi.xfane.com:8452/z/", "https://play.tovistudio.top/z/"):
         if s.startswith(prefix):
             s = f"{DL_BASE}/{s[len(prefix):]}"
             break
     # Watch-safe canonical URLs (verified on real ND02 firmware 3.3.4 logs):
-    # 1. If S3 public-read prefix rules are active (port 443 RSA TLS1.2), serve direct query-free S3 CDN URL.
-    # 2. Preview images (/p/, /img/) are fetched by JS/image loader which supports low-RTT edge relay ports.
+    # 1. If Bitiful S3 public-read rules are active (4.5+ MB/s CN multi-line CDN, port 443 RSA TLS1.2),
+    #    serve direct query-free Bitiful S3 URL as primary.
+    # 2. Preview images (/p/, /img/) are fetched by JS/image loader which supports Shanghai :8445 BGP (32ms).
     # 3. Native C++ downloaders (downloadThemeRes for /z/, installApp for /rpk/) REJECT non-443 ports
-    #    (0 edge hits, st=0 after 16s), while standard port 443 succeeds directly.
-    #    Always serve port-443 Dual-Cert Primary for /z/ & /rpk/, with compact S3 port-443 Presigned V2 fallback.
+    #    (:8452/:8445 -> 0 hits, st=0 after 16s), while standard port 443 succeeds directly (dial_601 in 2s).
+    #    Always serve port-443 Dual-Cert HK origin as PRIMARY for /z/ & /rpk/, with Bitiful S3 port-443
+    #    Presigned V2 (East China 4.5MB/s, TLS 1.2 RSA-2048, <=160B) as fast fallback!
     s_key = cos_sync.extract_storage_key(s)
     if s_key and s_key.startswith(("z/", "rpk/", "p/", "img/")):
         hk_u = f"{PUBLIC_BASE}/{s_key}"
@@ -465,27 +469,12 @@ def resolve_url_pair(u):
                 return s3_pub, hk_u
         if s_key.startswith(("p/", "img/")):
             return relay_u, (hk_u if hk_u != relay_u else "")
-        if s_key.startswith("z/"):
-            # Standard port-443 S3 Presigned V2 (<=160B, TLSv1.2 RSA-2048, benchmarked at 442.7 KB/s on 16KB
-            # RTOS watch window — 4x-15x faster than cross-border origin), with query-free port-443 origin fallback.
-            if cos_sync.s3_enabled():
-                try:
-                    cand = cos_sync.sign_s3_get_url(s_key, expires=86400, quantize_sec=0)
-                    if cand and len(cand) < 250:
-                        return cand, hk_u
-                except Exception:
-                    pass
+        if s_key.startswith(("z/", "rpk/")):
+            # Battle-tested v5.7.8 policy (100% proven by live ND02/ND06A logs):
+            # XTC native C++ downloadThemeRes rejects BOTH non-443 ports (:8452/:8445) AND S3 presigned
+            # query strings (?AWSAccessKeyId=...) with st=0 / 45s stalls, whereas clean query-free port-443
+            # Dual-Cert origin (https://play.tovistudio.top/z/...) succeeds in 1-7 seconds consistently!
             return hk_u, ""
-        if s_key.startswith("rpk/"):
-            s3_fb = ""
-            if cos_sync.s3_enabled():
-                try:
-                    cand = cos_sync.sign_s3_get_url(s_key, expires=86400, quantize_sec=0)
-                    if cand and len(cand) < 250:
-                        s3_fb = cand
-                except Exception:
-                    s3_fb = ""
-            return hk_u, s3_fb
     p, fb = cos_sync.build_dual_urls(s)
     return (p or s), fb
 
@@ -1223,7 +1212,7 @@ async def handle_health(request):
     counts = _category_counts(items, diy_items)
     return web.json_response({
         "ok": True,
-        "service": "tovi-play",
+        "service": "tovi-themestore",
         "version": STORE_VERSION,
         "dlBase": DL_BASE,
         "cosEnabled": cos_enabled(),
@@ -2287,7 +2276,7 @@ async def handle_diy_lookup(request):
 
 def _maybe_browser_s3_redirect(request, s3_key: str):
     """For standard web browsers (GET + Mozilla UA), 302-redirect heavy binary downloads
-    directly to S3 CDN (presigned V2 URL if private, public URL if public),
+    directly to Bitiful/S3 CDN (presigned V2 URL if private, public URL if public) at 4.5+ MB/s,
     offloading origin bandwidth 100% for smartwatch clients (xtc/XTCWatch/empty UA stay direct 200)."""
     if request.method != "GET" or not cos_sync.s3_enabled():
         return None
@@ -4836,7 +4825,11 @@ async def handle_author_detail(request):
         "worksCount": len(pool) + len(rpk_pool),
         "themeCount": len(pool),
         "rpkCount": len(rpk_pool),
-        "isFollowing": bool(caller_tok and watch_store.is_following(STORAGE_DIR, caller_tok, aid)),
+        **(
+            watch_store.get_relation_state(STORAGE_DIR, caller_tok, aid)
+            if caller_tok and not is_self
+            else {"isFollowing": False, "isFollowedBy": False, "isMutual": False, "isBlockedByMe": False, "hasBlockedMe": False}
+        ),
         "isSelf": is_self,
         "canViewFollowing": is_self or show_fg,
         "canViewFollowers": is_self or show_fr,
@@ -4872,6 +4865,8 @@ async def handle_author_follow(request):
     res = watch_store.toggle_follow(STORAGE_DIR, tok, aid)
     if not res:
         return web.json_response({"ok": False, "error": "操作失败"}, status=400)
+    if res.get("error"):
+        return web.json_response({"ok": False, "error": res["error"], "blocked": bool(res.get("blocked"))}, status=403)
     if res.get("following") and aid not in ("OFFICIAL", "SAFETY_BOT"):
         watch_store.push_notification(
             STORAGE_DIR, aid, "follow", actor_tok=tok, snippet="关注了你",
@@ -7873,6 +7868,48 @@ def create_app():
     app.router.add_get("/api/v1/legal/all", handle_legal_all)
     app.router.add_get("/api/v1/ecosystem/tovi-chat", handle_ecosystem_tovi_chat)
     app.router.add_post("/api/v1/watch/sso-ticket", handle_watch_sso_ticket)
+
+    # Initialize encrypted PM & Collaboration Group DB + encrypt any legacy plaintext comments at rest
+    try:
+        pm_store.init_db(STORAGE_DIR)
+        watch_store.migrate_comments_encryption(STORAGE_DIR)
+    except Exception as _e_pm_init:
+        print(f"[pm_init] warning: {_e_pm_init}")
+
+    def _pm_check_admin(request):
+        sid = admin_routes._extract_admin_sid(request)
+        ip = admin_routes._client_ip(request)
+        ua = request.headers.get("User-Agent", "")
+        sess, rec, err = admin_store.verify_admin_session(STORAGE_DIR, sid, ip, ua)
+        if err or not sess or not rec:
+            return None, web.json_response({"ok": False, "error": err or "未登录管理后台"}, status=401)
+        return rec, None
+
+    def _pm_admin_audit(adm, action, target_type, target_id, summary=""):
+        try:
+            admin_store.append_audit(
+                STORAGE_DIR,
+                admin_id=str(adm.get("adminId") or ""),
+                admin_name=str(adm.get("displayName") or adm.get("username") or "admin"),
+                action=action,
+                target_type=target_type,
+                target_id=target_id,
+                summary=summary,
+            )
+        except Exception:
+            pass
+
+    pm_routes.register_pm_routes(app, {
+        "storage_dir": STORAGE_DIR,
+        "check_actor_auth": _check_actor_auth,
+        "public_base": PUBLIC_BASE,
+        "resolve_author_meta": _resolve_author_meta,
+        "public_catalog_pool": _public_catalog_pool,
+        "public_diy_pool": _public_diy_pool,
+        "check_admin_auth": _pm_check_admin,
+        "record_admin_audit": _pm_admin_audit,
+    })
+
     app.router.add_get("/z/icon-compat/{item_id}.zip", handle_icon_compat_zip)
 
     app.router.add_get("/z/{cat}/{filename}", lambda r: handle_static_asset(r, "z"))
@@ -8239,7 +8276,7 @@ async def handle_partner_novastore_meta(request):
             "sizeKb": max(1, (sz + 1023) // 1024),
             "rpkUrl": dl_url,
             "rpkFallbackUrl": dl_url,
-            "qqGroup": "YOUR_COMMUNITY_GROUP",
+            "qqGroup": "133474092",
         },
     })
 
@@ -8814,7 +8851,7 @@ async def handle_watch_album_jpg_proxy(request):
         # Strict allowlist to our own COS / S3 / domain hosts (SSRF safe)
         from urllib.parse import urlparse as _up2
         h = (_up2(raw_src).hostname or "").lower()
-        allowed_hosts = {"play.example.com", "static.example.com", "api.example.com", "cdn.example.com", "s3.example.com", "your-bucket.s3.example.com"}
+        allowed_hosts = {"play.tovistudio.top", "static.tovistudio.top", "tovi.xfane.com", "tovi-1464017249.cos.ap-shanghai.myqcloud.com", "s3.bitiful.net", "tovi.s3.bitiful.net"}
         _s3_bkt = os.environ.get("TOVI_S3_BUCKET", "").strip().lower()
         _s3_ep = os.environ.get("TOVI_S3_ENDPOINT", "").strip()
         if _s3_ep:
@@ -8823,7 +8860,7 @@ async def handle_watch_album_jpg_proxy(request):
                 allowed_hosts.add(_ep_h)
                 if _s3_bkt:
                     allowed_hosts.add(f"{_s3_bkt}.{_ep_h}")
-        if h in allowed_hosts or h == (_up2(PUBLIC_BASE).hostname or "").lower():
+        if h in allowed_hosts or h.endswith(".tovistudio.top"):
             try:
                 import aiohttp as _aio
                 timeout = _aio.ClientTimeout(total=8, connect=3)

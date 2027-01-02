@@ -135,7 +135,7 @@
             </div>
 
             <h2 class="v2-auth-title" id="v2-auth-h">${isAddingWatch ? "绑定新手表 / 切换账号" : "登录 Tovi Play"}</h2>
-            <p class="v2-auth-sub" id="v2-auth-sub">选择任意一种方式安全连接你的RTOS 智能手表手表账号</p>
+            <p class="v2-auth-sub" id="v2-auth-sub">选择任意一种方式安全连接你的小天才手表账号</p>
 
             <div class="v2-auth-tabs" id="v2-auth-tabs" role="tablist" aria-label="登录方式">
               <div class="v2-auth-tab-thumb" aria-hidden="true"></div>
@@ -555,7 +555,7 @@
 
         function formatCameraError(err) {
           const nm = (err && err.name) || "";
-          if (nm === "SecurityError") return "摄像头权限仅在 HTTPS 安全连接下可用，请使用 https://play.example.com 访问。";
+          if (nm === "SecurityError") return "摄像头权限仅在 HTTPS 安全连接下可用，请使用 https://play.tovistudio.top 访问。";
           if (nm === "NotAllowedError" || nm === "PermissionDeniedError") return "浏览器已拒绝摄像头权限：请在地址栏左侧锁图标或系统设置中允许本站使用「相机」，或直接点击「系统相机拍照扫码」。";
           if (nm === "NotFoundError" || nm === "DevicesNotFoundError") return "未检测到可用摄像头，请使用「系统相机拍照扫码」或切换手表令牌登录。";
           if (nm === "NotReadableError" || nm === "TrackStartError") return "摄像头正被其他应用占用或系统初始化失败，请关闭占用相机的程序后重试，或点击「系统相机拍照扫码」。";
@@ -1214,6 +1214,10 @@
     let followersCount = Number(a.followersCount !== undefined ? a.followersCount : (a.followerCount || 0));
     const followingCount = Number(a.followingCount || 0);
     let following = Boolean(a.isFollowing || data.isFollowing);
+    let isMutual = Boolean(a.isMutual);
+    let isBlockedByMe = Boolean(a.isBlockedByMe);
+    let hasBlockedMe = Boolean(a.hasBlockedMe);
+    const followLabel = () => (isMutual ? "互相关注" : (following ? "已关注" : (isBlockedByMe ? "已拉黑" : "关注作者")));
     let activeTab = rpkWorks.length ? "rpk" : "theme";
 
     const COVER_PRESETS = {
@@ -1240,7 +1244,8 @@
                 <a href="#/settings" class="v2-btn v2-btn-subtle v2-btn-sm">设置</a>
                 <a href="#/console" class="v2-btn v2-btn-primary v2-btn-sm">创作中心</a>
               ` : `
-                <button type="button" class="v2-btn ${following ? "v2-btn-subtle" : "v2-btn-primary"} v2-btn-sm" id="v2-follow-btn">${following ? "已关注" : "关注作者"}</button>
+                <button type="button" class="v2-btn ${following ? "v2-btn-subtle" : "v2-btn-primary"} v2-btn-sm" id="v2-follow-btn">${followLabel()}</button>
+                ${(!isBlockedByMe && !hasBlockedMe && a.token !== "OFFICIAL" && a.token !== "SAFETY_BOT") ? `<button type="button" class="v2-btn v2-btn-tonal v2-btn-sm" id="v2-dm-btn">发私信</button>` : ""}
               `}
             </div>
           </div>
@@ -1391,26 +1396,52 @@
     stage.querySelector("#v2-open-followers").onclick = () => openRelSheet("followers", "粉丝列表");
     stage.querySelector("#v2-open-following").onclick = () => openRelSheet("following", "关注列表");
 
-    // Follow button (reverts properly on failure & updates count!)
+    // Follow button: when already following/mutual, open Dual-SVG modal (取消关注 / 拉入黑名单并取消关注)
     const fBtn = stage.querySelector("#v2-follow-btn");
+    const dmBtn = stage.querySelector("#v2-dm-btn");
+    if (dmBtn) {
+      dmBtn.onclick = () => {
+        if (!V2.isAuthed()) { openLoginSheet(); return; }
+        if (window.ToviPM) window.ToviPM.openDmWithUser(a.token || tok);
+      };
+    }
     if (fBtn) {
+      const syncF = () => {
+        fBtn.textContent = followLabel();
+        fBtn.className = `v2-btn ${following ? "v2-btn-subtle" : "v2-btn-primary"} v2-btn-sm`;
+        const fc = stage.querySelector("#v2-fwer-cnt");
+        if (fc) fc.textContent = String(followersCount);
+        if (dmBtn) dmBtn.style.display = (isBlockedByMe || hasBlockedMe) ? "none" : "";
+      };
       fBtn.onclick = async () => {
         if (!V2.isAuthed()) { openLoginSheet(); return; }
-        const prev = following;
-        following = !following;
-        followersCount = Math.max(0, followersCount + (following ? 1 : -1));
-        const syncF = () => {
-          fBtn.textContent = following ? "已关注" : "关注作者";
-          fBtn.className = `v2-btn ${following ? "v2-btn-subtle" : "v2-btn-primary"} v2-btn-sm`;
-          const fc = stage.querySelector("#v2-fwer-cnt");
-          if (fc) fc.textContent = String(followersCount);
-        };
-        syncF();
+        if (isBlockedByMe) {
+          V2.toast("您已将对方拉入黑名单，请前往「设置 → 私信与隐私」移出黑名单");
+          return;
+        }
+        if (following && window.ToviPM) {
+          window.ToviPM.openFollowActionModal({
+            targetToken: a.token || tok,
+            nickname: a.nickname || tok,
+            isMutual,
+            onChanged: (st) => {
+              following = Boolean(st.isFollowing);
+              isMutual = Boolean(st.isMutual);
+              isBlockedByMe = Boolean(st.isBlockedByMe);
+              if (st.followersCount !== undefined) followersCount = Number(st.followersCount || 0);
+              syncF();
+            },
+          });
+          return;
+        }
         const r = await V2.api(`/api/v1/authors/${encodeURIComponent(a.token || tok)}/follow`, { method: "POST" });
-        if (!r.ok) {
-          following = prev;
-          followersCount = Math.max(0, followersCount + (following ? 1 : -1));
+        if (r.ok) {
+          following = Boolean(r.data && r.data.following);
+          isMutual = Boolean(r.data && r.data.isMutual);
+          if (r.data && r.data.followersCount !== undefined) followersCount = Number(r.data.followersCount || 0);
           syncF();
+          V2.toast(isMutual ? "已互相关注，现可自由私信（30条/分钟）" : (following ? "已关注作者" : "已取消关注"));
+        } else {
           V2.toast((r.data && r.data.error) || "操作失败");
         }
       };
@@ -1494,16 +1525,20 @@
   // ==================== 6. MESSAGES, URGE & ANNOUNCEMENTS (Full One-Click Mark-All-Read + Per-Tab Sync!) ====================
   async function renderMessages(stage, seq) {
     V2.hideStickyBar();
-    let tab = (V2.isAuthed() && V2.state.unreadCount > 0) ? "noti" : "ann";
+    const hq = new URLSearchParams((window.location.hash.split("?")[1] || ""));
+    const reqTab = hq.get("tab") || "";
+    const reqTid = hq.get("tid") || "";
+    let tab = ["pm", "noti", "ann", "urge"].includes(reqTab) ? reqTab : ((V2.isAuthed() && V2.state.unreadCount > 0) ? "noti" : "pm");
     let notiCat = "all";
 
     stage.innerHTML = `
       <div class="v2-sec-head" style="margin-bottom:14px;flex-wrap:wrap;gap:10px;">
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-          <h1 class="v2-sec-title" style="font-size:24px;">消息与官方公告</h1>
+          <h1 class="v2-sec-title" style="font-size:24px;">消息与私信中心</h1>
           ${V2.isAuthed() ? `<button type="button" class="v2-btn v2-btn-tonal v2-btn-sm" id="v2-msg-readall-global">${V2.icon("check", 15)}<span>一键全部已读</span></button>` : ""}
         </div>
         <div class="v2-seg">
+          <button type="button" class="v2-seg-btn ${tab === "pm" ? "active" : ""}" data-mtab="pm">私信与协作组</button>
           <button type="button" class="v2-seg-btn ${tab === "noti" ? "active" : ""}" data-mtab="noti">个人消息</button>
           <button type="button" class="v2-seg-btn ${tab === "ann" ? "active" : ""}" data-mtab="ann">官方公告</button>
           <button type="button" class="v2-seg-btn ${tab === "urge" ? "active" : ""}" data-mtab="urge">催更提醒</button>
@@ -1546,6 +1581,15 @@
     async function draw() {
       stage.querySelectorAll("[data-mtab]").forEach((b) => b.classList.toggle("active", b.dataset.mtab === tab));
       const box = stage.querySelector("#v2-msg-body");
+      if (tab === "pm") {
+        if (!V2.isAuthed()) {
+          box.innerHTML = `<div class="v2-card v2-empty"><div class="v2-empty-title">登录并绑定手表后使用私信与协作组</div><button type="button" class="v2-btn v2-btn-primary v2-btn-sm" id="v2-pm-login">立即登录</button></div>`;
+          box.querySelector("#v2-pm-login").onclick = openLoginSheet;
+          return;
+        }
+        if (window.ToviPM) window.ToviPM.mountWorkspace(box, { initialTid: reqTid });
+        return;
+      }
       if (tab === "ann") {
         const { data } = await V2.api("/api/v1/announcements?limit=30");
         if (seq && !V2.isRouteActive(seq)) return;
@@ -2243,6 +2287,8 @@
         </div>
       </div>
 
+      ${V2.isAuthed() ? `<div id="v2-pm-settings-host"></div>` : ""}
+
       <div class="v2-list-card">
         <button type="button" class="v2-row-btn" id="v2-set-guide"><span style="display:flex;align-items:center;gap:10px;">${V2.icon("help", 18)}<b>机型兼容与使用指南</b></span>${V2.icon("chev_right", 16)}</button>
         <button type="button" class="v2-row-btn" id="v2-set-legal"><span style="display:flex;align-items:center;gap:10px;">${V2.icon("shield", 18)}<b>用户协议、隐私政策与分发办法</b></span>${V2.icon("chev_right", 16)}</button>
@@ -2253,6 +2299,8 @@
     `;
 
     V2.ui.mountAll(stage);
+    const pmSetHost = stage.querySelector("#v2-pm-settings-host");
+    if (pmSetHost && window.ToviPM) window.ToviPM.mountSettingsCard(pmSetHost);
     stage.querySelector("#v2-set-back-v1").onclick = () => V2.switchToClassicV1();
     stage.querySelectorAll("[data-tmode]").forEach((b) => { b.onclick = () => { V2.applyTheme(b.dataset.tmode, V2.getThemePrefs().accent); renderSettings(stage); }; });
     stage.querySelectorAll("[data-tacc]").forEach((b) => { b.onclick = () => { V2.applyTheme(V2.getThemePrefs().mode, b.dataset.tacc); renderSettings(stage); }; });
@@ -2725,7 +2773,7 @@
               </div>
             </div>
             <div style="padding:14px;border-radius:var(--r-md);background:var(--bg-subtle);font-size:13.5px;line-height:1.7;">
-              <div><b>官方交流 QQ 群：</b>请配置您的社区交流群</div>
+              <div><b>官方交流 QQ 群：</b>1141576689 / 133474092</div>
               <div><b>GitHub 开源地址：</b><a href="https://github.com/Yonyuan123/Tovi-Play" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600;">https://github.com/Yonyuan123/Tovi-Play</a>（GNU AGPL-3.0）</div>
               <div><b>未成年人保护与合规依据：</b>全面遵循《网络安全法》《个人信息保护法》《未成年人网络保护条例》等现行法律法规，严格执行内容审核与违规申诉复核机制。</div>
             </div>
