@@ -17,9 +17,9 @@ Verify locally after cloning with `sha256sum tools/<filename>` (all 4 files are 
 
 ---
 
-## 2. Historical `.rpk` Release Milestones (88 Total Builds: `2026-12-10` → `2026-12-31`)
+## 2. Historical `.rpk` Release Milestones (88 Total Builds: `2026-12-10` → `2027-01-02`)
 
-Across 21 days of private pre-open-source development, **87 sequential `.rpk` builds** were produced from `v1.0.0` (`52.93 KB`) to `v5.7.9` (`419.03 KB`). Key milestones and their full SHA-256 digests:
+Across private pre-open-source development and public releases, **88 sequential `.rpk` builds** were produced from `v1.0.0` (`52.93 KB`) to `v5.8.0` (`417.78 KB`). Key milestones and their full SHA-256 digests:
 
 | Version / 版本 | Build Timestamp (`mtime`) | Package Size / 体积 | Full SHA-256 Digest |
 | :--- | :--- | :---: | :--- |
@@ -40,3 +40,4 @@ Across 21 days of private pre-open-source development, **87 sequential `.rpk` bu
 | [`v5.7.7`](https://github.com/Yonyuan123/Tovi-Play/releases/tag/v5.7.7) | `2026-12-31 11:24:46 +08:00` | `428,315 B` (418.28 KB) | `3f41319a2af3bb3aa9963c09e39207c78d2cfdce6d8aed56190eb8c3f5440381` |
 | [`v5.7.8`](https://github.com/Yonyuan123/Tovi-Play/releases/tag/v5.7.8) | `2026-12-31 16:45:36 +08:00` | `428,682 B` (418.63 KB) | `912d63f41f66be90ab96712fe1ebb95cdf37d386f2c53e2b44d7f759d63f1749` |
 | [`v5.7.9`](https://github.com/Yonyuan123/Tovi-Play/releases/tag/v5.7.9) | `2026-12-31 17:43:42 +08:00` | `429,087 B` (419.03 KB) | `65aac4d18e4c887b961f939ff66ebdf0e023ee0e7b9c2bce2f0540b99f5966ae` |
+| [`v5.8.0`](https://github.com/Yonyuan123/Tovi-Play/releases/tag/v5.8.0) | `2027-01-02 10:42:57 +08:00` | `427,803 B` (417.78 KB) | `68e04bf979bcff07ecbc610b0fa2c796742630209e3c4f66725842688168a1c8` |

@@ -85,7 +85,10 @@ npm install --no-save esbuild
 
 # 按需将 watch-app/src/common/cache.js 中的 API 地址修改为你的服务器域名后执行：
 node tools/build_rpk.cjs
-node tools/check_rpk.cjs dist/com.tovi.themestore.release.5.7.9.rpk
+VER=$(node -p "require('./watch-app/manifest.json').versionName")
+node tools/check_rpk.cjs "dist/com.tovi.themestore.release.${VER}.rpk"
+node tools/test_perf_guard.cjs
+python3 tools/bench_perf.py
 ```
 
 ---

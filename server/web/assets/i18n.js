@@ -119,7 +119,27 @@
     }
   };
 
-  const GLOBE_SVG = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>`;
+  // Crisp rounded inline SVG flags (renders identically on Windows/macOS/iOS/Android; zero emoji fallback issues)
+  function _flagWrap(inner) {
+    return `<svg viewBox="0 0 24 16" width="18" height="12" style="display:block;flex-shrink:0;border-radius:2.5px;box-shadow:0 0 0 0.75px rgba(128,128,128,.32);overflow:hidden;" aria-hidden="true">${inner}</svg>`;
+  }
+  const FLAG_SVGS = {
+    "zh-CN": _flagWrap('<rect width="24" height="16" fill="#DE2910"/><polygon fill="#FFDE00" points="4.8,2.1 5.5,4.2 7.7,4.2 5.9,5.5 6.6,7.6 4.8,6.3 3.0,7.6 3.7,5.5 1.9,4.2 4.1,4.2"/><circle cx="9.6" cy="2.3" r="0.7" fill="#FFDE00"/><circle cx="11.1" cy="3.8" r="0.7" fill="#FFDE00"/><circle cx="11.1" cy="5.8" r="0.7" fill="#FFDE00"/><circle cx="9.6" cy="7.3" r="0.7" fill="#FFDE00"/>'),
+    "zh-HK": _flagWrap('<rect width="24" height="16" fill="#DE2910"/><g transform="translate(12,8)" fill="#FFFFFF"><ellipse cx="0" cy="-3.2" rx="1.4" ry="2.7"/><ellipse cx="0" cy="-3.2" rx="1.4" ry="2.7" transform="rotate(72)"/><ellipse cx="0" cy="-3.2" rx="1.4" ry="2.7" transform="rotate(144)"/><ellipse cx="0" cy="-3.2" rx="1.4" ry="2.7" transform="rotate(216)"/><ellipse cx="0" cy="-3.2" rx="1.4" ry="2.7" transform="rotate(288)"/><circle r="1.2" fill="#DE2910"/></g>'),
+    "zh-TW": _flagWrap('<rect width="24" height="16" fill="#DE2910"/><polygon fill="#FFDE00" points="4.8,2.1 5.5,4.2 7.7,4.2 5.9,5.5 6.6,7.6 4.8,6.3 3.0,7.6 3.7,5.5 1.9,4.2 4.1,4.2"/><circle cx="9.6" cy="2.3" r="0.7" fill="#FFDE00"/><circle cx="11.1" cy="3.8" r="0.7" fill="#FFDE00"/><circle cx="11.1" cy="5.8" r="0.7" fill="#FFDE00"/><circle cx="9.6" cy="7.3" r="0.7" fill="#FFDE00"/>'),
+    "en": _flagWrap('<rect width="24" height="16" fill="#FFFFFF"/><g fill="#B22234"><rect y="0" width="24" height="1.3"/><rect y="2.5" width="24" height="1.3"/><rect y="5" width="24" height="1.3"/><rect y="7.5" width="24" height="1.3"/><rect y="10" width="24" height="1.3"/><rect y="12.5" width="24" height="1.3"/><rect y="14.8" width="24" height="1.2"/></g><rect width="10.5" height="8.8" fill="#3C3B6E"/><g fill="#FFFFFF"><circle cx="2.2" cy="2" r="0.65"/><circle cx="5.2" cy="2" r="0.65"/><circle cx="8.2" cy="2" r="0.65"/><circle cx="3.7" cy="4.3" r="0.65"/><circle cx="6.7" cy="4.3" r="0.65"/><circle cx="2.2" cy="6.6" r="0.65"/><circle cx="5.2" cy="6.6" r="0.65"/><circle cx="8.2" cy="6.6" r="0.65"/></g>'),
+    "ja": _flagWrap('<rect width="24" height="16" fill="#FFFFFF"/><circle cx="12" cy="8" r="4.5" fill="#BC002D"/>'),
+    "ko": _flagWrap('<rect width="24" height="16" fill="#FFFFFF"/><path d="M12,4 A4,4 0 0,1 12,12 A2,2 0 0,1 12,8 A2,2 0 0,0 12,4 Z" fill="#CD2E3A"/><path d="M12,12 A4,4 0 0,1 12,4 A2,2 0 0,1 12,8 A2,2 0 0,0 12,12 Z" fill="#0047A0"/><g stroke="#111111" stroke-width="0.9" stroke-linecap="round"><line x1="3.2" y1="4.6" x2="6" y2="2.6"/><line x1="4.2" y1="5.8" x2="7" y2="3.8"/><line x1="18" y1="2.6" x2="20.8" y2="4.6"/><line x1="17" y1="3.8" x2="19.8" y2="5.8"/><line x1="3.2" y1="11.4" x2="6" y2="13.4"/><line x1="4.2" y1="10.2" x2="7" y2="12.2"/><line x1="18" y1="13.4" x2="20.8" y2="11.4"/><line x1="17" y1="12.2" x2="19.8" y2="10.2"/></g>'),
+    "es": _flagWrap('<rect width="24" height="16" fill="#AA151B"/><rect y="4" width="24" height="8" fill="#F1BF00"/><rect x="5.2" y="6" width="2.6" height="3.8" rx="0.8" fill="#AA151B"/>'),
+    "fr": _flagWrap('<rect width="8" height="16" fill="#002395"/><rect x="8" width="8" height="16" fill="#FFFFFF"/><rect x="16" width="8" height="16" fill="#ED2939"/>'),
+    "de": _flagWrap('<rect width="24" height="5.34" fill="#111111"/><rect y="5.33" width="24" height="5.34" fill="#DD0000"/><rect y="10.66" width="24" height="5.34" fill="#FFCE00"/>'),
+    "ru": _flagWrap('<rect width="24" height="5.34" fill="#FFFFFF"/><rect y="5.33" width="24" height="5.34" fill="#0039A6"/><rect y="10.66" width="24" height="5.34" fill="#D52B1E"/>'),
+    "th": _flagWrap('<rect width="24" height="16" fill="#A51931"/><rect y="2.6" width="24" height="10.8" fill="#F4F5F8"/><rect y="5.2" width="24" height="5.6" fill="#2D2A4A"/>'),
+    "vi": _flagWrap('<rect width="24" height="16" fill="#DA251D"/><polygon fill="#FFFF00" points="12,3.4 13.3,7.3 17.4,7.3 14.1,9.7 15.3,13.6 12,11.2 8.7,13.6 9.9,9.7 6.6,7.3 10.7,7.3"/>')
+  };
+  function getFlagSvg(code) {
+    return FLAG_SVGS[code] || FLAG_SVGS["zh-CN"];
+  }
   const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "CODE", "PRE", "TEXTAREA", "SVG", "NOSCRIPT", "CANVAS"]);
   const AUTHOR_CLASS_RE = /\b(author-name|v2-author-name|cmt-author|pub-author|work-author-raw|adm-raw-val)\b/;
   const ATTR_LIST = ["label", "placeholder", "title", "aria-label", "helper", "data-tip", "alt"];
@@ -512,6 +532,7 @@
 
   function updateControlsUi() {
     const cur = getLangObj(curLang);
+    document.querySelectorAll(".tovi-lang-cur-flag").forEach((el) => { el.innerHTML = getFlagSvg(cur.code); });
     document.querySelectorAll(".tovi-lang-cur-short").forEach((el) => { el.textContent = cur.short; });
     document.querySelectorAll(".tovi-lang-orig-btn").forEach((origBtn) => {
       if (curLang === "zh-CN") {
@@ -581,15 +602,15 @@
 
     const optHtml = (l) => `
       <button type="button" role="menuitem" class="tovi-lang-opt ${l.code === curLang ? "active" : ""}" data-lang="${l.code}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:7px 10px;border:0;border-radius:9px;background:${l.code === curLang ? "var(--bg-subtle,rgba(16,185,129,.12))" : "transparent"};color:var(--ink-primary,inherit);font-size:12.5px;font-weight:600;cursor:pointer;text-align:left;white-space:nowrap;">
-        <span>${l.label}</span>
+        <span style="display:inline-flex;align-items:center;gap:8px;">${getFlagSvg(l.code)}<span>${l.label}</span></span>
         <span style="font-size:10.5px;opacity:.55;font-weight:700;">${l.badge}</span>
       </button>
     `;
 
     wrap.innerHTML = `
       <button type="button" class="tovi-lang-orig-btn" style="${curLang === "zh-CN" ? "display:none;" : ""}height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--border,rgba(128,128,128,.28));background:var(--bg-subtle,rgba(128,128,128,.08));color:var(--ink-primary,inherit);font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;" title="切换原文 / 译文">${showOriginal ? "恢复译文" : "显示原文"}</button>
-      <button type="button" class="tovi-lang-trigger-btn ${btnClass || ""}" title="Language / 切换全服语言 (12)" aria-label="Language" aria-haspopup="menu" aria-expanded="false" style="display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 10px;border-radius:999px;border:1px solid var(--border,rgba(128,128,128,.24));background:var(--bg-surface,transparent);color:var(--ink-primary,inherit);font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;">
-        ${GLOBE_SVG}
+      <button type="button" class="tovi-lang-trigger-btn ${btnClass || ""}" title="Language / 切换全服语言 (12)" aria-label="Language" aria-haspopup="menu" aria-expanded="false" style="display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-radius:999px;border:1px solid var(--border,rgba(128,128,128,.24));background:var(--bg-surface,transparent);color:var(--ink-primary,inherit);font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;">
+        <span class="tovi-lang-cur-flag" style="display:inline-flex;align-items:center;">${getFlagSvg(cur.code)}</span>
         <span class="tovi-lang-cur-short">${cur.short}</span>
       </button>
       <div class="tovi-lang-popmenu" role="menu" style="display:none;position:absolute;top:calc(100% + 8px);right:0;min-width:196px;max-height:72vh;overflow-y:auto;padding:6px;border-radius:14px;background:var(--bg-surface,#ffffff);color:var(--ink-primary,#111827);border:1px solid var(--border,rgba(0,0,0,.1));box-shadow:0 14px 36px rgba(0,0,0,.18);z-index:9500;flex-direction:column;gap:2px;">

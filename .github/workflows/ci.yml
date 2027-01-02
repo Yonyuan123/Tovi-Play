@@ -11,22 +11,23 @@ jobs:
     name: Backend Syntax & Live Smoke Test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Compile all Python modules
         run: python -m py_compile server/*.py
-      - name: Test RPK static OOM & firmware analyzer
+      - name: Test RPK static OOM, font worker backpressure & i18n engine
         run: |
           python - <<'PY'
-          import io, json, sys, zipfile
+          import asyncio, io, json, sys, tempfile, zipfile
           from PIL import Image
           sys.path.insert(0, "server")
-          import rpk_engine
+          import rpk_engine, font_worker, i18n_service
 
+          # 1. RPK static OOM & firmware analyzer
           buf = io.BytesIO()
           with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
               zf.writestr("manifest.json", json.dumps({
@@ -42,8 +43,34 @@ jobs:
           codes = {a["code"] for a in res["compatReport"]["advisories"]}
           for req in ("OVERSIZED_IMAGE_DIM", "UNBOUNDED_INTERVAL", "FAST_INTERVAL_TIMER", "ES6_SYNTAX_RISK", "UNDECLARED_FEATURES", "HIGH_MIN_PLATFORM"):
               assert req in codes, f"Missing {req}"
-          print("RPK_ANALYZER_CI_OK:", sorted(codes))
+
+          # 2. Font worker entry size guard & queue timeout
+          async def test_fw():
+              ok_big, _, info_big = await font_worker.run_validate_and_pack_font(
+                  b"0" * (font_worker.MAX_FONT_UPLOAD_BYTES + 1), "huge.ttf", "t", "1", "a.zip", "a.png", tempfile.gettempdir()
+              )
+              assert not ok_big and info_big.get("tooLarge") is True
+              sem = font_worker._get_font_sem()
+              await sem.acquire(); await sem.acquire()
+              try:
+                  ok_q, _, info_q = await font_worker.run_validate_and_pack_font(
+                      b"1234", "a.ttf", "t", "1", "a.zip", "a.png", tempfile.gettempdir(), queue_timeout_sec=0.15
+                  )
+                  assert not ok_q and info_q.get("queueBusy") is True
+              finally:
+                  sem.release(); sem.release()
+          asyncio.run(test_fw())
+
+          # 3. i18n HK/TW differentiation & payload allowlist
+          with tempfile.TemporaryDirectory() as td:
+              out_tw, changed = asyncio.run(i18n_service.translate_json_payload(td, "zh-TW", {"name": "壁纸软件网络", "author": "小明"}))
+              assert changed and "桌布" in out_tw["name"] and "軟體" in out_tw["name"] and out_tw["author"] == "小明"
+              out_hk, _ = asyncio.run(i18n_service.translate_json_payload(td, "zh-HK", {"name": "壁纸软件网络"}))
+              assert "牆紙" in out_hk["name"] and "軟件" in out_hk["name"]
+          print("BACKEND_UNIT_TESTS_CI_OK:", sorted(codes))
           PY
+      - name: Run reproducible performance benchmark
+        run: python tools/bench_perf.py
       - name: Live HTTP smoke test
         run: |
           python - <<'PY'
@@ -75,6 +102,8 @@ jobs:
                   ("/api/v1/meta", 200),
                   ("/api/v1/catalog", 200),
                   ("/api/v1/rpk/catalog", 200),
+                  ("/api/v1/i18n/langs", 200),
+                  ("/api/v1/i18n/ui-pack?lang=zh-TW", 200),
                   ("/api/v1/legal/all", 200),
                   ("/api/v1/ai/status", 200),
                   ("/api/v1/minor-protection/status", 200),
@@ -100,16 +129,21 @@ jobs:
     name: Web JS & Watch RPK Build Check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
       - name: Check Web & Tooling JavaScript syntax
         run: |
           find server/web tools -type f \( -name "*.js" -o -name "*.cjs" \) -print0 | xargs -0 -n1 node --check
+      - name: Run Watch perfGuard queue unit tests
+        run: node tools/test_perf_guard.cjs
       - name: Install esbuild for ES5 minification
         run: npm install --no-save esbuild
-      - name: Build Watch RPK & run 37-page VM integrity check
+      - name: Build Watch RPK & run exact-version 37-page VM integrity check
         run: |
           node tools/build_rpk.cjs
-          node tools/check_rpk.cjs dist/com.tovi.themestore.release.*.rpk
+          VER=$(node -p "require('./watch-app/manifest.json').versionName")
+          RPK="dist/com.tovi.themestore.release.${VER}.rpk"
+          test -f "$RPK"
+          node tools/check_rpk.cjs "$RPK"

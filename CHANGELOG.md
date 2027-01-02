@@ -3,6 +3,21 @@
 All notable changes to **Tovi Play** are documented in this file.
 本文档记录 **Tovi Play** 的全部重要版本演进与修复历史。
 
+## [Unreleased]
+
+### Added & Fixed / 新增与修复
+- **Full-Server 12-Language Dynamic Translation / 全服 12 语种动态翻译**: Upgraded backend translation engine to SQLite WAL (`storage/i18n_cache.db` with automatic migration from legacy JSON) + 30k LRU + `X-Tovi-Lang` / `X-Tovi-Raw` transparent API middleware + distinct `zh-HK` / `zh-TW` terminology + Admin i18n Operations Center + country/region SVG flag switcher across Web V1, V2, and Admin.
+- **Watch Request Queue Priority Protection (`perfGuard.js`) / 手表请求队列高优保护与单测**: Fixed queue overflow eviction so low-priority jobs are always evicted before high-priority jobs; added automated unit test suite (`tools/test_perf_guard.cjs`).
+- **Font Worker Backpressure & Reproducible Benchmarks / 字体队列背压与可复现性能基准**: Enforced 18 MB upload cap on JSON base64 DIY font uploads, bounded pending queue (`MAX_FONT_WAITING=4`) with 20 s queue timeout (`HTTP 429`), and added zero-network benchmark runner (`tools/bench_perf.py`).
+- **CI Hardening / CI 流程加固**: Upgraded GitHub Actions to Node 24-native `v7` actions (`checkout@v7`, `setup-python@v7`, `setup-node@v7`) and exact manifest-driven `.rpk` verification.
+
+## [5.8.0] - 2027-01-02
+
+### Fixed & Optimized / 关键架构修复与性能优化
+- **Eliminated Server GIL Deadlock during Font Compilation / 彻底根除字体编译导致的后端假死**: Rewrote `sfon_compiler.py` to single-pass `O(N)` (`40x+` faster) and isolated `fontTools`/`sfon` compilation in a dedicated OS subprocess (`server/font_worker.py`) with concurrency semaphore & hard timeout; added `mtime_ns+size` read caches to `rpk_engine.py`, `beta_channel.py`, and `credit_engine.py`; parallelized Vision AI + S3 uploads (`HK RSS 771 MB -> 101 MB`).
+- **Web Zero-Request & Upload Hang Fixes / 官网零请求与上传卡死修复**: Guarded `localStorage` access against SecurityError/QuotaExceededError across V1/V2/relay scripts, added strict upload timeouts & `try/finally` state cleanup, and fixed `defer` script preservation.
+- **Watch Client Infinite-Loading Resurrection (`v5.8.0`, `versionCode 580`) / 手表端无限加载根治**: Added 2.5 s timeout guards on `cache.js` file reads and 2.2 s timeout on `home/page.js` `getMergedState`, added `onDrop` queue callbacks to `perfGuard.js` so `loading=true` never leaks, and shortened `api.js` POST failover to 6 s (`app.js 189.85 KB`, 37-page VM check passed).
+
 ## [5.7.9] - 2026-12-31
 
 ### Added / 新增

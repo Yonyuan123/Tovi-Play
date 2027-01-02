@@ -45,17 +45,41 @@ function drainQueue() {
   }
 }
 
+var MAX_QUEUE_LEN = 14;
+
 function enqueueNet(runFn, priority, onDrop) {
-  var job = { run: runFn, cancelled: false, onDrop: (typeof onDrop === "function" ? onDrop : null) };
-  if (priority) {
-    _fetchQueue.unshift(job);
+  var isPri = !!priority;
+  var job = {
+    run: runFn,
+    priority: isPri,
+    cancelled: false,
+    onDrop: (typeof onDrop === "function" ? onDrop : null)
+  };
+  if (isPri) {
+    // Insert at end of existing priority prefix so priority jobs stay FIFO
+    // ahead of all normal jobs (and never starve earlier priority jobs).
+    var insertAt = 0;
+    while (insertAt < _fetchQueue.length && _fetchQueue[insertAt] && _fetchQueue[insertAt].priority) {
+      insertAt += 1;
+    }
+    _fetchQueue.splice(insertAt, 0, job);
   } else {
     _fetchQueue.push(job);
   }
   // Bound queue length under extreme rapid scrolling so stale requests never pile up;
-  // ALWAYS notify onDrop so callers never leak loading=true forever!
-  while (_fetchQueue.length > 14) {
-    var dropped = _fetchQueue.shift();
+  // ALWAYS evict the oldest LOW-priority job first so high-priority requests are never
+  // dropped on overflow (only evict oldest high-priority if the entire queue is high-priority),
+  // and ALWAYS notify onDrop so callers never leak loading=true forever!
+  while (_fetchQueue.length > MAX_QUEUE_LEN) {
+    var dropIdx = -1;
+    for (var i = 0; i < _fetchQueue.length; i++) {
+      if (_fetchQueue[i] && !_fetchQueue[i].priority) {
+        dropIdx = i;
+        break;
+      }
+    }
+    if (dropIdx < 0) dropIdx = 0;
+    var dropped = _fetchQueue.splice(dropIdx, 1)[0];
     if (dropped) {
       dropped.cancelled = true;
       if (dropped.onDrop) {
@@ -162,7 +186,12 @@ function getStatusLabel() {
   return "流畅低负载";
 }
 
+function getQueueLength() {
+  return _fetchQueue.length;
+}
+
 module.exports = {
+  MAX_QUEUE_LEN: MAX_QUEUE_LEN,
   enqueueNet: enqueueNet,
   recordLatency: recordLatency,
   syncFlags: syncFlags,
@@ -170,5 +199,6 @@ module.exports = {
   isConstrained: isConstrained,
   enterPage: enterPage,
   trimMemory: trimMemory,
-  getStatusLabel: getStatusLabel
+  getStatusLabel: getStatusLabel,
+  getQueueLength: getQueueLength
 };

@@ -2112,10 +2112,14 @@ async def handle_diy_font(request):
             target_tokens = [watch_store.normalize_token(x) for x in body["targetTokens"] if watch_store.normalize_token(x)]
         author_override = str(body.get("author") or "").strip()[:24]
         b64 = str(body.get("fontBase64") or "").split(",", 1)[-1]
+        if len(b64) > 25_000_000:
+            return web.json_response({"ok": False, "error": "font file too large (max 18MB)"}, status=413)
         try:
             font_bytes = base64.b64decode(b64)
         except Exception:
             return web.json_response({"ok": False, "error": "invalid base64"}, status=400)
+        if len(font_bytes) > 18 * 1024 * 1024:
+            return web.json_response({"ok": False, "error": "font file too large (max 18MB)"}, status=413)
 
     raw_owner = watch_store.normalize_token(request.headers.get("X-Watch-Token"))
     if raw_owner:
@@ -2149,7 +2153,8 @@ async def handle_diy_font(request):
         import font_worker
         info = await font_worker.run_compile_diy_font(font_bytes, raw_name, res_key, out_zip, out_png, STORAGE_DIR)
     except Exception as e:
-        return web.json_response({"ok": False, "error": f"font compile failed: {e}"}, status=400)
+        st_code = 429 if e.__class__.__name__ == "FontQueueBusyError" else 400
+        return web.json_response({"ok": False, "error": str(e) if st_code == 429 else f"font compile failed: {e}"}, status=st_code)
 
     preview_url = f"{PUBLIC_BASE}/p/diy/{res_key}.png"
     if cos_enabled():
@@ -5986,7 +5991,8 @@ async def handle_upload(request):
                 except Exception:
                     pass
         fail_msg = next((c["detail"] for c in checks if not c["ok"]), "固件校验未通过")
-        return web.json_response({"ok": False, "error": fail_msg, "checks": checks}, status=400)
+        st_fail = 429 if isinstance(info, dict) and info.get("queueBusy") else (413 if isinstance(info, dict) and info.get("tooLarge") else 400)
+        return web.json_response({"ok": False, "error": fail_msg, "checks": checks}, status=st_fail)
 
     # Vision AI safety check on rendered work preview / wallpaper / personal_bg image
     for _vp in (out_png, out_jpg, out_pbg):

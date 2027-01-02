@@ -36,7 +36,7 @@ Rather than claiming static user counts without evidence—or exposing any perso
 | :--- | :--- | :--- |
 | **Live Community Catalog** | Open [RPK Apps](https://play.tovistudio.top/v2?lang=en#/apps) / [Themes](https://play.tovistudio.top/v2?lang=en#/themes) or query [`/api/v1/rpk/catalog`](https://play.tovistudio.top/api/v1/rpk/catalog) | 58+ downloadable third-party RPK apps, 80+ compiled watch fonts, 115+ DIY watch faces, real multi-version changelogs & 230+ community comments |
 | **Real-Device Field Testing** | Read [docs/DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBILITY.md) & query [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats) | Aggregated from **65 physical watches (1,343 telemetry events)** and **267 compatibility votes** across 10+ RTOS hardware models (`ND02`, `ND06A`, `I31`, `I23`, `W317`, etc.; **note: 3 of the total registered accounts are internal maintainer QA test accounts**) — **zero PII** |
-| **Binary Checksum Cross-Check** | Compare `sha256` of [`play.tovistudio.top/rpk/latest.rpk`](https://play.tovistudio.top/rpk/latest.rpk) against [GitHub Release v5.7.9](https://github.com/Yonyuan123/Tovi-Play/releases/tag/v5.7.9) | Both serve the exact release binary (`65aac4d18e4c887b961f939ff66ebdf0e023ee0e7b9c2bce2f0540b99f5966ae`) |
+| **Binary Checksum Cross-Check** | Compare `sha256` of [`play.tovistudio.top/rpk/latest.rpk`](https://play.tovistudio.top/rpk/latest.rpk) against [GitHub Release v5.8.0](https://github.com/Yonyuan123/Tovi-Play/releases/tag/v5.8.0) | Both serve the exact release binary (`68e04bf979bcff07ecbc610b0fa2c796742630209e3c4f66725842688168a1c8`) |
 | **Open CI Verification** | Inspect [GitHub Actions CI](https://github.com/Yonyuan123/Tovi-Play/actions/workflows/ci.yml) | Every push runs automated Python smoke tests, RPK static OOM/firmware analyzer unit tests, JS syntax checks & 37-page watch RPK builds |
 
 > **Development History Note**: Started on **December 10, 2026** (`v1.0.0`), Tovi Play was developed privately through `v5.7.8` (recent release binaries `v5.7.5`–`v5.7.9` are archived under [Releases](https://github.com/Yonyuan123/Tovi-Play/releases)) and formally open-sourced under **GNU AGPL-3.0** at `v5.7.9` on **December 31, 2026**. All ongoing development, bug fixes, and roadmap milestones are now published openly via incremental commits and CI.
@@ -126,7 +126,10 @@ npm install --no-save esbuild
 
 # Point watch-app/src/common/cache.js to your server URL if self-hosting, then run:
 node tools/build_rpk.cjs
-node tools/check_rpk.cjs dist/com.tovi.themestore.release.5.7.9.rpk
+VER=$(node -p "require('./watch-app/manifest.json').versionName")
+node tools/check_rpk.cjs "dist/com.tovi.themestore.release.${VER}.rpk"
+node tools/test_perf_guard.cjs
+python3 tools/bench_perf.py
 ```
 
 ---

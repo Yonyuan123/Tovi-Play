@@ -12,7 +12,8 @@ Contributions from the smartwatch & open-source community are warmly welcome!
      ```bash
      npm install --no-save esbuild
      node tools/build_rpk.cjs
-     node tools/check_rpk.cjs dist/com.tovi.themestore.release.5.7.9.rpk
+     VER=$(node -p "require('./watch-app/manifest.json').versionName")
+     node tools/check_rpk.cjs "dist/com.tovi.themestore.release.${VER}.rpk"
      ```
 2. **Web Frontend (`server/web/`) / 官网前端**
    - Keep V2 (`server/web/v2/`) framework-free with Vanilla JS, CSS design tokens, and self-authored UI controls.
