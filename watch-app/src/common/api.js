@@ -1262,6 +1262,94 @@ function getToviChatMeta(cb) {
   fetchJson("/api/v1/ecosystem/tovi-chat", {}, cb);
 }
 
+function unfollowAuthor(token, cb) {
+  fetchJson("/api/v1/authors/" + encodeURIComponent(String(token || "")) + "/unfollow", { method: "POST", body: {} }, cb);
+}
+
+function blockAuthor(token, cb) {
+  fetchJson("/api/v1/authors/" + encodeURIComponent(String(token || "")) + "/block", { method: "POST", body: {} }, cb);
+}
+
+function unblockAuthor(token, cb) {
+  fetchJson("/api/v1/blacklist/" + encodeURIComponent(String(token || "")), { method: "DELETE" }, cb);
+}
+
+function getBlacklist(cb) {
+  fetchJson("/api/v1/blacklist", {}, cb);
+}
+
+function getPmPrefs(cb) {
+  fetchJson("/api/v1/pm/prefs", {}, cb);
+}
+
+function savePmPrefs(body, cb) {
+  fetchJson("/api/v1/pm/prefs", { method: "POST", body: body || {} }, cb);
+}
+
+function getPmThreads(cb) {
+  fetchJson("/api/v1/pm/threads", {}, cb);
+}
+
+function openPmDm(targetToken, cb) {
+  fetchJson("/api/v1/pm/dm/open", { method: "POST", body: { targetToken: String(targetToken || "") } }, cb);
+}
+
+function getPmMessages(tid, afterSeq, cb) {
+  fetchJson("/api/v1/pm/threads/" + encodeURIComponent(String(tid || "")) + "/messages?afterSeq=" + Number(afterSeq || 0), {}, cb);
+}
+
+function sendPmMessage(tid, body, cb) {
+  fetchJson("/api/v1/pm/threads/" + encodeURIComponent(String(tid || "")) + "/messages", { method: "POST", body: body || {}, timeoutMs: 18000 }, cb);
+}
+
+function recallPmMessage(tid, seq, cb) {
+  fetchJson("/api/v1/pm/threads/" + encodeURIComponent(String(tid || "")) + "/messages/" + Number(seq || 0) + "/recall", { method: "POST", body: {} }, cb);
+}
+
+function reportPmMessage(tid, seq, reason, cb) {
+  fetchJson("/api/v1/pm/threads/" + encodeURIComponent(String(tid || "")) + "/messages/" + Number(seq || 0) + "/report", { method: "POST", body: { reason: String(reason || "涉嫌违规私信") } }, cb);
+}
+
+function clearPmThread(tid, groupWide, cb) {
+  fetchJson("/api/v1/pm/threads/" + encodeURIComponent(String(tid || "")) + "/clear", { method: "POST", body: { groupWide: !!groupWide } }, cb);
+}
+
+function forwardPmMessages(srcTid, dstTid, seqs, cb) {
+  fetchJson("/api/v1/pm/forward", { method: "POST", body: { sourceThreadId: String(srcTid || ""), targetThreadId: String(dstTid || ""), seqs: seqs || [] }, timeoutMs: 18000 }, cb);
+}
+
+function createPmGroup(title, announcement, inviteTokens, cb) {
+  fetchJson("/api/v1/pm/groups", { method: "POST", body: { title: String(title || ""), announcement: String(announcement || ""), inviteTokens: inviteTokens || [] }, timeoutMs: 18000 }, cb);
+}
+
+function updatePmGroup(tid, body, cb) {
+  fetchJson("/api/v1/pm/groups/" + encodeURIComponent(String(tid || "")) + "/update", { method: "POST", body: body || {}, timeoutMs: 18000 }, cb);
+}
+
+function invitePmGroup(tid, targetToken, cb) {
+  fetchJson("/api/v1/pm/groups/" + encodeURIComponent(String(tid || "")) + "/invite", { method: "POST", body: { targetToken: String(targetToken || "") } }, cb);
+}
+
+function decidePmInvite(iid, accept, cb) {
+  fetchJson("/api/v1/pm/invites/" + encodeURIComponent(String(iid || "")) + "/decide", { method: "POST", body: { accept: !!accept } }, cb);
+}
+
+function kickPmGroup(tid, targetToken, cb) {
+  fetchJson("/api/v1/pm/groups/" + encodeURIComponent(String(tid || "")) + "/kick", { method: "POST", body: { targetToken: String(targetToken || "") } }, cb);
+}
+
+function leavePmGroup(tid, cb) {
+  fetchJson("/api/v1/pm/groups/" + encodeURIComponent(String(tid || "")) + "/leave", { method: "POST", body: {} }, cb);
+}
+
+function dissolvePmGroup(tid, cb) {
+  fetchJson("/api/v1/pm/groups/" + encodeURIComponent(String(tid || "")) + "/dissolve", { method: "POST", body: {} }, cb);
+}
+
+function getPmShareCandidates(kind, q, cb) {
+  fetchJson("/api/v1/pm/share-candidates?kind=" + encodeURIComponent(String(kind || "work")) + "&q=" + encodeURIComponent(String(q || "")), {}, cb);
+}
+
 module.exports = {
   fetchJson: fetchJson,
   getCatalog: getCatalog,
@@ -1353,5 +1441,27 @@ module.exports = {
   enforceSuspendedScreen: enforceSuspendedScreen,
   _hmacSha256Hex: _hmacSha256Hex,
   getToviChatSsoTicket: getToviChatSsoTicket,
-  getToviChatMeta: getToviChatMeta
+  getToviChatMeta: getToviChatMeta,
+  unfollowAuthor: unfollowAuthor,
+  blockAuthor: blockAuthor,
+  unblockAuthor: unblockAuthor,
+  getBlacklist: getBlacklist,
+  getPmPrefs: getPmPrefs,
+  savePmPrefs: savePmPrefs,
+  getPmThreads: getPmThreads,
+  openPmDm: openPmDm,
+  getPmMessages: getPmMessages,
+  sendPmMessage: sendPmMessage,
+  recallPmMessage: recallPmMessage,
+  reportPmMessage: reportPmMessage,
+  clearPmThread: clearPmThread,
+  forwardPmMessages: forwardPmMessages,
+  createPmGroup: createPmGroup,
+  updatePmGroup: updatePmGroup,
+  invitePmGroup: invitePmGroup,
+  decidePmInvite: decidePmInvite,
+  kickPmGroup: kickPmGroup,
+  leavePmGroup: leavePmGroup,
+  dissolvePmGroup: dissolvePmGroup,
+  getPmShareCandidates: getPmShareCandidates
 };

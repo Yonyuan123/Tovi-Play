@@ -552,12 +552,6 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
   var activeUrl = url;
   var fallbackUrl = String(item.resUrlFallback || "");
   if (fallbackUrl.length >= 256) fallbackUrl = "";
-  var startedOnS3 = (activeUrl.indexOf("bitiful.net") >= 0 && activeUrl.indexOf("?") >= 0);
-  if (_s3NativeRejected && startedOnS3 && fallbackUrl) {
-    activeUrl = fallbackUrl;
-    fallbackUrl = "";
-    startedOnS3 = false;
-  }
   var retriedHttp80 = false;
   var retriedFallback = false;
   var key = String(item.resKey || item.id || "").slice(0, 32);
@@ -628,95 +622,75 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
     return true;
   }
 
+  // Restored proven v5.7.8 smooth progress & zero-interference native download scheduler
   var startTs = Date.now();
-  var stageStartTs = startTs;
-  var stageLabel = "高速源下载中";
-  var stuckQueueCnt = 0;
-  var alreadyInDlQueue = false;
-  var fontListCnt = 0;
-  var curPct = -1;
-  notifyProg(-1, "准备下载中...");
-
-  function checkLiveInstalled(onNotDone) {
-    getThemeState(function (tokCheck, stCheck) {
-      if (cancelled || settled || switchedToAlbum) return;
-      if (tokCheck && stCheck && stCheck.raw) {
-        var dlList = stCheck.raw.downloadingResList;
-        if (dlList && typeof dlList.length === "number") {
-          stuckQueueCnt = dlList.length;
-          alreadyInDlQueue = false;
-          for (var qi = 0; qi < dlList.length; qi++) {
-            var qit = dlList[qi] || {};
-            var qk = String(qit.resKey || qit.resourceId || qit.id || "");
-            if (qk && qk === key) alreadyInDlQueue = true;
-          }
-        }
-        var fl = stCheck.raw.tsFontList;
-        if (fl && typeof fl.length === "number") fontListCnt = fl.length;
-      }
-      var stNow = (tokCheck && stCheck) ? lookupStateForItem(stCheck, item) : -1;
-      if (stNow === 0 || stNow === 1) {
-        cache.markLocalInst(rtype, key, stNow, rname);
-        if (autoApply && xtcMod && xtcMod.setTheme && stNow === 0) {
-          notifyProg(92, "系统已下完,正在启用...");
-          xtcMod.setTheme({
-            type: rtype,
-            use: 1,
-            resourceId: key,
-            success: function () {
-              cache.markLocalInst(rtype, key, 1, rname);
-              notifyProg(100, "已安装并启用");
-              finishOnce(true, 1, "已安装并启用");
-            },
-            fail: function () {
-              notifyProg(100, "已下载(请点启用)");
-              finishOnce(true, 1, "已下载完成,请点启用");
-            }
-          });
-          return;
-        }
-        notifyProg(100, "已下载完成");
-        finishOnce(true, 1, "已下载完成");
-        return;
-      }
-      if (typeof onNotDone === "function") onNotDone();
-    });
-  }
-
-  // Pure lightweight local timer (ZERO xtcMod.getTheme() IPC polling during active downloadThemeRes,
-  // avoiding RTOS ThemeManager contention; honest elapsed seconds with zero fake percentages)
-  function tickRealWait() {
+  var estMs = Math.min(12000, Math.max(1800, Number(item.sizeKb || 120) * 5));
+  var curPct = 8;
+  notifyProg(curPct, "连接云端下载...");
+  function tickProg() {
     if (cancelled || settled || switchedToAlbum) return;
-    var sec = Math.max(1, Math.floor((Date.now() - stageStartTs) / 1000));
-    var qHint = stuckQueueCnt >= 3 ? ("(队列" + stuckQueueCnt + "项) ") : "";
-    notifyProg(-1, qHint + stageLabel + " " + sec + "s");
-    progTimer = setTimeout(tickRealWait, 2000);
+    var el = Date.now() - startTs;
+    var target = Math.min(86, Math.floor(8 + (el / estMs) * 78));
+    if (target > curPct) {
+      curPct = target;
+      notifyProg(curPct, "下载中 " + curPct + "%");
+    }
+    progTimer = setTimeout(tickProg, 600);
   }
-  progTimer = setTimeout(tickRealWait, 2000);
+  progTimer = setTimeout(tickProg, 600);
 
-  // Single clean wait window (NEVER re-call downloadThemeRes on timeout so we NEVER leak zombies into downloadingResList!)
-  var szKbNum = Number(item.sizeKb || 0);
-  var dlTimeoutMs = szKbNum > 2500 ? 120000 : (szKbNum > 1000 ? 75000 : 45000);
+  var dlTimeoutMs = Number(item.sizeKb || 0) > 1500 ? 60000 : 28000;
   function resetDlTimeout() {
     if (timeoutTimer) { clearTimeout(timeoutTimer); timeoutTimer = null; }
-    stageStartTs = Date.now();
     timeoutTimer = setTimeout(function () {
       if (cancelled || settled || switchedToAlbum) return;
-      api.reportDiag("dl_timeout", { rt: rtype, rk: key, url: activeUrl, ms: Date.now() - startTs, fbTried: retriedFallback, http80Tried: retriedHttp80, qCnt: stuckQueueCnt, inQ: alreadyInDlQueue, fontCnt: fontListCnt });
-      checkLiveInstalled(function () {
+      api.reportDiag("dl_timeout", { rt: rtype, rk: key, url: activeUrl, ms: Date.now() - startTs, fbTried: retriedFallback });
+      getThemeState(function (tokCheck, stCheck) {
+        if (cancelled || settled || switchedToAlbum) return;
+        var stNow = (tokCheck && stCheck) ? lookupStateForItem(stCheck, item) : -1;
+        if (stNow === 0 || stNow === 1) {
+          cache.markLocalInst(rtype, key, stNow, rname);
+          if (autoApply && xtcMod && xtcMod.setTheme && stNow === 0) {
+            notifyProg(94, "后台已下完,正在应用...");
+            xtcMod.setTheme({
+              type: rtype,
+              use: 1,
+              resourceId: key,
+              success: function () {
+                cache.markLocalInst(rtype, key, 1, rname);
+                notifyProg(100, "已安装并启用");
+                finishOnce(true, 1, "已安装并启用(后台完成)");
+              },
+              fail: function () {
+                notifyProg(100, "已下载(请点启用)");
+                finishOnce(true, 1, "后台已下载完成,请点启用");
+              }
+            });
+            return;
+          }
+          notifyProg(100, "已下载完成");
+          finishOnce(true, 1, "已在后台下载完成");
+          return;
+        }
+        if (fallbackUrl && !retriedFallback) {
+          retriedFallback = true;
+          retriedHttp80 = false;
+          activeUrl = fallbackUrl;
+          api.reportDiag("dl_timeout_fb", { rt: rtype, rk: key, url: activeUrl });
+          notifyProg(Math.max(curPct, 25), "主源超时,切备用源重试...");
+          startNativeDownload();
+          return;
+        }
         if (switchToAlbumFallback("timeout")) return;
-        var toMsg = (rtype === 19 && fontListCnt >= 19)
-          ? ("字体库已近上限(" + fontListCnt + "/20),请去「我的」删1个旧字体后重试")
-          : (stuckQueueCnt >= 3
-            ? ("系统下载队列阻塞(" + stuckQueueCnt + "项),请到「设置→存储与清理」点「深度清理下载队列」")
-            : (item.albumImgUrl ? "原生通道超时,请点相册直装" : "云端下载超时,请检查Wi-Fi或清理队列后重试"));
+        var toMsg = item.albumImgUrl ? "原生通道超时,请点相册直装" : "下载超时,请检查网络或重启手表后重试";
         finishOnce(false, -95, toMsg);
       });
     }, dlTimeoutMs);
   }
+  resetDlTimeout();
 
   ensureThemeListener((_cachedCaps && _cachedCaps.model) || "");
-  api.reportDiag("dl_start", { rt: rtype, rk: key, url: activeUrl, ver: 585, hasDl: !!(xtcMod && xtcMod.downloadThemeRes) });
+  api.reportDiag("dl_start", { rt: rtype, rk: key, url: activeUrl, ver: 586, hasDl: !!(xtcMod && xtcMod.downloadThemeRes) });
 
   function startNativeDownload() {
     if (cancelled || settled || switchedToAlbum) return;
@@ -736,17 +710,6 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
           if (cancelled || settled || switchedToAlbum) return;
           var st = res && res.status !== undefined ? Number(res.status) : -999;
           var elapsed = Date.now() - startTs;
-          // Immediate error failover ONLY (e.g. legacy firmware TLS rejection -> switch to HK Dual-Cert / HTTP-80 in <1s)
-          if (st !== 1 && st !== -8 && fallbackUrl && !retriedFallback) {
-            retriedFallback = true;
-            retriedHttp80 = false;
-            activeUrl = fallbackUrl;
-            stageLabel = "备用源下载中";
-            api.reportDiag("dl_retry_fb", { rt: rtype, rk: key, url: activeUrl, st: st });
-            notifyProg(-1, "切换备用高速源...");
-            startNativeDownload();
-            return;
-          }
           var canDowngradeHttp = (activeUrl.indexOf("https://") === 0) &&
             (activeUrl.indexOf("?") < 0) &&
             (activeUrl.indexOf(":8452/") < 0) &&
@@ -755,18 +718,23 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
           if (st === 0 && !retriedHttp80 && canDowngradeHttp) {
             retriedHttp80 = true;
             activeUrl = "http://" + activeUrl.slice(8);
-            stageLabel = "HTTP直连重试中";
             api.reportDiag("dl_retry_http80", { rt: rtype, rk: key, url: activeUrl, st: st });
-            notifyProg(-1, "切换HTTP直连重试...");
+            notifyProg(Math.max(curPct, 18), "切换HTTP高速重试...");
+            startNativeDownload();
+            return;
+          }
+          if (st !== 1 && st !== -8 && fallbackUrl && !retriedFallback) {
+            retriedFallback = true;
+            retriedHttp80 = false;
+            activeUrl = fallbackUrl;
+            api.reportDiag("dl_retry_fb", { rt: rtype, rk: key, url: activeUrl, st: st });
+            notifyProg(Math.max(curPct, 22), "切换备用存储源下载...");
             startNativeDownload();
             return;
           }
           if (progTimer) { clearTimeout(progTimer); progTimer = null; }
           api.reportDiag("dl_ok", { rt: rtype, rk: key, st: st, raw: res, ms: elapsed });
           if (st === 1) {
-            if (startedOnS3 && retriedFallback) {
-              _s3NativeRejected = true;
-            }
             cache.markLocalInst(rtype, key, 0, rname);
             if (!autoApply || !xtcMod.setTheme) {
               notifyProg(100, "下载完成");
@@ -775,7 +743,7 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
             }
             // Wait for firmware background thread XTC_TS_RESUNZIP_T to finish unzipping
             var unzipDelay = rtype === 19 ? 2200 : (rtype === 10 ? 2800 : 1800);
-            notifyProg(85, "下载成功 · 解压注册中...");
+            notifyProg(90, "解压注册中...");
             unzipTimer = setTimeout(function () {
               if (cancelled) return;
               notifyProg(95, "正在应用到手表...");
@@ -840,9 +808,8 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
           if (!retriedHttp80 && canDowngradeHttpF) {
             retriedHttp80 = true;
             activeUrl = "http://" + activeUrl.slice(8);
-            stageLabel = "HTTP直连重试中";
             api.reportDiag("dl_retry_http80", { rt: rtype, rk: key, url: activeUrl, code: code });
-            notifyProg(-1, "切换HTTP直连重试...");
+            notifyProg(Math.max(curPct, 18), "切换HTTP高速重试...");
             startNativeDownload();
             return;
           }
@@ -850,9 +817,8 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
             retriedFallback = true;
             retriedHttp80 = false;
             activeUrl = fallbackUrl;
-            stageLabel = "备用源下载中";
             api.reportDiag("dl_retry_fb", { rt: rtype, rk: key, url: activeUrl, code: code });
-            notifyProg(-1, "切换备用存储源下载...");
+            notifyProg(Math.max(curPct, 22), "切换备用存储源下载...");
             startNativeDownload();
             return;
           }
@@ -875,23 +841,6 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
   };
   getThemeState(function (qok, qstate) {
     if (cancelled || settled || switchedToAlbum) return;
-    if (qok && qstate && qstate.raw) {
-      var dlList0 = qstate.raw.downloadingResList;
-      if (dlList0 && typeof dlList0.length === "number") {
-        stuckQueueCnt = dlList0.length;
-        for (var qj = 0; qj < dlList0.length; qj++) {
-          var q0 = dlList0[qj] || {};
-          var qk0 = String(q0.resKey || q0.resourceId || q0.id || "");
-          if (qk0 && qk0 === key) {
-            alreadyInDlQueue = true;
-            stageLabel = "队列恢复下载中";
-            break;
-          }
-        }
-      }
-      var fl0 = qstate.raw.tsFontList;
-      if (fl0 && typeof fl0.length === "number") fontListCnt = fl0.length;
-    }
     var lkey = listMap[String(rtype)];
     var arr = (qok && qstate && qstate.raw && lkey) ? qstate.raw[lkey] : null;
     getWatchAndDeviceInfo(function (winfo) {

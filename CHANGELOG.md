@@ -3,6 +3,20 @@
 All notable changes to **Tovi Play** are documented in this file.
 本文档记录 **Tovi Play** 的全部重要版本演进与修复历史。
 
+## [5.8.6] - 2027-01-02
+
+### Security, Encrypted Private Messages (私信), 5-Member Collaboration Groups (协作组) & Download Rollback / 端云加密私信与 5 人协作组、评论区密文落盘及下载链路回退
+- **Full Rollback of Native Watch Download Pipeline to Proven `v5.7.8` Strategy (`server/app.py`, `watch-app/src/common/xtcBridge.js`) / 全面回退手表原生下载链路至高稳定 `v5.7.8` 策略**:
+  - Live `ND02` firmware diagnostics proved that XTC's native C++ `downloadThemeRes` drops query-stringed presigned URLs (`?AWSAccessKeyId=...`) and non-443 ports, causing 45 s–5 min stalls on 60–171 KB packs. Rolled `/z/` & `/rpk/` watch downloads back to clean query-free port-443 origin URLs and restored the zero-interference `8%→86%` smooth progress scheduler while retaining all `v5.8.5` battery/power optimizations.
+- **End-to-Cloud AES-256-GCM Encryption for Private Messages, Collaboration Groups & Community Comments (`server/data_crypto.py`, `server/pm_store.py`, `server/watch_store.py`) / 私信、协作组与历史评论全量 AES-256-GCM 密文落盘**:
+  - Encrypted all Private Messages (`私信`), Collaboration Group messages (`协作组`), and Community Comments (`storage/comments.json`, including automatic idempotent migration of legacy comments) at rest using `AES-256-GCM` (`enc:v1:`) keyed via `TOVI_DATA_ENC_KEY`, guaranteeing zero plaintext conversations or comments on server disk.
+- **Full-Stack Private Messages (私信) & Certified Developer 5-Member Collaboration Groups (协作组) (`server/pm_routes.py`, `pm_ui.js/css`, `admin_pm.js`, Watch `pmroom`/`pmdetail`/`author`/`messages`/`settings`) / 三端统一私信与认证开发者 5 人协作组**:
+  - Upgraded follow UX with mutual-follow state (`互相关注`), dual-icon modal (`取消关注` + atomic `拉入黑名单并取消关注`), blacklist manager, customizable `50/100/200/500` message retention, and 1+1 non-mutual anti-harassment (`30 msg/min` unlocked on mutual follow; `<= 80` visible chars + emojis).
+  - Enforced 4-layer pre-delivery moderation (enhanced local dictionary blocking WeChat/QQ/phone/external URLs + synchronous AI review, mandatory live AI for 5-member groups + 180-day encrypted audit metadata vault) and added dedicated legal agreement `pm_protocol` (`《Tovi Play 私信与协作组安全合规及隐私加密专项协议》`).
+  - Added QQRT-inspired high-readability OLED watch room (`pmroom`), group governance (`pmdetail`), 2-min recall, quote/reply, `@提及`, multi-select forward, 1-tap auto-redeem Beta cards, owner-uploaded strict-audited group RPKs, and privacy-strict Admin PM intelligence panel (metadata & risk scores only; zero access to normal conversation plaintext).
+- **Watch Bundle Slimming, Album Offset Fix & Global `X-Web-Session` Auth Hardening (`tools/build_rpk.cjs`, `album/page.js`, `pm_ui.js`, `ai_assistant.js`, `app.js`) / 手表 `app.js` 懒加载瘦身、相册多选偏移修复与网页安全会话头加固**:
+  - Moved heavy `fileEngine.js` (~36 KB minified) to lazy page registration (`app.js` shrank to `165.96 KB`; 39/39 pages pass VM smoke check), fixed Watch Album multi-select image offset using native `<stack>` + constant 2 px border, and fixed missing `X-Web-Session` headers on MFA-protected accounts across `pm_ui.js`, `ai_assistant.js`, and appeal submission.
+
 ## [5.8.5] - 2027-01-02
 
 ### Performance, Power Optimization, Bug Fixes & Tovi Chat Prep / 极速下载、官方级省电、核心 Bug 修复与 Tovi Chat 准备

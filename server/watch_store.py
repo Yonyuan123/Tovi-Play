@@ -18,6 +18,9 @@ import time
 import uuid
 from email.message import EmailMessage
 
+import data_crypto
+import pm_store
+
 TOKEN_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 TOKEN_RE = re.compile(r"^[A-Z0-9]{8}$")
 CN_TZ = timezone(timedelta(hours=8))
@@ -182,7 +185,7 @@ DEFAULT_BADGES = {
         "label": "官方安全助手",
         "desc": "Tovi 社区 AI 安全审查与合规守护助手",
     },
-    "": {
+    "FB36QNQD": {
         "tier": 2,
         "label": "核心认证",
         "desc": "Tovi 主题商店核心主理人",
@@ -1557,10 +1560,62 @@ def verify_login_challenge(storage_dir, challenge_id, email_code="", totp_code="
     return True, "验证通过", w, sid
 
 
-# ---------- Resource Comments ----------
+# ---------- Resource Comments (AES-256-GCM Encrypted At Rest) ----------
+
+_COMMENTS_CACHE = {}  # storage_dir -> (mtime_ns, size, decrypted_by_item)
+
 
 def get_comments_map(storage_dir):
-    return _read_json(_comments_path(storage_dir), {"byItem": {}}).get("byItem") or {}
+    p = _comments_path(storage_dir)
+    try:
+        st = os.stat(p)
+        sig = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return {}
+    cached = _COMMENTS_CACHE.get(storage_dir)
+    if cached and cached[0] == sig[0] and cached[1] == sig[1]:
+        return cached[2]
+    raw_by_item = _read_json(p, {"byItem": {}}).get("byItem") or {}
+    out = {}
+    for iid, arr in raw_by_item.items():
+        if not isinstance(arr, list):
+            continue
+        dec_arr = []
+        for c in arr:
+            if not isinstance(c, dict):
+                continue
+            c2 = dict(c)
+            if c2.get("text"):
+                c2["text"] = data_crypto.decrypt_text(storage_dir, str(c2["text"]), aad="comment_text")
+            dec_arr.append(c2)
+        out[iid] = dec_arr
+    _COMMENTS_CACHE[storage_dir] = (sig[0], sig[1], out)
+    return out
+
+
+def migrate_comments_encryption(storage_dir):
+    """Encrypt all legacy plaintext comment texts in storage/comments.json in place (idempotent)."""
+    p = _comments_path(storage_dir)
+    if not os.path.isfile(p):
+        return 0
+    upgraded = 0
+    with _STORE_LOCK:
+        data = _read_json(p, {"byItem": {}})
+        by_item = data.get("byItem") or {}
+        for iid, arr in by_item.items():
+            if not isinstance(arr, list):
+                continue
+            for c in arr:
+                if not isinstance(c, dict):
+                    continue
+                txt = str(c.get("text") or "")
+                if txt and not data_crypto.is_encrypted(txt):
+                    c["text"] = data_crypto.encrypt_text(storage_dir, txt, aad="comment_text")
+                    upgraded += 1
+        if upgraded > 0:
+            _write_json(p, data)
+            _COMMENTS_CACHE.pop(storage_dir, None)
+    return upgraded
 
 
 def get_comments(storage_dir, item_id, item_owner_tok=""):
@@ -1682,13 +1737,14 @@ def add_comment(
             "replyToId": r_id_clean,
             "replyToAuthor": r_auth,
             "replyToToken": r_tok,
-            "text": clean_txt,
+            "text": data_crypto.encrypt_text(storage_dir, clean_txt, aad="comment_text") if clean_txt else "",
             "images": clean_imgs,
             "createdAt": now,
         }
         arr.insert(0, entry)
         by_item[str(item_id)] = arr[:120]
         _write_json(p, data)
+        _COMMENTS_CACHE.pop(storage_dir, None)
     try:
         grant_xp(storage_dir, tok, 5, reason="comment", daily_cap=25, daily_key="comment")
     except Exception:
@@ -1747,6 +1803,9 @@ def toggle_follow(storage_dir, follower_tok, target_tok):
             t_list = [x for x in t_list if x != ftok]
             now_following = False
         else:
+            b_by_me, b_me = pm_store.get_block_relation(storage_dir, ftok, ttok)
+            if b_by_me or b_me:
+                return {"error": "双方存在黑名单限制，无法关注", "blocked": True}
             f_list.insert(0, ttok)
             if ftok not in t_list:
                 t_list.insert(0, ftok)
@@ -1754,11 +1813,95 @@ def toggle_follow(storage_dir, follower_tok, target_tok):
         following_map[ftok] = f_list[:300]
         followers_map[ttok] = t_list[:500]
         _write_json(p, data)
+        is_followed_back = ftok in list(following_map.get(ttok, []))
+        is_mutual = bool(now_following and is_followed_back)
+        if is_mutual:
+            try:
+                pm_store.reset_non_mutual_counters(storage_dir, ftok, ttok)
+            except Exception:
+                pass
         return {
             "following": now_following,
+            "isMutual": is_mutual,
             "followersCount": len(followers_map[ttok]),
             "followingCount": len(following_map[ftok]),
         }
+
+
+def is_mutual_follow(storage_dir, tok_a, tok_b):
+    a = normalize_token(tok_a)
+    b = _normalize_author_id(tok_b)
+    if not a or not b or a == b or b in ("OFFICIAL", "SAFETY_BOT"):
+        return False
+    data = _load_follows(storage_dir)
+    fmap = data.get("following") or {}
+    return (b in list(fmap.get(a, []))) and (a in list(fmap.get(b, [])))
+
+
+def get_relation_state(storage_dir, viewer_tok, target_tok):
+    a = normalize_token(viewer_tok)
+    b = _normalize_author_id(target_tok)
+    if not a or not b or a == b:
+        return {"isFollowing": False, "isFollowedBy": False, "isMutual": False, "isBlockedByMe": False, "hasBlockedMe": False}
+    data = _load_follows(storage_dir)
+    fmap = data.get("following") or {}
+    is_f = b in list(fmap.get(a, []))
+    is_fb = a in list(fmap.get(b, []))
+    b_me, b_by = pm_store.get_block_relation(storage_dir, a, b)
+    return {
+        "isFollowing": bool(is_f),
+        "isFollowedBy": bool(is_fb),
+        "isMutual": bool(is_f and is_fb and not b_me and not b_by),
+        "isBlockedByMe": bool(b_me),
+        "hasBlockedMe": bool(b_by),
+    }
+
+
+def unfollow_explicit(storage_dir, actor_tok, target_tok):
+    a = normalize_token(actor_tok)
+    b = _normalize_author_id(target_tok)
+    if not a or not b or a == b:
+        return None
+    p = _follows_path(storage_dir)
+    with _STORE_LOCK:
+        data = _load_follows(storage_dir)
+        fmap = data.setdefault("following", {})
+        rmap = data.setdefault("followers", {})
+        fmap[a] = [x for x in list(fmap.get(a, [])) if x != b]
+        rmap[b] = [x for x in list(rmap.get(b, [])) if x != a]
+        _write_json(p, data)
+        return {
+            "following": False,
+            "isMutual": False,
+            "followersCount": len(rmap[b]),
+            "followingCount": len(fmap[a]),
+        }
+
+
+def unfollow_and_block(storage_dir, actor_tok, target_tok):
+    """Atomically remove BOTH directions of follow and add target to actor's blacklist."""
+    a = normalize_token(actor_tok)
+    b = _normalize_author_id(target_tok)
+    if not a or not b or a == b or b in ("OFFICIAL", "SAFETY_BOT"):
+        return None
+    p = _follows_path(storage_dir)
+    with _STORE_LOCK:
+        data = _load_follows(storage_dir)
+        fmap = data.setdefault("following", {})
+        rmap = data.setdefault("followers", {})
+        fmap[a] = [x for x in list(fmap.get(a, [])) if x != b]
+        rmap[b] = [x for x in list(rmap.get(b, [])) if x != a]
+        fmap[b] = [x for x in list(fmap.get(b, [])) if x != a]
+        rmap[a] = [x for x in list(rmap.get(a, [])) if x != b]
+        _write_json(p, data)
+    pm_store.add_block(storage_dir, a, b)
+    return {
+        "following": False,
+        "isMutual": False,
+        "isBlockedByMe": True,
+        "followersCount": len(rmap.get(b, [])),
+        "followingCount": len(fmap.get(a, [])),
+    }
 
 
 def is_following(storage_dir, follower_tok, target_tok):
@@ -2211,6 +2354,7 @@ def delete_comment(storage_dir, item_id, comment_id, token, admin_ok=False):
                 arr.pop(i)
                 by_item[str(item_id)] = arr
                 _write_json(p, data)
+                _COMMENTS_CACHE.pop(storage_dir, None)
                 return True, "deleted"
         return False, "not_found"
 

@@ -1037,12 +1037,14 @@
             </div>
           </div>
           <div id="msg-filter-chips" class="chip-strip">
+            <mdui-chip selectable data-msg-cat="pm">私信与协作组</mdui-chip>
             <mdui-chip selectable selected data-msg-cat="all">全部消息</mdui-chip>
             <mdui-chip selectable data-msg-cat="safety">安全通知</mdui-chip>
             <mdui-chip selectable data-msg-cat="new_work">关注新作</mdui-chip>
             <mdui-chip selectable data-msg-cat="interact">获赞与评论</mdui-chip>
             <mdui-chip selectable data-msg-cat="follow">新增粉丝</mdui-chip>
           </div>
+          <div id="v1-pm-host" class="hidden" style="margin-top:10px;"></div>
           <div id="msg-ann-subhead" class="msg-ann-subhead hidden">
             <mdui-button id="msg-ann-back" variant="text" size="small">
               <span slot="icon" class="tovi-ic" data-icon="chevron_left"></span>
@@ -1404,6 +1406,9 @@
                 </div>
               </div>
 
+              <!-- Private Messages & Collaboration Group Privacy / Retention / Blacklist -->
+              <div id="v1-pm-settings-host"></div>
+
               <!-- Balanced 2-Column Row 1: Password & QQ Email -->
               <div class="sec-grid-2">
                 <div class="surface-panel sec-card">
@@ -1546,7 +1551,7 @@
                 </div>
 
                 <p id="qqbot-bind-desc" class="sec-muted" style="margin:0;">
-                  生成 4 位一次性防混淆验证码（仅 <b>3 分钟</b>有效，使用或过期后立即失效）。在官方反馈群 <b>YOUR_COMMUNITY_GROUP</b> 中 <b>@Tovi Play</b> 并发送 <code>/绑定 验证码</code> 即可安全绑定；群内全程脱敏展示，绝不暴露手表令牌、邮箱或密码。
+                  生成 4 位一次性防混淆验证码（仅 <b>3 分钟</b>有效，使用或过期后立即失效）。在官方反馈群 <b>1141576689</b> 中 <b>@Tovi Play</b> 并发送 <code>/绑定 验证码</code> 即可安全绑定；群内全程脱敏展示，绝不暴露手表令牌、邮箱或密码。
                 </p>
 
                 <div id="qqbot-code-panel" class="sec-code-panel hidden">
@@ -1787,7 +1792,7 @@
                   <img src="/assets/logo.svg" alt="Tovi Play反馈群图标" class="tp-about-qq-logo" />
                   <div style="flex:1;min-width:0;">
                     <div style="font-size:15px;font-weight:700;">Tovi Play反馈群</div>
-                    <div style="font-size:13.5px;font-family:monospace;font-weight:700;color:rgb(var(--mdui-color-primary));margin-top:2px;">YOUR_COMMUNITY_GROUP</div>
+                    <div style="font-size:13.5px;font-family:monospace;font-weight:700;color:rgb(var(--mdui-color-primary));margin-top:2px;">1141576689</div>
                   </div>
                   <mdui-button id="tp-about-copy-tovi-qq" variant="filled" size="small">复制群号</mdui-button>
                 </div>
@@ -1795,7 +1800,7 @@
                   <img src="/assets/img/qq_group_logo.png" alt="小猪的NovaRpk反馈群图标" class="tp-about-qq-logo" />
                   <div style="flex:1;min-width:0;">
                     <div style="font-size:15px;font-weight:700;">小猪的 NovaRpk 反馈群</div>
-                    <div style="font-size:13.5px;font-family:monospace;font-weight:700;color:rgb(var(--mdui-color-primary));margin-top:2px;">YOUR_COMMUNITY_GROUP</div>
+                    <div style="font-size:13.5px;font-family:monospace;font-weight:700;color:rgb(var(--mdui-color-primary));margin-top:2px;">133474092</div>
                   </div>
                   <mdui-button id="tp-about-copy-qq" variant="tonal" size="small">复制群号</mdui-button>
                 </div>
@@ -2814,12 +2819,15 @@
   <script src="/assets/emoji_picker.js?v=610"></script>
   <script src="/assets/diy_editor.js?v=610"></script>
   <script src="/assets/studio_modules.js?v=610"></script>
-
-
-
-
-
-  <script src="/assets/app.js?v=636"></script>
+  <script src="/assets/sandbox/rpk_unpacker.js?v=610"></script>
+  <script src="/assets/sandbox/nd02_ime.js?v=610"></script>
+  <script src="/assets/sandbox/nd02_video.js?v=610"></script>
+  <script src="/assets/sandbox/framebuffer_engine.js?v=610"></script>
+  <script src="/assets/sandbox/api_bridge.js?v=610"></script>
+  <script src="/assets/sandbox/sandbox_ui.js?v=610"></script>
+  <link rel="stylesheet" href="/assets/pm_ui.css?v=641" />
+  <script src="/assets/pm_ui.js?v=641"></script>
+  <script src="/assets/app.js?v=641"></script>
   <script src="/assets/xmas_card.js?v=610"></script>
   <script src="/assets/newyear_2027.js?v=634" defer></script>
   <script src="/assets/tovi_play.js?v=636"></script>
@@ -2854,7 +2862,7 @@
   <script src="/assets/credit_legal.js?v=618"></script>
   <script src="/assets/v5_features.js?v=620"></script>
   <script src="/assets/ai_markdown.js?v=610"></script>
-  <script src="/assets/ai_assistant.js?v=610"></script>
+  <script src="/assets/ai_assistant.js?v=641"></script>
   <script src="/assets/web_tour.js?v=610"></script>
 </body>
 </html>

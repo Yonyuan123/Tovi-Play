@@ -138,6 +138,10 @@
         <span slot="icon" class="tovi-ic" data-icon="shield"></span>
         举报申诉
       </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="pm">
+        <span slot="icon" class="tovi-ic" data-icon="shield_check"></span>
+        私信监管
+      </mdui-navigation-rail-item>
       <mdui-navigation-rail-item value="studio">
         <span slot="icon" class="tovi-ic" data-icon="cloud_upload"></span>
         官方发布
@@ -176,6 +180,7 @@
           <mdui-chip data-go-view="toviai">Tovi AI 管理</mdui-chip>
           <mdui-chip data-go-view="qqbot">QQ 机器人</mdui-chip>
           <mdui-chip data-go-view="governance">举报申诉</mdui-chip>
+          <mdui-chip data-go-view="pm">私信监管</mdui-chip>
           <mdui-chip data-go-view="studio">官方发布</mdui-chip>
           <mdui-chip data-go-view="users">用户社区</mdui-chip>
           <mdui-chip data-go-view="console" class="super-only hidden">超管控制台</mdui-chip>
@@ -623,7 +628,7 @@
               <div class="adm-form-stack" style="padding-top:10px;border-top:1px solid rgba(128,128,128,0.18);">
                 <div style="font-size:13px;font-weight:700;">添加新模型聚合商</div>
                 <mdui-text-field id="tai-prov-name" variant="outlined" label="聚合商名称 *" placeholder="如：智谱开放平台 / OpenRouter / 自建中转"></mdui-text-field>
-                <mdui-text-field id="tai-prov-url" variant="outlined" label="OpenAI 兼容 Base URL *" placeholder="https://api.openai.com/v1"></mdui-text-field>
+                <mdui-text-field id="tai-prov-url" variant="outlined" label="OpenAI 兼容 Base URL *" placeholder="https://open.bigmodel.cn/api/paas/v4"></mdui-text-field>
                 <mdui-text-field id="tai-prov-key" variant="outlined" type="password" toggle-password label="API Key *" placeholder="sk-..."></mdui-text-field>
                 <mdui-text-field id="tai-prov-notes" variant="outlined" label="备注说明"></mdui-text-field>
                 <mdui-button id="tai-prov-save-btn" variant="filled">添加模型聚合商</mdui-button>
@@ -637,7 +642,7 @@
                 <div style="font-size:13px;font-weight:700;">新增 / 添加订阅模型到路由</div>
                 <mdui-text-field id="tai-mdl-id" variant="outlined" label="模型 ID (Model ID) *" placeholder="如：glm-5.3-flash 或从左侧一键填入"></mdui-text-field>
                 <mdui-text-field id="tai-mdl-name" variant="outlined" label="后台备注名称" placeholder="如：GLM 5.3 Flash 高难兜底"></mdui-text-field>
-                <mdui-select id="tai-mdl-prov" variant="outlined" label="所属聚合商" value="default_openai_env"></mdui-select>
+                <mdui-select id="tai-mdl-prov" variant="outlined" label="所属聚合商" value="antdigital_env"></mdui-select>
                 <div style="display:flex;gap:8px;align-items:center;">
                   <mdui-select id="tai-mdl-role" variant="outlined" label="调度角色" value="hard_escalate" style="flex:1;">
                     <mdui-menu-item value="cheap_primary">低价主力（优先调度）</mdui-menu-item>
@@ -656,6 +661,16 @@
         </section>
 
         <!-- View 7A-2: Official QQ Bot Governance Hub -->
+        <section id="adm-view-pm" class="adm-view hidden">
+          <div class="adm-page-head">
+            <div>
+              <h2>私信与协作组智能监管引擎</h2>
+              <p>仅展示元信息、健康度评分与涉案单条安全证据，严格保障正常私信零明文窥探</p>
+            </div>
+          </div>
+          <div id="adm-pm-root"></div>
+        </section>
+
         <section id="adm-view-qqbot" class="adm-view hidden">
           <div class="adm-sec-head">
             <div>
@@ -676,7 +691,7 @@
             <div class="adm-card">
               <div class="adm-card-title" style="margin-bottom:8px;">腾讯 QQ 开放平台接入凭证与 Webhook（超管专享）</div>
               <div class="adm-hint-line" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                <span style="word-break:break-all;">回调地址：<code id="qqb-webhook-url">https://play.example.com/api/v1/qqbot/webhook</code></span>
+                <span style="word-break:break-all;">回调地址：<code id="qqb-webhook-url">https://play.tovistudio.top/api/v1/qqbot/webhook</code></span>
                 <mdui-button id="qqb-copy-webhook-btn" variant="text" size="small">复制回调地址</mdui-button>
               </div>
               <div class="adm-form-stack">
@@ -687,7 +702,7 @@
                 </div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                   <mdui-text-field id="qqb-cfg-name" variant="outlined" label="机器人展示名称" value="Tovi Play 官方助手"></mdui-text-field>
-                  <mdui-text-field id="qqb-cfg-groupnum" variant="outlined" label="官方 QQ 群号" value="YOUR_COMMUNITY_GROUP"></mdui-text-field>
+                  <mdui-text-field id="qqb-cfg-groupnum" variant="outlined" label="官方 QQ 群号" value="1141576689"></mdui-text-field>
                 </div>
                 <mdui-text-field id="qqb-cfg-groupoid" variant="outlined" label="默认播报群 Group OpenID（进群后自动捕获，可一键填入）"></mdui-text-field>
                 <mdui-text-field id="qqb-cfg-allowed" variant="outlined" label="允许服务群白名单 Group OpenID（留空则所有已加群可用，逗号分隔）"></mdui-text-field>
@@ -1294,7 +1309,9 @@
   </mdui-dialog>
 
   <script src="/assets/admin.js?v=630"></script>
-
+  <script src="/assets/admin_tovi_ai.js?v=610"></script>
+  <script src="/assets/admin_qqbot.js?v=610"></script>
+  <script src="/assets/admin_pm.js?v=635"></script>
   <script src="/assets/admin_i18n.js?v=631"></script>
 </body>
 </html>

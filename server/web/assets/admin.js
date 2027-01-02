@@ -152,7 +152,7 @@
   const _GET_CACHE_TTL_MS = 20000;
   const _GET_CACHE_STALE_MS = 6000;
   const _NET_STATE = {
-    mode: sessionStorage.getItem("tovi_adm_route") || (_API_RELAY && location.hostname === "play.example.com" ? "relay" : "direct"),
+    mode: sessionStorage.getItem("tovi_adm_route") || (_API_RELAY && location.hostname === "play.tovistudio.top" ? "relay" : "direct"),
     relayBrokenUntil: 0,
     lastMs: 0,
     probing: false,
@@ -660,6 +660,7 @@
     else if (name === "rpk") loadRpkGovernance();
     else if (name === "toviai" && window.ToviAdminAI) window.ToviAdminAI.load();
     else if (name === "qqbot" && window.ToviAdminQQBot) window.ToviAdminQQBot.load();
+    else if (name === "pm" && window.ToviAdminPM) window.ToviAdminPM.load();
     else if (name === "i18n" && window.ToviAdminI18n) window.ToviAdminI18n.load();
     else if (name === "applications") loadApplications();
     else if (name === "governance") loadGovernance();

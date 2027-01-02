@@ -69,6 +69,8 @@ jobs:
               assert "牆紙" in out_hk["name"] and "軟件" in out_hk["name"]
           print("BACKEND_UNIT_TESTS_CI_OK:", sorted(codes))
           PY
+      - name: Run PM encryption, privacy & download rollback tests
+        run: python tools/test_pm_system.py
       - name: Verify cross-document version & telemetry consistency
         run: python tools/sync_docs_metrics.py --check
       - name: Run reproducible performance benchmark
@@ -107,6 +109,7 @@ jobs:
                   ("/api/v1/i18n/langs", 200),
                   ("/api/v1/i18n/ui-pack?lang=zh-TW", 200),
                   ("/api/v1/legal/all", 200),
+                  ("/api/v1/legal/documents/pm_protocol", 200),
                   ("/api/v1/ai/status", 200),
                   ("/api/v1/minor-protection/status", 200),
                   ("/api/v1/public-stats", 200),

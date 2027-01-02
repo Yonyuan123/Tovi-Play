@@ -1,5 +1,5 @@
 // Tovi Play Watch Official Album Picker (Single-Select for Avatar/PersonalBg & Multi-Select up to 10 for RPK Screenshots)
-// Aligned 100% with Official personalcenter & RTOS QuickApp: system.space.openAlbumList / getNextAlbumList / getPreAlbumList / closeAlbumList
+// Aligned 100% with Official personalcenter & QQRT4.0: system.space.openAlbumList / getNextAlbumList / getPreAlbumList / closeAlbumList
 module.exports = function (toviRequire) {
   var TS = toviRequire("themeStyles");
   var bridge = toviRequire("xtcBridge");
@@ -98,7 +98,7 @@ module.exports = function (toviRequire) {
             {
               type: "list-item",
               attr: { type: "arow" },
-              repeat: { exp: function () { return this.rows; }, value: "row" },
+              repeat: { exp: function () { return this.rows; }, value: "row", key: "key" },
               classList: ["rowItem"],
               children: [
                 {
@@ -112,13 +112,20 @@ module.exports = function (toviRequire) {
                       classList: function () { return ["cell", this.row.c0.empty ? "cellEmpty" : (this.row.c0.selIdx > 0 ? "cellSel" : "cellNorm")]; },
                       events: { click: function () { this.toggleCell(this.row.c0); } },
                       children: [
-                        { type: "image", attr: { src: function () { return this.row.c0.thumb; } }, shown: function () { return !this.row.c0.empty; }, classList: ["thumb"] },
                         {
-                          type: "div",
+                          type: "stack",
                           attr: {},
-                          shown: function () { return this.row.c0.selIdx > 0; },
-                          classList: ["selBadge"],
-                          children: [{ type: "text", attr: { value: function () { return String(this.row.c0.selIdx); } }, classList: ["selBadgeTxt"] }]
+                          classList: ["cellStack"],
+                          children: [
+                            { type: "image", attr: { src: function () { return this.row.c0.thumb; } }, shown: function () { return !this.row.c0.empty; }, classList: ["thumb"] },
+                            {
+                              type: "div",
+                              attr: {},
+                              shown: function () { return this.row.c0.selIdx > 0; },
+                              classList: ["selBadge"],
+                              children: [{ type: "text", attr: { value: function () { return String(this.row.c0.selIdx); } }, classList: ["selBadgeTxt"] }]
+                            }
+                          ]
                         }
                       ]
                     },
@@ -128,13 +135,20 @@ module.exports = function (toviRequire) {
                       classList: function () { return ["cell", this.row.c1.empty ? "cellEmpty" : (this.row.c1.selIdx > 0 ? "cellSel" : "cellNorm")]; },
                       events: { click: function () { this.toggleCell(this.row.c1); } },
                       children: [
-                        { type: "image", attr: { src: function () { return this.row.c1.thumb; } }, shown: function () { return !this.row.c1.empty; }, classList: ["thumb"] },
                         {
-                          type: "div",
+                          type: "stack",
                           attr: {},
-                          shown: function () { return this.row.c1.selIdx > 0; },
-                          classList: ["selBadge"],
-                          children: [{ type: "text", attr: { value: function () { return String(this.row.c1.selIdx); } }, classList: ["selBadgeTxt"] }]
+                          classList: ["cellStack"],
+                          children: [
+                            { type: "image", attr: { src: function () { return this.row.c1.thumb; } }, shown: function () { return !this.row.c1.empty; }, classList: ["thumb"] },
+                            {
+                              type: "div",
+                              attr: {},
+                              shown: function () { return this.row.c1.selIdx > 0; },
+                              classList: ["selBadge"],
+                              children: [{ type: "text", attr: { value: function () { return String(this.row.c1.selIdx); } }, classList: ["selBadgeTxt"] }]
+                            }
+                          ]
                         }
                       ]
                     }
@@ -190,12 +204,13 @@ module.exports = function (toviRequire) {
       ".scroll": { width: "240px", height: "198px" },
       ".rowItem": { width: "240px", justifyContent: "center", alignItems: "center", marginBottom: "8px" },
       ".pairRow": { width: "224px", flexDirection: "row", justifyContent: "space-between" },
-      ".cell": { width: "108px", height: "108px", borderRadius: "12px", alignItems: "center", justifyContent: "center" },
-      ".cellEmpty": { backgroundColor: "transparent" },
-      ".cellNorm": { backgroundColor: TS.C.surface, borderWidth: "1px", borderColor: TS.C.surface2 },
-      ".cellSel": { backgroundColor: TS.C.surface, borderWidth: "3px", borderColor: TS.C.accent },
+      ".cell": { width: "108px", height: "108px", borderRadius: "12px", borderWidth: "2px", alignItems: "center", justifyContent: "center" },
+      ".cellEmpty": { backgroundColor: "transparent", borderColor: "transparent" },
+      ".cellNorm": { backgroundColor: TS.C.surface, borderColor: TS.C.surface2 },
+      ".cellSel": { backgroundColor: TS.C.surface, borderColor: TS.C.accent },
+      ".cellStack": { width: "102px", height: "102px", borderRadius: "10px" },
       ".thumb": { width: "102px", height: "102px", borderRadius: "10px" },
-      ".selBadge": { position: "absolute", top: "4px", right: "4px", width: "24px", height: "24px", borderRadius: "12px", backgroundColor: TS.C.accent, alignItems: "center", justifyContent: "center" },
+      ".selBadge": { marginLeft: "74px", marginTop: "4px", width: "24px", height: "24px", borderRadius: "12px", backgroundColor: TS.C.accent, alignItems: "center", justifyContent: "center" },
       ".selBadgeTxt": { fontSize: "13px", fontWeight: "bold", color: "#FFFFFF" },
       ".pagerItem": { width: "240px", justifyContent: "center", alignItems: "center", marginTop: "6px", marginBottom: "14px" },
       ".pagerRow": { width: "224px", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

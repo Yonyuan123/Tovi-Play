@@ -317,13 +317,30 @@ module.exports = function (toviRequire) {
                       type: "div",
                       attr: {},
                       shown: function () { return !!(this.author && !this.author.isSelf && !this.isSuspended); },
-                      classList: function () { return ["followBtn", (this.author && this.author.isFollowing) ? "followOn" : "followOff"]; },
-                      events: { click: function () { this.handleToggleFollow(); } },
+                      classList: ["followActRow"],
                       children: [
                         {
-                          type: "text",
-                          attr: { value: function () { return (this.author && this.author.isFollowing) ? "已关注作者 (点此取消)" : "+ 关注该作者"; } },
-                          classList: function () { return ["followTxt", (this.author && this.author.isFollowing) ? "followTxtOn" : "followTxtOff"]; }
+                          type: "div",
+                          attr: {},
+                          classList: function () { return ["followBtnHalf", this.followBtnCls]; },
+                          events: { click: function () { this.handleToggleFollow(); } },
+                          children: [
+                            {
+                              type: "text",
+                              attr: { value: function () { return this.followBtnLabel; } },
+                              classList: function () { return ["followTxt", this.followTxtCls]; }
+                            }
+                          ]
+                        },
+                        {
+                          type: "div",
+                          attr: {},
+                          classList: ["pmBtnHalf"],
+                          events: { click: function () { this.handleOpenPm(); } },
+                          children: [
+                            { type: "image", attr: { src: "/common/img/ic/comment.png" }, classList: ["pmBtnIc"] },
+                            { type: "text", attr: { value: "发私信" }, classList: ["pmBtnTxt"] }
+                          ]
                         }
                       ]
                     }
@@ -553,6 +570,50 @@ module.exports = function (toviRequire) {
             },
             SP.makeBottomLoaderItem(),
             SP.makeEndItem()
+          ]
+        },
+        {
+          type: "div",
+          attr: {},
+          shown: function () { return this.showFollowModal; },
+          classList: ["pbgMask"],
+          children: [
+            {
+              type: "div",
+              attr: {},
+              classList: ["fmBox"],
+              children: [
+                { type: "text", attr: { value: function () { return (this.author && this.author.isMutual) ? "互相关注管理" : "关注关系管理"; } }, classList: ["pbgTitle"] },
+                { type: "text", attr: { value: function () { return "对象：" + ((this.author && this.author.nickname) || ""); } }, classList: ["fmSub"] },
+                {
+                  type: "div",
+                  attr: {},
+                  classList: ["fmOptBtn"],
+                  events: { click: function () { this.doUnfollowOnly(); } },
+                  children: [
+                    { type: "image", attr: { src: "/common/img/ic/close.png" }, classList: ["fmOptIc"] },
+                    { type: "text", attr: { value: "取消关注" }, classList: ["fmOptTxt"] }
+                  ]
+                },
+                {
+                  type: "div",
+                  attr: {},
+                  classList: ["fmOptBtn", "fmOptDanger"],
+                  events: { click: function () { this.doBlockAndUnfollow(); } },
+                  children: [
+                    { type: "image", attr: { src: "/common/img/ic/shield.png" }, classList: ["fmOptIc"] },
+                    { type: "text", attr: { value: "拉入黑名单并取消关注" }, classList: ["fmOptDangerTxt"] }
+                  ]
+                },
+                {
+                  type: "div",
+                  attr: {},
+                  classList: ["pbgBtn", "pbgBtnCancel"],
+                  events: { click: function () { this.showFollowModal = false; } },
+                  children: [{ type: "text", attr: { value: "返回" }, classList: ["pbgBtnTxt"] }]
+                }
+              ]
+            }
           ]
         },
         {
@@ -939,6 +1000,70 @@ module.exports = function (toviRequire) {
         textAlign: "center",
         marginTop: "4px"
       },
+      ".followActRow": {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        alignItems: "center",
+        width: "204px",
+        height: "36px",
+        marginTop: "8px"
+      },
+      ".followBtnHalf": {
+        justifyContent: "center",
+        alignItems: "center",
+        width: "110px",
+        height: "36px",
+        borderRadius: "18px",
+        "opacity:active": "0.7"
+      },
+      ".followMutual": { backgroundColor: "#14352A", borderWidth: "1px", borderColor: "#22C55E" },
+      ".followBlocked": { backgroundColor: "#3D181A", borderWidth: "1px", borderColor: "#EF4444" },
+      ".followTxtMutual": { color: "#4ADE80" },
+      ".followTxtBlocked": { color: "#FCA5A5" },
+      ".pmBtnHalf": {
+        flexDirection: "row",
+        justifyContent: "center",
+        alignItems: "center",
+        width: "86px",
+        height: "36px",
+        borderRadius: "18px",
+        backgroundColor: "#1D2A44",
+        borderWidth: "1px",
+        borderColor: "#3B82F6",
+        "opacity:active": "0.7"
+      },
+      ".pmBtnIc": { width: "14px", height: "14px", marginRight: "4px" },
+      ".pmBtnTxt": { fontSize: "13px", fontWeight: "bold", color: "#93C5FD" },
+      ".fmBox": {
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        width: "218px",
+        borderRadius: "18px",
+        backgroundColor: TS.COLORS.card,
+        paddingTop: "14px",
+        paddingBottom: "14px",
+        paddingLeft: "10px",
+        paddingRight: "10px",
+        borderWidth: "1px",
+        borderColor: TS.COLORS.outline
+      },
+      ".fmSub": { fontSize: "12px", color: TS.COLORS.onSurfaceVariant, marginBottom: "8px", lines: 1, textOverflow: "ellipsis" },
+      ".fmOptBtn": {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        width: "198px",
+        height: "40px",
+        borderRadius: "14px",
+        backgroundColor: TS.COLORS.surfaceHigh,
+        marginTop: "6px",
+        "opacity:active": "0.75"
+      },
+      ".fmOptDanger": { backgroundColor: "#3D1418", borderWidth: "1px", borderColor: "#EF4444" },
+      ".fmOptIc": { width: "16px", height: "16px", marginRight: "6px" },
+      ".fmOptTxt": { fontSize: "13px", fontWeight: "bold", color: TS.COLORS.onSurface },
+      ".fmOptDangerTxt": { fontSize: "13px", fontWeight: "bold", color: "#FCA5A5" },
       ".followBtn": {
         justifyContent: "center",
         alignItems: "center",
@@ -1267,6 +1392,10 @@ module.exports = function (toviRequire) {
           loading: true,
           relLoading: false,
           showPbgModal: false,
+          showFollowModal: false,
+          followBtnLabel: "+ 关注",
+          followBtnCls: "followOff",
+          followTxtCls: "followTxtOff",
           pbgActiveId: "official",
           pbgItems: [],
           opMsg: "",
@@ -1886,6 +2015,23 @@ module.exports = function (toviRequire) {
         var wantSf = (this.activeTab === "works");
         if (wantSf !== (this.storeFilterRows.length > 0)) this.storeFilterRows = wantSf ? [1] : [];
         this.statsLine = "作品 " + Number(a.worksCount || 0) + " · 获赞 " + Number(a.totalLikes || 0) + " · 粉丝 " + Number(a.followersCount || 0);
+        if (a.isBlockedByMe) {
+          this.followBtnLabel = "已拉黑(移出)";
+          this.followBtnCls = "followBlocked";
+          this.followTxtCls = "followTxtBlocked";
+        } else if (a.isMutual) {
+          this.followBtnLabel = "互相关注";
+          this.followBtnCls = "followMutual";
+          this.followTxtCls = "followTxtMutual";
+        } else if (a.isFollowing) {
+          this.followBtnLabel = "已关注";
+          this.followBtnCls = "followOn";
+          this.followTxtCls = "followTxtOn";
+        } else {
+          this.followBtnLabel = "+ 关注";
+          this.followBtnCls = "followOff";
+          this.followTxtCls = "followTxtOff";
+        }
         this.tabWorksLbl = "作品 " + Number(a.worksCount || 0);
         this.tabFgLbl = "关注 " + Number(a.followingCount || 0);
         this.tabFrLbl = "粉丝 " + Number(a.followersCount || 0);
@@ -2059,14 +2205,82 @@ module.exports = function (toviRequire) {
       handleToggleFollow: function () {
         var self = this;
         if (!self.author || self.author.isSelf) return;
-        api.toggleFollow(self.author.token, function (ok, res) {
+        if (self.author.isBlockedByMe) {
+          api.unblockAuthor(self.author.token, function (ok, res, err) {
+            if (ok) {
+              self.author.isBlockedByMe = false;
+              self.syncMeta();
+              bridge.toast("已移出黑名单");
+            } else {
+              bridge.toast(api.humanError(res, err, "操作失败"));
+            }
+          });
+          return;
+        }
+        if (self.author.isFollowing || self.author.isMutual) {
+          self.showFollowModal = true;
+          return;
+        }
+        api.toggleFollow(self.author.token, function (ok, res, err) {
           if (ok && res) {
             self.author.isFollowing = !!res.following;
+            self.author.isMutual = !!res.isMutual;
             self.author.followersCount = Number(res.followersCount || 0);
             self.syncMeta();
-            bridge.toast(res.following ? "已关注作者" : "已取消关注");
+            bridge.toast(res.isMutual ? "已互相关注，可自由发私信" : (res.following ? "已关注作者" : "已取消关注"));
           } else {
-            bridge.toast("操作失败，请先联网绑定");
+            bridge.toast(api.humanError(res, err, "操作失败，请先联网绑定"));
+          }
+        });
+      },
+      doUnfollowOnly: function () {
+        var self = this;
+        self.showFollowModal = false;
+        if (!self.author) return;
+        api.unfollowAuthor(self.author.token, function (ok, res, err) {
+          if (ok && res) {
+            self.author.isFollowing = false;
+            self.author.isMutual = false;
+            self.author.followersCount = Number(res.followersCount || 0);
+            self.syncMeta();
+            bridge.toast("已取消关注");
+          } else {
+            bridge.toast(api.humanError(res, err, "取消关注失败"));
+          }
+        });
+      },
+      doBlockAndUnfollow: function () {
+        var self = this;
+        self.showFollowModal = false;
+        if (!self.author) return;
+        api.blockAuthor(self.author.token, function (ok, res, err) {
+          if (ok && res) {
+            self.author.isFollowing = false;
+            self.author.isMutual = false;
+            self.author.isBlockedByMe = true;
+            self.author.followersCount = Number(res.followersCount || 0);
+            self.syncMeta();
+            bridge.toast("已拉入黑名单并取消关注");
+          } else {
+            bridge.toast(api.humanError(res, err, "拉黑失败"));
+          }
+        });
+      },
+      handleOpenPm: function () {
+        var self = this;
+        if (!self.author || self.author.isSelf) return;
+        if (self.author.isBlockedByMe) {
+          bridge.toast("你已将对方拉黑，请先移出黑名单");
+          return;
+        }
+        api.openPmDm(self.author.token, function (ok, res, err) {
+          if (ok && res && res.threadId) {
+            bridge.navPush("pmroom", {
+              tid: String(res.threadId),
+              title: String(self.author.nickname || "私信")
+            });
+          } else {
+            bridge.toast(api.humanError(res, err, "无法打开私信"));
           }
         });
       },

@@ -63,6 +63,7 @@ module.exports = function (toviRequire) {
     { id: "theme", title: "主题与急救", sub: "自动应用、兼容过滤、默认还原", ic: "/common/img/ic/diy.png" },
     { id: "storage", title: "存储与清理", sub: "剩余空间、清缓存、快捷启停应用", ic: "/common/img/ic/delete.png" },
     { id: "account", title: "账号与版本", sub: "绑定二维码、主页、更新指南", ic: "/common/img/ic/person.png" },
+    { id: "pm_privacy", title: "私信与隐私", sub: "留存条数(50-500)、防打扰与黑名单", ic: "/common/img/ic/lock.png" },
     { id: "partner_nova", title: "合作伙伴", sub: "NovaStore · 小猪打造", ic: "/common/img/about/qq_group.png" },
     { id: "tutorial_review", title: "重温新手教程", sub: "30页全功能指南（支持随时跳过退出）", ic: "/common/img/ic/book.png" },
     { id: "debug", title: "调试与实验功能", sub: "自动化网络/接口检测与高级调试工具", ic: "/common/img/ic/bug.png" },
@@ -699,6 +700,87 @@ module.exports = function (toviRequire) {
                 }
               ]
             },
+            // Level 2: Private Messages & Privacy Settings (Retention + DND + Blacklist)
+            {
+              type: "list-item",
+              attr: { type: "sub_pm_1" },
+              repeat: { exp: function () { return this.subPmRows; }, value: "_pm1" },
+              classList: ["section"],
+              children: [
+                {
+                  type: "div",
+                  attr: {},
+                  classList: ["card"],
+                  children: [
+                    { type: "text", attr: { value: "私信与协作组隐私设置" }, classList: ["cardTitle"] },
+                    { type: "text", attr: { value: "全量 AES-256-GCM 密文落盘，可自定义保留条数并管理黑名单。" }, classList: ["cardSub"] },
+                    {
+                      type: "div",
+                      attr: {},
+                      classList: ["optRow"],
+                      events: { click: function () { this.cyclePmKeep(); } },
+                      children: [
+                        { type: "text", attr: { value: function () { return "单会话留存: " + this.pmMaxKeep + " 条"; } }, classList: ["optRowTxt"] },
+                        { type: "image", attr: { src: "/common/img/ic/arrow_r.png" }, classList: ["arrIc"] }
+                      ]
+                    },
+                    {
+                      type: "div",
+                      attr: {},
+                      classList: ["optRow"],
+                      events: { click: function () { this.togglePmStranger(); } },
+                      children: [
+                        { type: "text", attr: { value: function () { return "未互关 1+1 打招呼: " + (this.pmAllowStranger ? "允许" : "拒绝"); } }, classList: ["optRowTxt"] },
+                        { type: "image", attr: { src: function () { return this.pmAllowStranger ? "/common/img/ic/check_green.png" : "/common/img/ic/radio_off.png"; } }, classList: ["swIc"] }
+                      ]
+                    },
+                    {
+                      type: "div",
+                      attr: {},
+                      classList: ["optRow"],
+                      events: { click: function () { this.togglePmNightDnd(); } },
+                      children: [
+                        { type: "text", attr: { value: function () { return "夜间防打扰(22-7点): " + (this.pmNightDnd ? "已开" : "关闭"); } }, classList: ["optRowTxt"] },
+                        { type: "image", attr: { src: function () { return this.pmNightDnd ? "/common/img/ic/check_green.png" : "/common/img/ic/radio_off.png"; } }, classList: ["swIc"] }
+                      ]
+                    },
+                    {
+                      type: "div",
+                      attr: {},
+                      classList: ["secBtn"],
+                      events: { click: function () { bridge.navPush("legal", { doc: "pm_protocol" }); } },
+                      children: [{ type: "text", attr: { value: "查看《私信与协作组合规协议》" }, classList: ["secBtnTxt"] }]
+                    },
+                    { type: "text", attr: { value: function () { return "黑名单管理（共 " + this.pmBlacklist.length + " 人）"; } }, classList: ["subLabel"] }
+                  ]
+                }
+              ]
+            },
+            {
+              type: "list-item",
+              attr: { type: "sub_pm_blk" },
+              repeat: { exp: function () { return this.pmBlockRows; }, value: "bk" },
+              classList: ["section"],
+              children: [
+                {
+                  type: "div",
+                  attr: {},
+                  classList: ["card"],
+                  children: [
+                    {
+                      type: "div",
+                      attr: {},
+                      classList: ["optRow"],
+                      events: { click: function () { this.unblockPmUser(this.bk); } },
+                      children: [
+                        { type: "text", attr: { value: function () { return this.bk.nickname || this.bk.token; } }, classList: ["optRowTxt"] },
+                        { type: "text", attr: { value: "移出" }, classList: ["updBadge", "updBadgeBeta"] }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
             // Level 2: Open-Source Repository (Settings -> GitHub)
             {
               type: "list-item",
@@ -961,6 +1043,12 @@ module.exports = function (toviRequire) {
           subThmRows: [],
           subStRows: [],
           subAccRows: [],
+          subPmRows: [],
+          pmBlockRows: [],
+          pmBlacklist: [],
+          pmMaxKeep: 200,
+          pmAllowStranger: true,
+          pmNightDnd: true,
           subNovaRows: [],
           subNovaOpenRows: [],
           subOpenRows: [],
@@ -1069,6 +1157,8 @@ module.exports = function (toviRequire) {
         this.subThmRows = this.subPage === "theme" ? [1] : [];
         this.subStRows = this.subPage === "storage" ? [1] : [];
         this.subAccRows = this.subPage === "account" ? [1] : [];
+        this.subPmRows = this.subPage === "pm_privacy" ? [1] : [];
+        this.pmBlockRows = this.subPage === "pm_privacy" ? (this.pmBlacklist || []) : [];
         this.subNovaRows = this.subPage === "partner_nova" ? [1] : [];
         this.subNovaOpenRows = (this.subPage === "partner_nova" && !!this.novaInstalledPkg) ? [1] : [];
         this.subOpenRows = this.subPage === "opensource" ? [1] : [];
@@ -1105,6 +1195,73 @@ module.exports = function (toviRequire) {
         this._syncSubRows();
         if (this.subPage === "storage") this.refreshInfo();
         if (this.subPage === "partner_nova") this.checkNovaInstalled();
+        if (this.subPage === "pm_privacy") this.loadPmPrivacy();
+      },
+      loadPmPrivacy: function () {
+        var self = this;
+        api.getPmPrefs(function (ok, res) {
+          if (ok && res && res.prefs) {
+            self.pmMaxKeep = Number(res.prefs.maxKeep || 200);
+            self.pmAllowStranger = res.prefs.allowStrangerOne !== false;
+            self.pmNightDnd = res.prefs.nightDnd !== false;
+          }
+        });
+        api.getBlacklist(function (ok, res) {
+          if (ok && res && res.items) {
+            self.pmBlacklist = res.items;
+            self._syncSubRows();
+          }
+        });
+      },
+      cyclePmKeep: function () {
+        var self = this;
+        var opts = [50, 100, 200, 500];
+        var idx = opts.indexOf(Number(self.pmMaxKeep || 200));
+        var next = opts[(idx + 1) % opts.length];
+        api.savePmPrefs({ maxKeep: next }, function (ok, res, err) {
+          if (ok) {
+            self.pmMaxKeep = next;
+            bridge.toast("单会话保留上限已设为 " + next + " 条");
+          } else {
+            bridge.toast(api.humanError(res, err, "保存失败"));
+          }
+        });
+      },
+      togglePmStranger: function () {
+        var self = this;
+        var next = !self.pmAllowStranger;
+        api.savePmPrefs({ allowStrangerOne: next }, function (ok, res, err) {
+          if (ok) {
+            self.pmAllowStranger = next;
+            bridge.toast(next ? "已允许未互关 1+1 打招呼" : "已关闭未互关私信");
+          } else {
+            bridge.toast(api.humanError(res, err, "保存失败"));
+          }
+        });
+      },
+      togglePmNightDnd: function () {
+        var self = this;
+        var next = !self.pmNightDnd;
+        api.savePmPrefs({ nightDnd: next }, function (ok, res, err) {
+          if (ok) {
+            self.pmNightDnd = next;
+            bridge.toast(next ? "已开启 22:00-07:00 防打扰" : "已关闭夜间防打扰");
+          } else {
+            bridge.toast(api.humanError(res, err, "保存失败"));
+          }
+        });
+      },
+      unblockPmUser: function (bk) {
+        var self = this;
+        if (!bk || !bk.token) return;
+        api.unblockAuthor(bk.token, function (ok, res, err) {
+          if (ok) {
+            bridge.toast("已将 " + (bk.nickname || "对方") + " 移出黑名单");
+            self.loadPmPrivacy();
+          } else {
+            bridge.toast(api.humanError(res, err, "移出失败"));
+          }
+        });
       },
       checkNovaInstalled: function () {
         var self = this;

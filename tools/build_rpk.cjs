@@ -278,8 +278,10 @@ function resolvePageDeps(pageName, pageCode, commonMods) {
 }
 
 // Shared common modules are bundled ONCE in app.js and exposed via JerryScript shared global __TOVI_Q__
-// so 34 pages never duplicate ~550 KB of common JS! Zero features removed, 3x faster page loads.
-const SHARED_APP_MODS = ["themeStyles", "perfGuard", "scrollPager", "emoji", "cmtList", "cache", "api", "xtcBridge", "miniUnzip", "miniZip", "rpkInstaller", "fileEngine"];
+// Heavy feature-specific modules (e.g. fileEngine, ~36 KB minified, used only by filemgr/fileview/filezip)
+// are lazily registered on first entry to keep app.js well below the 200 KB firmware OOM ceiling!
+const SHARED_APP_MODS = ["themeStyles", "perfGuard", "scrollPager", "emoji", "cmtList", "cache", "api", "xtcBridge", "miniUnzip", "miniZip", "rpkInstaller"];
+const LAZY_PAGE_MODS = ["fileEngine"];
 
 function esbuildMinifyBatch(fileMap) {
   const os = require("os");
@@ -335,6 +337,11 @@ function buildPageBundle(pageName, commonMods, pageCode) {
   const parts = [];
   parts.push('$app_define$("@app-component/index",[],function(req,exports,module){');
   parts.push('var __G=(typeof globalThis!=="undefined"?globalThis:(typeof global!=="undefined"?global:(function(){return this;})()));var __q=(__G&&__G.__TOVI_Q__)?__G.__TOVI_Q__:function(){return{};};var __pm={exports:{}};');
+  for (const lm of LAZY_PAGE_MODS) {
+    if (commonMods[lm] && (pageCode.includes(`toviRequire("${lm}")`) || pageCode.includes(`toviRequire('${lm}')`))) {
+      parts.push(`if(__G&&__G.__TOVI_REG__&&!__G.__TOVI_L_${lm}__){__G.__TOVI_L_${lm}__=1;__G.__TOVI_REG__("${lm}",function(exports,module,toviRequire){\n${minifyEs5(commonMods[lm])}\n});}`);
+    }
+  }
   parts.push(`(function(exports,module,toviRequire){\n${minifyEs5(pageCode)}\n})(__pm.exports,__pm,__q);`);
   parts.push('var __d=__pm.exports,__b=typeof __d==="function"?__d(__q):__d,__v=__b.vm||{};if(typeof __v.data==="function"){__v.data=__v.data();}module.exports=__v;module.exports.template=__b.template;module.exports.style=__b.style;');
   parts.push("});");
@@ -360,7 +367,7 @@ function buildAppBundle(manifest, commonMods) {
       parts.push(`__reg("${k}",function(exports,module,toviRequire){\n${minifyEs5(commonMods[k])}\n});`);
     }
   }
-  parts.push('var __G=(typeof globalThis!=="undefined"?globalThis:(typeof global!=="undefined"?global:(function(){return this;})()));if(__G){__G.__TOVI_Q__=__q;}');
+  parts.push('var __G=(typeof globalThis!=="undefined"?globalThis:(typeof global!=="undefined"?global:(function(){return this;})()));if(__G){__G.__TOVI_Q__=__q;__G.__TOVI_REG__=__reg;}');
   parts.push(minifyEs5(appCode));
   parts.push("module.exports.__TOVI_Q__=__q;");
   parts.push(`module.exports.manifest=${JSON.stringify(manifest)};`);
