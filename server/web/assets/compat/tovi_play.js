@@ -926,38 +926,39 @@
   }
   function switchToNextGenV2() {
     document.cookie = "tovi_ui_ver=v2; path=/; max-age=31536000; SameSite=Lax";
-    window.location.href = "/v2?set=1";
+    window.location.href = "/?ui=v2";
   }
   async function refreshV2CanaryEntry() {
     const hubBtn = $("tp-hub-switch-v2");
     const appCard = $("v1-switch-v2-card");
     const tagEl = $("tp-hub-v2-tag");
+    if (hubBtn) hubBtn.classList.remove("hidden");
+    if (appCard) appCard.classList.remove("hidden");
     try {
       const res = await fetch("/api/v1/web-v2/eligibility", {
         headers: authHeaders(),
         credentials: "same-origin"
       });
       const data = await res.json();
-      const show = Boolean(data && data.ok && data.eligible);
+      const show = !data || data.eligible !== false;
       if (hubBtn) hubBtn.classList.toggle("hidden", !show);
       if (appCard) appCard.classList.toggle("hidden", !show);
       if (tagEl && show) {
-        tagEl.textContent = data.reason === "admin" || data.reason === "official" ? "\u7BA1\u7406\u5458\u76F4\u901A" : "\u7070\u5EA6\u5E78\u8FD0\u4F53\u9A8C";
+        tagEl.textContent = "\u6B63\u5F0F\u7248 \xB7 \u9ED8\u8BA4";
       }
     } catch (_) {
-      if (hubBtn) hubBtn.classList.add("hidden");
-      if (appCard) appCard.classList.add("hidden");
+      if (tagEl) tagEl.textContent = "\u6B63\u5F0F\u7248";
     }
   }
   function initSettingsL2Hub() {
     const hub = $("settings-l1-hub");
     if (!hub) return;
     const v2BannerHtml = `
-      <button type="button" class="tp-set-hub-card hidden" id="tp-hub-switch-v2" style="grid-column:1 / -1;background:linear-gradient(135deg,rgba(1,135,95,0.12),rgba(0,113,227,0.06));border:1px solid rgba(1,135,95,0.32);">
+      <button type="button" class="tp-set-hub-card" id="tp-hub-switch-v2" style="grid-column:1 / -1;background:linear-gradient(135deg,rgba(1,135,95,0.12),rgba(0,113,227,0.06));border:1px solid rgba(1,135,95,0.32);">
         <div class="tp-set-hub-ic" style="background:#01875F;color:#fff;"><span class="tovi-ic" data-icon="sparkles" data-icon-size="22"></span></div>
         <div class="tp-set-hub-txt">
-          <div class="tp-set-hub-title" style="color:#016F4E;">\u4F53\u9A8C\u5168\u65B0 Tovi Play 2.0\uFF08\u5927\u5E08\u7248\uFF09<span id="tp-hub-v2-tag" style="margin-left:6px;font-size:11px;padding:2px 7px;border-radius:999px;background:#01875F;color:#fff;">\u7070\u5EA6\u4F53\u9A8C</span></div>
-          <div class="tp-set-hub-desc">Google Play \xD7 App Store \u6781\u7B80\u878D\u5408\u65B0\u754C\u9762\uFF0C\u624B\u673A/\u5E73\u677F\u4F18\u5148\uFF0C\u5171\u4EAB\u767B\u5F55\u6001\u5E76\u652F\u6301\u968F\u65F6\u4E00\u952E\u5207\u56DE\u65E7\u7248</div>
+          <div class="tp-set-hub-title" style="color:#016F4E;">\u5207\u6362\u5230\u5168\u65B0 Tovi Play 2.0 \u5B98\u7F51<span id="tp-hub-v2-tag" style="margin-left:6px;font-size:11px;padding:2px 7px;border-radius:999px;background:#01875F;color:#fff;">\u6B63\u5F0F\u7248 \xB7 \u9ED8\u8BA4</span></div>
+          <div class="tp-set-hub-desc">\u5DF2\u9762\u5411\u5168\u4F53\u7528\u6237\u5F00\u653E\uFF1A\u5168\u65B0\u767B\u5F55\u9875\u3001\u6D3B\u52A8\u4E2D\u5FC3\u4E0E\u6781\u7B80\u9AD8\u5B9A\u754C\u9762\uFF0C\u5171\u4EAB\u8D26\u53F7\u6570\u636E\uFF0C\u968F\u65F6\u53EF\u5728\u8BBE\u7F6E\u4E2D\u5207\u56DE\u7ECF\u5178\u65E7\u7248</div>
         </div>
         <span class="tovi-ic tp-set-hub-arr" data-icon="chevron_right" data-icon-size="20"></span>
       </button>`;

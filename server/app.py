@@ -6544,16 +6544,14 @@ async def handle_internal_relay_health(request):
 
 def _check_web_v2_eligibility(request, explicit_tok=""):
     """
-    Deterministic canary rollout for Tovi Play Web 2.0 entry button:
-      - 100% guaranteed for admins/super_admins (boundWatchToken or active admin cookie),
-        official gold-badge accounts, explicit env whitelist, or users already opted into v2.
-      - Random stable percentage rollout (default 25%, configurable via TOVI_WEB_V2_ROLLOUT_PCT)
-        for normal users so each user has a fair chance to see the v2 toggle without flickering.
+    General Availability rollout for Tovi Play Web 2.0 (default 100% open to all users).
+    Admins, official accounts, and opted-in users always remain eligible; TOVI_WEB_V2_ROLLOUT_PCT
+    can still override the percentage if an operator ever wants to throttle rollout.
     """
     try:
-        rollout_pct = int(os.environ.get("TOVI_WEB_V2_ROLLOUT_PCT", "25") or 25)
+        rollout_pct = int(os.environ.get("TOVI_WEB_V2_ROLLOUT_PCT", "100") or 100)
     except Exception:
-        rollout_pct = 25
+        rollout_pct = 100
     rollout_pct = max(0, min(100, rollout_pct))
 
     tok = watch_store.normalize_token(
@@ -6602,7 +6600,7 @@ def _check_web_v2_eligibility(request, explicit_tok=""):
     if rollout_pct <= 0:
         return False, "holdout", rollout_pct
     if rollout_pct >= 100:
-        return True, "canary_lucky", rollout_pct
+        return True, "ga_all", rollout_pct
 
     if tok:
         digest = hashlib.sha256(f"tovi_web_v2_canary_2026:{tok}".encode("utf-8")).digest()
@@ -6627,12 +6625,12 @@ async def handle_web_v2_eligibility(request):
     # Compute using existing or newly rolled guest bucket
     if new_bkt is not None:
         try:
-            rollout_pct = max(0, min(100, int(os.environ.get("TOVI_WEB_V2_ROLLOUT_PCT", "25") or 25)))
+            rollout_pct = max(0, min(100, int(os.environ.get("TOVI_WEB_V2_ROLLOUT_PCT", "100") or 100)))
         except Exception:
-            rollout_pct = 25
-        # Check admin cookie / opted_in first
+            rollout_pct = 100
+        # Check admin cookie / opted_in / GA first
         elig, reason, pct = _check_web_v2_eligibility(request, "")
-        if reason not in ("admin", "opted_in"):
+        if reason not in ("admin", "opted_in", "ga_all"):
             elig = int(new_bkt) < rollout_pct
             reason = "canary_lucky" if elig else "holdout"
             pct = rollout_pct
@@ -6651,11 +6649,13 @@ async def handle_web_v2_eligibility(request):
 async def handle_web_index(request):
     ui_q = (request.query.get("ui") or "").strip().lower()
     embed = (request.query.get("embed") or "").strip().lower()
-    cookie_ui = (request.cookies.get("tovi_ui_ver") or "v1").strip().lower()
+    cookie_ui = (request.cookies.get("tovi_ui_ver") or "v2").strip().lower()
     eff_ui = ui_q if ui_q in ("v1", "v2") else cookie_ui
+    is_diy_route = (request.path or "").rstrip("/") == "/diy"
     v2_idx = os.path.join(WEB_DIR, "v2", "index.html")
     use_v2 = (
         eff_ui == "v2"
+        and not is_diy_route
         and embed not in ("diy", "sandbox")
         and not _is_legacy_browser_request(request)
         and os.path.isfile(v2_idx)

@@ -7,282 +7,648 @@
   "use strict";
   const V2 = window.ToviV2;
 
-  // ==================== 1. LOGIN / BIND SHEET (QR Scanner + Watch-Approval + Password + MFA) ====================
-  function openLoginSheet() {
-    let tab = "token";
+  // ==================== 1. DEDICATED FLAGSHIP LOGIN PAGE (#/login) & MFA ====================
+  let _loginReturnTo = "#/discover";
+  let _activeLoginCleanup = null;
+
+  function cleanupLoginResources() {
+    if (typeof _activeLoginCleanup === "function") {
+      try { _activeLoginCleanup(); } catch (_) {}
+      _activeLoginCleanup = null;
+    }
+  }
+
+  function openLoginSheet(opts) {
+    const cur = String(window.location.hash || "#/discover");
+    if (!cur.startsWith("#/login")) {
+      _loginReturnTo = (opts && opts.returnTo) || cur || "#/discover";
+    }
+    const initTab = (opts && opts.tab) ? `?tab=${encodeURIComponent(opts.tab)}` : "";
+    if (V2.closeDrawer) V2.closeDrawer();
+    if (V2.closeSheet) V2.closeSheet();
+    if (cur.startsWith("#/login")) {
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    } else {
+      V2.navigate("#/login" + initTab);
+    }
+  }
+
+  function renderLoginPage(stage, qs) {
+    cleanupLoginResources();
+    let tab = (qs && qs.get("tab")) || "token";
+    if (!["token", "pwd", "qr"].includes(tab)) tab = "token";
+    let mfaChallenge = null;
     let pollTimer = null;
     let qrStream = null;
     let qrRaf = null;
+    let clockTimer = null;
+    let mfaCountdownTimer = null;
 
-    function stopAll() {
+    function stopTimersAndCam() {
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       if (qrRaf) { cancelAnimationFrame(qrRaf); qrRaf = null; }
       if (qrStream) {
         try { qrStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
         qrStream = null;
       }
+      if (mfaCountdownTimer) { clearInterval(mfaCountdownTimer); mfaCountdownTimer = null; }
     }
 
-    V2.openSheet({
-      title: "绑定手表 / 授权登录",
-      onClose: stopAll,
-      bodyHtml: `
-        <div class="v2-seg" style="width:100%;margin-bottom:16px;">
-          <button type="button" class="v2-seg-btn active" data-ltab="token" style="flex:1;">手表令牌</button>
-          <button type="button" class="v2-seg-btn" data-ltab="pwd" style="flex:1;">账号密码</button>
-          <button type="button" class="v2-seg-btn" data-ltab="qr" style="flex:1;">扫码绑定</button>
-        </div>
-        <div id="v2-login-body"></div>
-        <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--divider);font-size:12px;color:var(--ink-tertiary);line-height:1.65;">
-          登录或绑定即表示您已阅读并同意
-          <button type="button" data-leg-open="terms" style="color:var(--accent-ink);font-weight:600;text-decoration:underline;text-underline-offset:2px;">《用户服务协议》</button>
-          与
-          <button type="button" data-leg-open="privacy" style="color:var(--accent-ink);font-weight:600;text-decoration:underline;text-underline-offset:2px;">《个人信息与未成年人隐私保护政策》</button>
-        </div>
-      `,
-      onMount: (sh) => {
-        const body = sh.querySelector("#v2-login-body");
+    _activeLoginCleanup = () => {
+      stopTimersAndCam();
+      if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+    };
 
-        async function completeAuth(watchObj, sessionToken) {
-          stopAll();
-          V2.upsertWatch(watchObj, sessionToken);
-          V2.closeSheet();
-          V2.toast("登录并绑定手表成功！");
-          await V2.refreshSession();
-          window.dispatchEvent(new HashChangeEvent("hashchange"));
-        }
+    const fmtClock = () => {
+      const d = new Date();
+      return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    };
 
-        function drawTab() {
-          stopAll();
-          sh.querySelectorAll("[data-ltab]").forEach((b) => b.classList.toggle("active", b.dataset.ltab === tab));
+    const boundCount = (V2.state.watches || []).length;
+    const isAddingWatch = V2.isAuthed();
 
-          if (tab === "token") {
-            body.innerHTML = `
-              <div style="display:flex;flex-direction:column;gap:12px;">
-                <p style="margin:0;font-size:13.5px;color:var(--ink-secondary);">输入手表端「我的 → 绑定网页」显示的 8 位识别令牌，并在手表屏幕上点击「同意登录」。</p>
-                <div class="v2-field"><label class="v2-label">8 位手表令牌</label><input class="v2-input" id="v2-lt-tok" placeholder="例如：ABCD-1234" maxlength="12" /></div>
-                <div id="v2-lt-stat" style="font-size:13px;font-weight:600;color:var(--accent-ink);"></div>
-                <button type="button" class="v2-btn v2-btn-primary v2-btn-block" id="v2-lt-go">向手表发送登录确认</button>
-              </div>
-            `;
-            body.querySelector("#v2-lt-go").onclick = async () => {
-              stopAll();
-              const tok = V2.normalizeTok(body.querySelector("#v2-lt-tok").value);
-              if (tok.length !== 8) { V2.toast("请输入完整的 8 位手表识别令牌"); return; }
-              const stEl = body.querySelector("#v2-lt-stat");
-              stEl.textContent = "已发送授权请求，请确保手表已打开 Tovi Play 并点击「确认授权登录」…";
-              const r = await V2.api("/api/v1/auth/watch-login/request", { method: "POST", body: JSON.stringify({ token: tok }) });
-              if (!r.ok || !r.data || !r.data.reqId) { stEl.textContent = (r.data && r.data.error) || "发送授权失败"; return; }
-              const reqId = r.data.reqId;
-              pollTimer = setInterval(async () => {
-                const p = await V2.api(`/api/v1/auth/watch-login/poll?reqId=${encodeURIComponent(reqId)}&token=${encodeURIComponent(tok)}`);
-                const d = p.data || {};
-                if (d.status === "pending") {
-                  if (d.message) stEl.textContent = d.message;
-                  return;
-                }
-                if (d.requireAuth && d.challengeId) {
-                  stopAll();
-                  openMfaSheet(d);
-                } else if (d.ok && d.status === "approved") {
-                  completeAuth(d.watch || { token: tok, alias: "我的手表" }, d.sessionToken || "");
-                } else if (d.status === "rejected" || d.status === "expired") {
-                  stopAll();
-                  stEl.textContent = d.error || (d.status === "rejected" ? "手表已拒绝本次登录" : "授权已超时，请确保手表打开 Tovi Play 后重试");
-                }
-              }, 1600);
-            };
-          } else if (tab === "pwd") {
-            body.innerHTML = `
-              <div style="display:flex;flex-direction:column;gap:12px;">
-                <div class="v2-field"><label class="v2-label">登录账号 / 已验证邮箱 / 手表令牌</label><input class="v2-input" id="v2-lp-acc" placeholder="输入账号或绑定邮箱" /></div>
-                <div class="v2-field"><label class="v2-label">登录密码</label><input type="password" class="v2-input" id="v2-lp-pwd" placeholder="输入密码" /></div>
-                <button type="button" class="v2-btn v2-btn-primary v2-btn-block" id="v2-lp-go">密码登录</button>
-              </div>
-            `;
-            body.querySelector("#v2-lp-go").onclick = async () => {
-              const account = body.querySelector("#v2-lp-acc").value.trim();
-              const password = body.querySelector("#v2-lp-pwd").value;
-              if (!account || !password) { V2.toast("请填写账号和密码"); return; }
-              const r = await V2.api("/api/v1/auth/password-login", { method: "POST", body: JSON.stringify({ account, password }) });
-              const d = r.data || {};
-              if (d.requireAuth && d.challengeId) {
-                openMfaSheet(d);
-              } else if (r.ok && d.watch && d.watch.token) {
-                // FIXED: backend returns { ok: true, watch: { token, alias, ... }, sessionToken }!
-                completeAuth(d.watch, d.sessionToken || "");
-              } else {
-                V2.toast(d.error || "登录失败，请核对账号密码");
-              }
-            };
-          } else {
-            body.innerHTML = `
-              <div style="display:flex;flex-direction:column;gap:12px;">
-                <p style="margin:0;font-size:13.5px;color:var(--ink-secondary);">扫描手表屏幕上的 1 分钟动态绑定二维码。点击下方按钮将立即向浏览器申请摄像头权限，如内置浏览器限制网页摄像头，可使用「系统相机拍照扫码」。</p>
-                <video id="v2-qr-vid" autoplay playsinline webkit-playsinline="true" x5-playsinline="true" x5-video-player-type="h5" muted style="width:100%;max-height:260px;border-radius:var(--r-md);background:#000;object-fit:cover;display:none;"></video>
-                <div id="v2-qr-stat" style="font-size:13px;color:var(--accent-ink);font-weight:600;line-height:1.55;"></div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button type="button" class="v2-btn v2-btn-primary" id="v2-qr-cam" style="flex:1;min-width:150px;">${V2.icon("qr", 17)}<span>开启摄像头扫码</span></button>
-                  <label class="v2-btn v2-btn-tonal" style="cursor:pointer;flex:1;min-width:150px;">
-                    ${V2.icon("image", 17)}<span>系统相机拍照扫码</span>
-                    <input type="file" id="v2-qr-cap" accept="image/*" capture="environment" class="hidden" />
-                  </label>
+    stage.innerHTML = `
+      <section class="v2-auth-shell" aria-label="Tovi Play 登录与绑定手表">
+        <!-- Left Architectural Brand Showcase -->
+        <div class="v2-auth-showcase">
+          <div>
+            <div class="v2-auth-brand-top">
+              <span class="v2-auth-eyebrow"><span class="v2-auth-live-dot"></span>Tovi Play 2.0</span>
+              <span style="font-size:12px;font-weight:600;color:var(--ink-tertiary);">Watch ↔ Web 加密互联</span>
+            </div>
+            <h1 class="v2-auth-headline" style="margin-top:16px;">连接你的手表，<br/>开启全端主题与快应用生态</h1>
+            <p class="v2-auth-lead">一次授权即可打通手表端与网页端：远端推送 RPK 与表盘字体、管理创作中心作品、参与签到活动并同步收藏。</p>
+          </div>
+
+          <div class="v2-auth-watch-stage" aria-hidden="true">
+            <div class="v2-auth-watch">
+              <div class="v2-auth-watch-crown"></div>
+              <div class="v2-auth-watch-btn"></div>
+              <div class="v2-auth-watch-oled">
+                <div class="v2-aw-top">
+                  <span id="v2-aw-clock">${fmtClock()}</span>
+                  <span style="color:var(--accent);">● 在线</span>
                 </div>
-                <label class="v2-btn v2-btn-subtle v2-btn-sm v2-btn-block" style="cursor:pointer;">
-                  ${V2.icon("image", 16)}<span>从相册选择二维码图片识别</span>
-                  <input type="file" id="v2-qr-img" accept="image/*" class="hidden" />
-                </label>
+                <div class="v2-aw-mid">
+                  <div class="v2-aw-ring" id="v2-aw-ring">
+                    <img src="/assets/logo.svg" alt="" />
+                  </div>
+                  <div class="v2-aw-code" id="v2-aw-code">TOVI-PLAY</div>
+                  <div class="v2-aw-sub" id="v2-aw-sub">等待网页发起授权</div>
+                </div>
+                <div class="v2-aw-pill" id="v2-aw-pill">手表端确认登录</div>
               </div>
-            `;
+            </div>
+          </div>
 
-            async function submitQrText(raw) {
-              const s = String(raw || "").trim();
-              const m1 = /[?&]qrb=([A-Za-z0-9_-]{8,48})/i.exec(s);
-              const m2 = /TOVIQR:[A-Za-z0-9-]+:([A-Za-z0-9_-]{8,48})/i.exec(s);
-              const ticket = m1 ? decodeURIComponent(m1[1]) : (m2 ? m2[1] : s);
-              if (!ticket) { V2.toast("未识别到有效绑定二维码"); return; }
-              stopAll();
-              const r = await V2.api("/api/v1/watch/bind", { method: "POST", body: JSON.stringify({ qrTicket: ticket }) });
-              const d = r.data || {};
-              if (d.requireAuth && d.challengeId) openMfaSheet(d);
-              else if (r.ok && d.watch) completeAuth(d.watch, d.sessionToken || "");
-              else V2.toast(d.error || "二维码已过期或无效，请在手表刷新重试");
+          <div class="v2-auth-perks">
+            <div class="v2-auth-perk">
+              <div class="v2-auth-perk-ic">${V2.icon("watch", 17)}</div>
+              <div>
+                <div class="v2-auth-perk-t">手表令牌直连授权</div>
+                <div class="v2-auth-perk-d">支持 8 位识别令牌与动态二维码，无需暴露主账号密码</div>
+              </div>
+            </div>
+            <div class="v2-auth-perk">
+              <div class="v2-auth-perk-ic">${V2.icon("sparkles", 17)}</div>
+              <div>
+                <div class="v2-auth-perk-t">云端资产双向同步</div>
+                <div class="v2-auth-perk-d">推送收件箱、Credit 积分、收藏与多台手表切换无缝衔接</div>
+              </div>
+            </div>
+            <div class="v2-auth-perk">
+              <div class="v2-auth-perk-ic">${V2.icon("shield", 17)}</div>
+              <div>
+                <div class="v2-auth-perk-t">多重会话安全守护</div>
+                <div class="v2-auth-perk-d">支持 2FA 动态口令、QQ 邮箱验证及随时远程一键注销</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Interactive Auth Card -->
+        <div class="v2-auth-card">
+          <div>
+            <div class="v2-auth-card-top">
+              <button type="button" class="v2-auth-back" id="v2-auth-back">${V2.icon("chev_left", 16)}<span>返回浏览</span></button>
+              ${isAddingWatch ? `<span class="v2-auth-bound-pill">${V2.icon("check", 13)}已绑定 ${boundCount} 台手表</span>` : `<span style="font-size:12px;font-weight:600;color:var(--ink-tertiary);">访客可随时返回免费浏览</span>`}
+            </div>
+
+            <h2 class="v2-auth-title" id="v2-auth-h">${isAddingWatch ? "绑定新手表 / 切换账号" : "登录 Tovi Play"}</h2>
+            <p class="v2-auth-sub" id="v2-auth-sub">选择任意一种方式安全连接你的RTOS 智能手表手表账号</p>
+
+            <div class="v2-auth-tabs" id="v2-auth-tabs" role="tablist" aria-label="登录方式">
+              <div class="v2-auth-tab-thumb" aria-hidden="true"></div>
+              <button type="button" role="tab" class="v2-auth-tab" data-ltab="token" data-idx="0">${V2.icon("watch", 15)}<span>手表令牌</span></button>
+              <button type="button" role="tab" class="v2-auth-tab" data-ltab="pwd" data-idx="1">${V2.icon("lock", 15)}<span>账号密码</span></button>
+              <button type="button" role="tab" class="v2-auth-tab" data-ltab="qr" data-idx="2">${V2.icon("qr", 15)}<span>扫码绑定</span></button>
+            </div>
+
+            <div id="v2-login-body"></div>
+          </div>
+
+          <div class="v2-auth-foot">
+            <div>
+              登录或绑定即表示您已阅读并同意
+              <button type="button" class="v2-auth-link" data-leg-open="terms">《用户服务协议》</button>
+              与
+              <button type="button" class="v2-auth-link" data-leg-open="privacy">《个人信息与未成年人隐私保护政策》</button>
+            </div>
+            <div class="v2-auth-foot-row">
+              <span>需要旧版界面？随时可无损切换</span>
+              <button type="button" class="v2-auth-classic" id="v2-auth-v1">${V2.icon("swap", 13)}<span>切回经典旧版 (v1)</span></button>
+            </div>
+          </div>
+        </div>
+      </section>
+    `;
+
+    const body = stage.querySelector("#v2-login-body");
+    const tabsEl = stage.querySelector("#v2-auth-tabs");
+    const awClock = stage.querySelector("#v2-aw-clock");
+    const awCode = stage.querySelector("#v2-aw-code");
+    const awSub = stage.querySelector("#v2-aw-sub");
+    const awPill = stage.querySelector("#v2-aw-pill");
+    const awRing = stage.querySelector("#v2-aw-ring");
+
+    clockTimer = setInterval(() => {
+      if (awClock) awClock.textContent = fmtClock();
+    }, 15000);
+
+    function syncWatchMockup(mode, customCode, customSub, customPill) {
+      if (!awCode || !awSub || !awPill || !awRing) return;
+      if (mode === "mfa") {
+        awRing.innerHTML = V2.icon("shield", 24);
+        awCode.textContent = "MFA · 2FA";
+        awSub.textContent = customSub || "正在进行二次安全验证";
+        awPill.textContent = "安全守护中";
+      } else if (mode === "pwd") {
+        awRing.innerHTML = V2.icon("lock", 22);
+        awCode.textContent = "ACCOUNT";
+        awSub.textContent = customSub || "账号 / 邮箱密码加密校验";
+        awPill.textContent = "HTTPS 安全直连";
+      } else if (mode === "qr") {
+        awRing.innerHTML = V2.icon("qr", 24);
+        awCode.textContent = "QR TICKET";
+        awSub.textContent = customSub || "1 分钟动态防伪二维码";
+        awPill.textContent = "扫码极速绑定";
+      } else {
+        awRing.innerHTML = `<img src="/assets/logo.svg" alt="" />`;
+        awCode.textContent = customCode || "XXXX-XXXX";
+        awSub.textContent = customSub || "手表「我的 → 绑定网页」";
+        awPill.textContent = customPill || "手表端确认登录";
+      }
+    }
+
+    async function completeAuth(watchObj, sessionToken) {
+      cleanupLoginResources();
+      V2.upsertWatch(watchObj, sessionToken);
+      V2.toast("登录并绑定手表成功！");
+      await V2.refreshSession();
+      const target = (_loginReturnTo && !_loginReturnTo.startsWith("#/login")) ? _loginReturnTo : "#/discover";
+      V2.navigate(target);
+    }
+
+    function enterInlineMfa(challenge) {
+      stopTimersAndCam();
+      mfaChallenge = challenge;
+      if (tabsEl) tabsEl.style.display = "none";
+      syncWatchMockup("mfa");
+      const hasEmail = Boolean(challenge.requireEmail || challenge.maskedEmail || challenge.emailMasked || challenge.hasEmail || (Array.isArray(challenge.methods) && challenge.methods.includes("email")));
+      const hasTotp = Boolean(challenge.requireTotp || challenge.has2fa || challenge.totpEnabled || (Array.isArray(challenge.methods) && challenge.methods.includes("totp")));
+      const maskedEm = challenge.maskedEmail || challenge.emailMasked || "";
+
+      body.innerHTML = `
+        <div class="v2-auth-mfa-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;color:var(--ink-primary);">
+              <span style="color:var(--accent-ink);display:inline-flex;">${V2.icon("shield", 18)}</span>
+              <span>安全二次验证 (MFA)</span>
+            </div>
+            <button type="button" class="v2-auth-back" id="v2-mfa-back" style="height:28px;font-size:12px;">返回重选</button>
+          </div>
+          <p style="margin:0;font-size:13px;color:var(--ink-secondary);line-height:1.55;">${V2.esc(challenge.watchName ? `账号「${challenge.watchName}」已开启安全保护，请完成以下验证。` : "该手表账号已开启安全保护，请完成以下验证以继续登录。")}</p>
+          ${hasEmail ? `
+            <div class="v2-field">
+              <label class="v2-label">QQ 邮箱验证码${maskedEm ? ` (${V2.esc(maskedEm)})` : ""}</label>
+              <div style="display:flex;gap:8px;">
+                <input class="v2-input" id="v2-mfa-ecode" placeholder="6 位邮箱验证码" maxlength="8" inputmode="numeric" autocomplete="one-time-code" style="flex:1;" />
+                <button type="button" class="v2-btn v2-btn-tonal v2-btn-sm" id="v2-mfa-esend" style="white-space:nowrap;">发送验证码</button>
+              </div>
+            </div>
+          ` : ""}
+          ${hasTotp || !hasEmail ? `
+            <div class="v2-field">
+              <label class="v2-label">2FA 动态口令（验证器 6 位数字）</label>
+              <input class="v2-input" id="v2-mfa-tcode" placeholder="输入 6 位 TOTP 口令" maxlength="8" inputmode="numeric" autocomplete="one-time-code" />
+            </div>
+          ` : ""}
+          <div id="v2-mfa-stat" class="v2-auth-status"></div>
+          <button type="button" class="v2-btn v2-btn-primary v2-btn-block v2-auth-cta" id="v2-mfa-ok">${V2.icon("check", 17)}<span>验证并完成登录</span></button>
+        </div>
+      `;
+
+      body.querySelector("#v2-mfa-back").onclick = () => {
+        mfaChallenge = null;
+        if (tabsEl) tabsEl.style.display = "";
+        drawTab();
+      };
+      const sendBtn = body.querySelector("#v2-mfa-esend");
+      if (sendBtn) {
+        sendBtn.onclick = async () => {
+          sendBtn.disabled = true;
+          const r = await V2.api("/api/v1/watch/bind/email-send", { method: "POST", body: JSON.stringify({ challengeId: challenge.challengeId }) });
+          V2.toast(r.ok ? "验证码已发送至绑定邮箱" : ((r.data && r.data.error) || "发送失败"));
+          let sec = 30;
+          sendBtn.textContent = `${sec}s 后重发`;
+          mfaCountdownTimer = setInterval(() => {
+            sec -= 1;
+            if (sec <= 0) {
+              clearInterval(mfaCountdownTimer);
+              mfaCountdownTimer = null;
+              sendBtn.disabled = false;
+              sendBtn.textContent = "发送验证码";
+            } else {
+              sendBtn.textContent = `${sec}s 后重发`;
             }
+          }, 1000);
+        };
+      }
+      const doMfaVerify = async () => {
+        const okBtn = body.querySelector("#v2-mfa-ok");
+        const stEl = body.querySelector("#v2-mfa-stat");
+        const emailCode = (body.querySelector("#v2-mfa-ecode") && body.querySelector("#v2-mfa-ecode").value.trim()) || "";
+        const totpCode = (body.querySelector("#v2-mfa-tcode") && body.querySelector("#v2-mfa-tcode").value.trim()) || "";
+        if (!emailCode && !totpCode) { V2.toast("请输入验证码"); return; }
+        okBtn.disabled = true;
+        stEl.className = "v2-auth-status";
+        const r = await V2.api("/api/v1/watch/bind/verify", {
+          method: "POST",
+          body: JSON.stringify({ challengeId: challenge.challengeId, emailCode, totpCode, code: totpCode || emailCode })
+        });
+        okBtn.disabled = false;
+        if (r.ok && r.data && r.data.watch) {
+          completeAuth(r.data.watch, r.data.sessionToken || "");
+        } else {
+          const msg = (r.data && r.data.error) || "验证码错误或已过期";
+          stEl.className = "v2-auth-status show is-error";
+          stEl.textContent = msg;
+          V2.toast(msg);
+        }
+      };
+      body.querySelector("#v2-mfa-ok").onclick = doMfaVerify;
+      body.querySelectorAll("input").forEach((inp) => {
+        inp.addEventListener("keydown", (e) => { if (e.key === "Enter") doMfaVerify(); });
+      });
+    }
 
-            function getUserMediaCompat(constraints) {
-              if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function") {
-                return navigator.mediaDevices.getUserMedia(constraints);
-              }
-              const legacy = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia || navigator.msGetUserMedia;
-              if (typeof legacy === "function") {
-                return new Promise((resolve, reject) => legacy.call(navigator, constraints, resolve, reject));
-              }
-              return Promise.reject(Object.assign(new Error("NO_GUM_API"), { name: "NotSupportedError" }));
+    function drawTab() {
+      stopTimersAndCam();
+      const idx = tab === "pwd" ? 1 : (tab === "qr" ? 2 : 0);
+      if (tabsEl) {
+        tabsEl.style.display = "";
+        tabsEl.style.setProperty("--tab-idx", String(idx));
+        tabsEl.querySelectorAll("[data-ltab]").forEach((b) => {
+          const on = b.dataset.ltab === tab;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-selected", on ? "true" : "false");
+        });
+      }
+
+      if (tab === "token") {
+        syncWatchMockup("token");
+        body.innerHTML = `
+          <div class="v2-auth-panel">
+            <div class="v2-auth-steps">
+              <span class="v2-auth-step"><span class="v2-auth-step-n">1</span>手表打开 Tovi Play</span>
+              <span class="v2-auth-step"><span class="v2-auth-step-n">2</span>进入「我的 → 绑定网页」</span>
+              <span class="v2-auth-step"><span class="v2-auth-step-n">3</span>手表点击「同意登录」</span>
+            </div>
+            <div class="v2-field">
+              <label class="v2-label" for="v2-lt-tok">8 位手表识别令牌</label>
+              <input class="v2-input v2-auth-tok-input" id="v2-lt-tok" placeholder="ABCD - 1234" maxlength="11" autocomplete="off" spellcheck="false" />
+            </div>
+            <div id="v2-lt-stat" class="v2-auth-status"></div>
+            <button type="button" class="v2-btn v2-btn-primary v2-btn-block v2-auth-cta" id="v2-lt-go">
+              ${V2.icon("watch", 17)}<span>向手表发送登录确认</span>
+            </button>
+          </div>
+        `;
+        const tokInp = body.querySelector("#v2-lt-tok");
+        const stEl = body.querySelector("#v2-lt-stat");
+        const goBtn = body.querySelector("#v2-lt-go");
+
+        tokInp.addEventListener("input", () => {
+          const raw = V2.normalizeTok(tokInp.value);
+          const fmt = raw.length > 4 ? `${raw.slice(0, 4)}-${raw.slice(4)}` : raw;
+          if (tokInp.value !== fmt) tokInp.value = fmt;
+          syncWatchMockup("token", fmt || "XXXX-XXXX", raw.length === 8 ? "点击下方发送授权" : "手表「我的 → 绑定网页」");
+        });
+
+        const sendReq = async () => {
+          stopTimersAndCam();
+          const tok = V2.normalizeTok(tokInp.value);
+          if (tok.length !== 8) {
+            V2.toast("请输入完整的 8 位手表识别令牌");
+            tokInp.focus();
+            return;
+          }
+          goBtn.disabled = true;
+          const fmtTok = `${tok.slice(0, 4)}-${tok.slice(4)}`;
+          syncWatchMockup("token", fmtTok, "请在手表端点击同意", "等待手表确认…");
+          stEl.className = "v2-auth-status show";
+          stEl.innerHTML = `<span>已向手表发送授权请求，请确保手表已打开 Tovi Play 并点击「确认授权登录」…</span><button type="button" class="v2-btn v2-btn-subtle v2-btn-sm" id="v2-lt-cancel" style="flex-shrink:0;">取消</button>`;
+          stEl.querySelector("#v2-lt-cancel").onclick = () => {
+            stopTimersAndCam();
+            goBtn.disabled = false;
+            stEl.className = "v2-auth-status";
+            syncWatchMockup("token", fmtTok);
+          };
+
+          const r = await V2.api("/api/v1/auth/watch-login/request", { method: "POST", body: JSON.stringify({ token: tok }) });
+          if (!r.ok || !r.data || !r.data.reqId) {
+            goBtn.disabled = false;
+            stEl.className = "v2-auth-status show is-error";
+            stEl.textContent = (r.data && r.data.error) || "发送授权失败，请检查令牌是否正确";
+            syncWatchMockup("token", fmtTok, "发送授权失败");
+            return;
+          }
+          const reqId = r.data.reqId;
+          pollTimer = setInterval(async () => {
+            const p = await V2.api(`/api/v1/auth/watch-login/poll?reqId=${encodeURIComponent(reqId)}&token=${encodeURIComponent(tok)}`);
+            const d = p.data || {};
+            if (d.status === "pending") {
+              if (d.message && stEl.firstChild) stEl.firstChild.textContent = d.message;
+              return;
             }
-
-            async function acquireCameraStream() {
-              if (window.isSecureContext === false && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
-                throw Object.assign(new Error("INSECURE_CONTEXT"), { name: "SecurityError" });
-              }
-              const attempts = [
-                { video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
-                { video: { facingMode: "environment" }, audio: false },
-                { video: true, audio: false }
-              ];
-              let lastErr = null;
-              for (let i = 0; i < attempts.length; i++) {
-                try {
-                  return await getUserMediaCompat(attempts[i]);
-                } catch (err) {
-                  lastErr = err;
-                  const nm = (err && err.name) || "";
-                  if (nm === "NotAllowedError" || nm === "PermissionDeniedError" || nm === "SecurityError" || nm === "NotSupportedError") {
-                    throw err;
-                  }
-                }
-              }
-              if (navigator.mediaDevices && typeof navigator.mediaDevices.enumerateDevices === "function") {
-                try {
-                  const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput" && d.deviceId);
-                  devs.sort((a, b) => (/back|rear|environment/i.test(b.label) ? 1 : 0) - (/back|rear|environment/i.test(a.label) ? 1 : 0));
-                  for (let j = 0; j < devs.length; j++) {
-                    try {
-                      return await getUserMediaCompat({ video: { deviceId: { exact: devs[j].deviceId } }, audio: false });
-                    } catch (err2) { lastErr = err2; }
-                  }
-                } catch (_) {}
-              }
-              throw lastErr || new Error("CAMERA_OPEN_FAILED");
+            if (d.requireAuth && d.challengeId) {
+              enterInlineMfa(d);
+            } else if (d.ok && d.status === "approved") {
+              completeAuth(d.watch || { token: tok, alias: "我的手表" }, d.sessionToken || "");
+            } else if (d.status === "rejected" || d.status === "expired") {
+              stopTimersAndCam();
+              goBtn.disabled = false;
+              stEl.className = "v2-auth-status show is-error";
+              stEl.textContent = d.error || (d.status === "rejected" ? "手表已拒绝本次登录" : "授权已超时，请确保手表打开 Tovi Play 后重试");
+              syncWatchMockup("token", fmtTok, d.status === "rejected" ? "手表已拒绝登录" : "授权超时，请重试");
             }
+          }, 1600);
+        };
+        goBtn.onclick = sendReq;
+        tokInp.addEventListener("keydown", (e) => { if (e.key === "Enter") sendReq(); });
+      } else if (tab === "pwd") {
+        syncWatchMockup("pwd");
+        body.innerHTML = `
+          <div class="v2-auth-panel">
+            <div class="v2-field">
+              <label class="v2-label" for="v2-lp-acc">登录账号 / 已验证邮箱 / 手表令牌</label>
+              <input class="v2-input" id="v2-lp-acc" placeholder="输入自定义账号、绑定邮箱或 8 位令牌" autocomplete="username" />
+            </div>
+            <div class="v2-field">
+              <label class="v2-label" for="v2-lp-pwd">登录密码</label>
+              <div class="v2-auth-pwd-wrap">
+                <input type="password" class="v2-input" id="v2-lp-pwd" placeholder="输入账号密码" autocomplete="current-password" />
+                <button type="button" class="v2-auth-eye" id="v2-lp-eye" aria-label="显示或隐藏密码">${V2.icon("eye", 17)}</button>
+              </div>
+            </div>
+            <div id="v2-lp-stat" class="v2-auth-status"></div>
+            <button type="button" class="v2-btn v2-btn-primary v2-btn-block v2-auth-cta" id="v2-lp-go">
+              ${V2.icon("lock", 17)}<span>安全登录</span>
+            </button>
+          </div>
+        `;
+        const accInp = body.querySelector("#v2-lp-acc");
+        const pwdInp = body.querySelector("#v2-lp-pwd");
+        const eyeBtn = body.querySelector("#v2-lp-eye");
+        const stEl = body.querySelector("#v2-lp-stat");
+        const goBtn = body.querySelector("#v2-lp-go");
 
-            function formatCameraError(err) {
-              const nm = (err && err.name) || "";
-              if (nm === "SecurityError") return "摄像头权限仅在 HTTPS 安全连接下可用，请使用 https://play.example.com 访问。";
-              if (nm === "NotAllowedError" || nm === "PermissionDeniedError") return "浏览器已拒绝摄像头权限：请在地址栏左侧锁图标或系统设置中允许本站使用「相机」，或直接点击「系统相机拍照扫码」。";
-              if (nm === "NotFoundError" || nm === "DevicesNotFoundError") return "未检测到可用摄像头，请使用「系统相机拍照扫码」或切换手表令牌登录。";
-              if (nm === "NotReadableError" || nm === "TrackStartError") return "摄像头正被其他应用占用或系统初始化失败，请关闭占用相机的程序后重试，或点击「系统相机拍照扫码」。";
-              if (nm === "NotSupportedError") return "当前内置浏览器未开放实时摄像头接口，请直接点击「系统相机拍照扫码」或改用系统浏览器打开。";
-              return `无法开启摄像头（${nm || "权限或镜头不兼容"}），可点击重试或改用「系统相机拍照扫码」。`;
-            }
+        eyeBtn.onclick = () => {
+          const showing = pwdInp.type === "text";
+          pwdInp.type = showing ? "password" : "text";
+          eyeBtn.innerHTML = V2.icon(showing ? "eye" : "eye_off", 17);
+        };
 
-            body.querySelector("#v2-qr-cam").onclick = async () => {
-              const vid = body.querySelector("#v2-qr-vid");
-              const st = body.querySelector("#v2-qr-stat");
-              const camBtn = body.querySelector("#v2-qr-cam");
-              stopAll();
-              st.textContent = "正在向系统申请摄像头权限，请在弹窗中点击「允许」…";
-              if (camBtn) camBtn.disabled = true;
-              try {
-                qrStream = await acquireCameraStream();
-                vid.muted = true;
-                vid.autoplay = true;
-                vid.playsInline = true;
-                vid.setAttribute("playsinline", "true");
-                vid.setAttribute("webkit-playsinline", "true");
-                vid.style.display = "block";
-                vid.srcObject = qrStream;
-                try { await vid.play(); } catch (_) {}
-                st.textContent = "摄像头已开启，请将手表屏幕上的动态二维码对准镜头…";
-                if (camBtn) {
-                  camBtn.disabled = false;
-                  camBtn.innerHTML = `${V2.icon("refresh", 17)}<span>重新对焦 / 重开摄像头</span>`;
-                }
-                const cv = document.createElement("canvas");
-                const ctx = cv.getContext("2d", { willReadFrequently: true });
-                const tick = () => {
-                  if (!qrStream) return;
-                  if (vid.readyState >= 2 && vid.videoWidth > 0 && window.jsQR) {
-                    cv.width = vid.videoWidth;
-                    cv.height = vid.videoHeight;
-                    ctx.drawImage(vid, 0, 0, cv.width, cv.height);
-                    const imgData = ctx.getImageData(0, 0, cv.width, cv.height);
-                    const hit = window.jsQR(imgData.data, cv.width, cv.height);
-                    if (hit && hit.data) { submitQrText(hit.data); return; }
-                  }
-                  qrRaf = requestAnimationFrame(tick);
-                };
-                qrRaf = requestAnimationFrame(tick);
-              } catch (err) {
-                stopAll();
-                vid.style.display = "none";
-                st.textContent = formatCameraError(err);
-                if (camBtn) camBtn.disabled = false;
-              }
-            };
+        const doPwdLogin = async () => {
+          const account = accInp.value.trim();
+          const password = pwdInp.value;
+          if (!account || !password) { V2.toast("请填写账号和密码"); return; }
+          goBtn.disabled = true;
+          stEl.className = "v2-auth-status";
+          const r = await V2.api("/api/v1/auth/password-login", { method: "POST", body: JSON.stringify({ account, password }) });
+          const d = r.data || {};
+          goBtn.disabled = false;
+          if (d.requireAuth && d.challengeId) {
+            enterInlineMfa(d);
+          } else if (r.ok && d.watch && d.watch.token) {
+            completeAuth(d.watch, d.sessionToken || "");
+          } else {
+            const msg = d.error || "登录失败，请核对账号密码";
+            stEl.className = "v2-auth-status show is-error";
+            stEl.textContent = msg;
+            V2.toast(msg);
+          }
+        };
+        goBtn.onclick = doPwdLogin;
+        accInp.addEventListener("keydown", (e) => { if (e.key === "Enter") pwdInp.focus(); });
+        pwdInp.addEventListener("keydown", (e) => { if (e.key === "Enter") doPwdLogin(); });
+      } else {
+        syncWatchMockup("qr");
+        body.innerHTML = `
+          <div class="v2-auth-panel">
+            <div class="v2-auth-qr-stage" id="v2-qr-stage">
+              <video id="v2-qr-vid" class="v2-auth-qr-vid" autoplay playsinline webkit-playsinline="true" x5-playsinline="true" x5-video-player-type="h5" muted></video>
+              <div class="v2-auth-qr-reticle" aria-hidden="true"><div class="v2-auth-qr-line"></div></div>
+              <div class="v2-auth-qr-ph">
+                <div style="width:48px;height:48px;border-radius:14px;background:var(--accent-soft);color:var(--accent-ink);display:inline-flex;align-items:center;justify-content:center;margin-bottom:6px;">${V2.icon("qr", 24)}</div>
+                <div style="font-size:14px;font-weight:700;color:var(--ink-primary);">扫描手表 1 分钟动态二维码</div>
+                <div style="font-size:12.5px;color:var(--ink-secondary);max-width:300px;line-height:1.5;margin-top:3px;">开启浏览器摄像头实时识别；若内置浏览器限制摄像头，可直接用「系统相机拍照扫码」。</div>
+              </div>
+            </div>
+            <div id="v2-qr-stat" class="v2-auth-status"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="v2-btn v2-btn-primary v2-auth-cta" id="v2-qr-cam" style="flex:1;min-width:150px;">${V2.icon("qr", 17)}<span>开启摄像头扫码</span></button>
+              <label class="v2-btn v2-btn-tonal v2-auth-cta" style="cursor:pointer;flex:1;min-width:150px;">
+                ${V2.icon("image", 17)}<span>系统相机拍照扫码</span>
+                <input type="file" id="v2-qr-cap" accept="image/*" capture="environment" class="hidden" />
+              </label>
+            </div>
+            <label class="v2-btn v2-btn-subtle v2-btn-sm v2-btn-block" style="cursor:pointer;">
+              ${V2.icon("image", 16)}<span>从相册选择二维码图片识别</span>
+              <input type="file" id="v2-qr-img" accept="image/*" class="hidden" />
+            </label>
+          </div>
+        `;
 
-            function decodeFileQr(ev) {
-              const f = ev.target.files && ev.target.files[0];
-              ev.target.value = "";
-              if (!f) return;
-              if (!window.jsQR) { V2.toast("二维码解析器未就绪"); return; }
-              const im = new Image();
-              const objUrl = URL.createObjectURL(f);
-              im.onload = () => {
-                const maxSide = 1280;
-                const scale = Math.min(1, maxSide / Math.max(im.width || 1, im.height || 1));
-                const cv = document.createElement("canvas");
-                cv.width = Math.max(1, Math.round(im.width * scale));
-                cv.height = Math.max(1, Math.round(im.height * scale));
-                const ctx = cv.getContext("2d");
-                ctx.drawImage(im, 0, 0, cv.width, cv.height);
-                const hit = window.jsQR(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
-                URL.revokeObjectURL(objUrl);
-                if (hit && hit.data) submitQrText(hit.data);
-                else V2.toast("未能识别出二维码，请确保手表二维码清晰完整后重试");
-              };
-              im.onerror = () => { URL.revokeObjectURL(objUrl); V2.toast("图片读取失败"); };
-              im.src = objUrl;
-            }
-            body.querySelector("#v2-qr-img").onchange = decodeFileQr;
-            body.querySelector("#v2-qr-cap").onchange = decodeFileQr;
+        const qrStage = body.querySelector("#v2-qr-stage");
+        const vid = body.querySelector("#v2-qr-vid");
+        const st = body.querySelector("#v2-qr-stat");
+        const camBtn = body.querySelector("#v2-qr-cam");
+
+        async function submitQrText(raw) {
+          const s = String(raw || "").trim();
+          const m1 = /[?&]qrb=([A-Za-z0-9_-]{8,48})/i.exec(s);
+          const m2 = /TOVIQR:[A-Za-z0-9-]+:([A-Za-z0-9_-]{8,48})/i.exec(s);
+          const ticket = m1 ? decodeURIComponent(m1[1]) : (m2 ? m2[1] : s);
+          if (!ticket) { V2.toast("未识别到有效绑定二维码"); return; }
+          stopTimersAndCam();
+          if (qrStage) qrStage.classList.remove("live");
+          st.className = "v2-auth-status show";
+          st.textContent = "已识别二维码，正在校验绑定票据…";
+          const r = await V2.api("/api/v1/watch/bind", { method: "POST", body: JSON.stringify({ qrTicket: ticket }) });
+          const d = r.data || {};
+          if (d.requireAuth && d.challengeId) enterInlineMfa(d);
+          else if (r.ok && d.watch) completeAuth(d.watch, d.sessionToken || "");
+          else {
+            const msg = d.error || "二维码已过期或无效，请在手表刷新重试";
+            st.className = "v2-auth-status show is-error";
+            st.textContent = msg;
+            V2.toast(msg);
           }
         }
 
-        sh.querySelectorAll("[data-ltab]").forEach((b) => { b.onclick = () => { tab = b.dataset.ltab; drawTab(); }; });
-        sh.querySelectorAll("[data-leg-open]").forEach((b) => { b.onclick = () => V2.openLegal(b.dataset.legOpen); });
-        drawTab();
+        function getUserMediaCompat(constraints) {
+          if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function") {
+            return navigator.mediaDevices.getUserMedia(constraints);
+          }
+          const legacy = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia || navigator.msGetUserMedia;
+          if (typeof legacy === "function") {
+            return new Promise((resolve, reject) => legacy.call(navigator, constraints, resolve, reject));
+          }
+          return Promise.reject(Object.assign(new Error("NO_GUM_API"), { name: "NotSupportedError" }));
+        }
+
+        async function acquireCameraStream() {
+          if (window.isSecureContext === false && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+            throw Object.assign(new Error("INSECURE_CONTEXT"), { name: "SecurityError" });
+          }
+          const attempts = [
+            { video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+            { video: { facingMode: "environment" }, audio: false },
+            { video: true, audio: false }
+          ];
+          let lastErr = null;
+          for (let i = 0; i < attempts.length; i++) {
+            try {
+              return await getUserMediaCompat(attempts[i]);
+            } catch (err) {
+              lastErr = err;
+              const nm = (err && err.name) || "";
+              if (nm === "NotAllowedError" || nm === "PermissionDeniedError" || nm === "SecurityError" || nm === "NotSupportedError") {
+                throw err;
+              }
+            }
+          }
+          if (navigator.mediaDevices && typeof navigator.mediaDevices.enumerateDevices === "function") {
+            try {
+              const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput" && d.deviceId);
+              devs.sort((a, b) => (/back|rear|environment/i.test(b.label) ? 1 : 0) - (/back|rear|environment/i.test(a.label) ? 1 : 0));
+              for (let j = 0; j < devs.length; j++) {
+                try {
+                  return await getUserMediaCompat({ video: { deviceId: { exact: devs[j].deviceId } }, audio: false });
+                } catch (err2) { lastErr = err2; }
+              }
+            } catch (_) {}
+          }
+          throw lastErr || new Error("CAMERA_OPEN_FAILED");
+        }
+
+        function formatCameraError(err) {
+          const nm = (err && err.name) || "";
+          if (nm === "SecurityError") return "摄像头权限仅在 HTTPS 安全连接下可用，请使用 https://play.example.com 访问。";
+          if (nm === "NotAllowedError" || nm === "PermissionDeniedError") return "浏览器已拒绝摄像头权限：请在地址栏左侧锁图标或系统设置中允许本站使用「相机」，或直接点击「系统相机拍照扫码」。";
+          if (nm === "NotFoundError" || nm === "DevicesNotFoundError") return "未检测到可用摄像头，请使用「系统相机拍照扫码」或切换手表令牌登录。";
+          if (nm === "NotReadableError" || nm === "TrackStartError") return "摄像头正被其他应用占用或系统初始化失败，请关闭占用相机的程序后重试，或点击「系统相机拍照扫码」。";
+          if (nm === "NotSupportedError") return "当前内置浏览器未开放实时摄像头接口，请直接点击「系统相机拍照扫码」或改用系统浏览器打开。";
+          return `无法开启摄像头（${nm || "权限或镜头不兼容"}），可点击重试或改用「系统相机拍照扫码」。`;
+        }
+
+        camBtn.onclick = async () => {
+          stopTimersAndCam();
+          st.className = "v2-auth-status show";
+          st.textContent = "正在向系统申请摄像头权限，请在弹窗中点击「允许」…";
+          camBtn.disabled = true;
+          try {
+            qrStream = await acquireCameraStream();
+            vid.muted = true;
+            vid.autoplay = true;
+            vid.playsInline = true;
+            vid.setAttribute("playsinline", "true");
+            vid.setAttribute("webkit-playsinline", "true");
+            qrStage.classList.add("live");
+            vid.srcObject = qrStream;
+            try { await vid.play(); } catch (_) {}
+            st.className = "v2-auth-status show";
+            st.textContent = "摄像头已开启，请将手表屏幕上的动态二维码对准扫描框…";
+            camBtn.disabled = false;
+            camBtn.innerHTML = `${V2.icon("refresh", 17)}<span>重新对焦 / 重开摄像头</span>`;
+            const cv = document.createElement("canvas");
+            const ctx = cv.getContext("2d", { willReadFrequently: true });
+            const tick = () => {
+              if (!qrStream) return;
+              if (vid.readyState >= 2 && vid.videoWidth > 0 && window.jsQR) {
+                cv.width = vid.videoWidth;
+                cv.height = vid.videoHeight;
+                ctx.drawImage(vid, 0, 0, cv.width, cv.height);
+                const imgData = ctx.getImageData(0, 0, cv.width, cv.height);
+                const hit = window.jsQR(imgData.data, cv.width, cv.height);
+                if (hit && hit.data) { submitQrText(hit.data); return; }
+              }
+              qrRaf = requestAnimationFrame(tick);
+            };
+            qrRaf = requestAnimationFrame(tick);
+          } catch (err) {
+            stopTimersAndCam();
+            qrStage.classList.remove("live");
+            st.className = "v2-auth-status show is-error";
+            st.textContent = formatCameraError(err);
+            camBtn.disabled = false;
+          }
+        };
+
+        function decodeFileQr(ev) {
+          const f = ev.target.files && ev.target.files[0];
+          ev.target.value = "";
+          if (!f) return;
+          if (!window.jsQR) { V2.toast("二维码解析器未就绪"); return; }
+          const im = new Image();
+          const objUrl = URL.createObjectURL(f);
+          im.onload = () => {
+            const maxSide = 1280;
+            const scale = Math.min(1, maxSide / Math.max(im.width || 1, im.height || 1));
+            const cv = document.createElement("canvas");
+            cv.width = Math.max(1, Math.round(im.width * scale));
+            cv.height = Math.max(1, Math.round(im.height * scale));
+            const ctx = cv.getContext("2d");
+            ctx.drawImage(im, 0, 0, cv.width, cv.height);
+            const hit = window.jsQR(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
+            URL.revokeObjectURL(objUrl);
+            if (hit && hit.data) submitQrText(hit.data);
+            else V2.toast("未能识别出二维码，请确保手表二维码清晰完整后重试");
+          };
+          im.onerror = () => { URL.revokeObjectURL(objUrl); V2.toast("图片读取失败"); };
+          im.src = objUrl;
+        }
+        body.querySelector("#v2-qr-img").onchange = decodeFileQr;
+        body.querySelector("#v2-qr-cap").onchange = decodeFileQr;
       }
+    }
+
+    stage.querySelector("#v2-auth-back").onclick = () => {
+      cleanupLoginResources();
+      const target = (_loginReturnTo && !_loginReturnTo.startsWith("#/login")) ? _loginReturnTo : "#/discover";
+      V2.navigate(target);
+    };
+    stage.querySelector("#v2-auth-v1").onclick = () => V2.switchToClassicV1();
+    stage.querySelectorAll("[data-ltab]").forEach((b) => {
+      b.onclick = () => {
+        if (mfaChallenge) return;
+        tab = b.dataset.ltab;
+        drawTab();
+      };
     });
+    stage.querySelectorAll("[data-leg-open]").forEach((b) => { b.onclick = () => V2.openLegal(b.dataset.legOpen); });
+    drawTab();
   }
 
   // Unified MFA Verification Sheet (FIXED: exact backend fields requireEmail, maskedEmail, requireTotp!)
@@ -1770,8 +2136,8 @@
 
       <div class="v2-callout" style="margin-bottom:20px;">
         <div>
-          <div style="font-size:15.5px;font-weight:700;">Tovi Play 新版界面</div>
-          <div style="font-size:13px;color:var(--ink-secondary);margin-top:3px;">与经典旧版完全共享账号、手表与数据，随时可一键无损切回。</div>
+          <div style="font-size:15.5px;font-weight:700;">Tovi Play 2.0 新版官网（当前默认）</div>
+          <div style="font-size:13px;color:var(--ink-secondary);margin-top:3px;">已面向全体用户正式开放，与经典旧版完全共享账号、手表与数据；如需随时可一键无损切回经典旧版。</div>
         </div>
         <button type="button" class="v2-btn v2-btn-outline v2-btn-sm" id="v2-set-back-v1">${V2.icon("swap", 16)}<span>切回经典旧版 (v1)</span></button>
       </div>
@@ -2750,6 +3116,8 @@
 
   V2.social = {
     openLoginSheet,
+    renderLoginPage,
+    cleanupLoginResources,
     openMfaSheet,
     openAvatarDrawer,
     openAiDrawer,

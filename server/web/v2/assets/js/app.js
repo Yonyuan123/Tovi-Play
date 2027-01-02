@@ -20,6 +20,7 @@
     if (V2.ui && V2.ui.closeAllSelects) V2.ui.closeAllSelects();
     if (V2.detail && V2.detail.cleanupDetailObserver) V2.detail.cleanupDetailObserver();
     if (V2.console && V2.console.cleanupConsoleTimers) V2.console.cleanupConsoleTimers();
+    if (V2.social && V2.social.cleanupLoginResources) V2.social.cleanupLoginResources();
 
     if (V2.state.suspension) {
       V2.social.renderSuspendedView(V2.state.suspension);
@@ -31,13 +32,16 @@
     V2.state.route = full;
     const head = (segs[0] || "discover").toLowerCase();
     document.body.classList.toggle("v2-on-search", head === "search");
+    document.body.classList.toggle("v2-on-login", head === "login");
     const navKey = (head === "home") ? "discover" : (head === "rank" ? "ranks" : (["discover", "apps", "themes", "ranks", "events", "console", "settings"].includes(head) ? head : ""));
     V2.updateNavHighlight(navKey);
     if (head !== "themes" && V2.store && typeof V2.store.resetBatchState === "function") {
       V2.store.resetBatchState();
     }
 
-    if (head === "discover" || head === "home") {
+    if (head === "login") {
+      V2.social.renderLoginPage(stage, qs);
+    } else if (head === "discover" || head === "home") {
       await V2.store.renderDiscover(stage, seq);
     } else if (head === "apps") {
       await V2.store.renderApps(stage, qs, seq);

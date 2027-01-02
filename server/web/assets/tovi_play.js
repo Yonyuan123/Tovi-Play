@@ -947,28 +947,29 @@
 
   function switchToNextGenV2() {
     document.cookie = "tovi_ui_ver=v2; path=/; max-age=31536000; SameSite=Lax";
-    window.location.href = "/v2?set=1";
+    window.location.href = "/?ui=v2";
   }
 
   async function refreshV2CanaryEntry() {
     const hubBtn = $("tp-hub-switch-v2");
     const appCard = $("v1-switch-v2-card");
     const tagEl = $("tp-hub-v2-tag");
+    if (hubBtn) hubBtn.classList.remove("hidden");
+    if (appCard) appCard.classList.remove("hidden");
     try {
       const res = await fetch("/api/v1/web-v2/eligibility", {
         headers: authHeaders(),
         credentials: "same-origin"
       });
       const data = await res.json();
-      const show = Boolean(data && data.ok && data.eligible);
+      const show = !data || data.eligible !== false;
       if (hubBtn) hubBtn.classList.toggle("hidden", !show);
       if (appCard) appCard.classList.toggle("hidden", !show);
       if (tagEl && show) {
-        tagEl.textContent = (data.reason === "admin" || data.reason === "official") ? "管理员直通" : "灰度幸运体验";
+        tagEl.textContent = "正式版 · 默认";
       }
     } catch (_) {
-      if (hubBtn) hubBtn.classList.add("hidden");
-      if (appCard) appCard.classList.add("hidden");
+      if (tagEl) tagEl.textContent = "正式版";
     }
   }
 
@@ -976,11 +977,11 @@
     const hub = $("settings-l1-hub");
     if (!hub) return;
     const v2BannerHtml = `
-      <button type="button" class="tp-set-hub-card hidden" id="tp-hub-switch-v2" style="grid-column:1 / -1;background:linear-gradient(135deg,rgba(1,135,95,0.12),rgba(0,113,227,0.06));border:1px solid rgba(1,135,95,0.32);">
+      <button type="button" class="tp-set-hub-card" id="tp-hub-switch-v2" style="grid-column:1 / -1;background:linear-gradient(135deg,rgba(1,135,95,0.12),rgba(0,113,227,0.06));border:1px solid rgba(1,135,95,0.32);">
         <div class="tp-set-hub-ic" style="background:#01875F;color:#fff;"><span class="tovi-ic" data-icon="sparkles" data-icon-size="22"></span></div>
         <div class="tp-set-hub-txt">
-          <div class="tp-set-hub-title" style="color:#016F4E;">体验全新 Tovi Play 2.0（大师版）<span id="tp-hub-v2-tag" style="margin-left:6px;font-size:11px;padding:2px 7px;border-radius:999px;background:#01875F;color:#fff;">灰度体验</span></div>
-          <div class="tp-set-hub-desc">Google Play × App Store 极简融合新界面，手机/平板优先，共享登录态并支持随时一键切回旧版</div>
+          <div class="tp-set-hub-title" style="color:#016F4E;">切换到全新 Tovi Play 2.0 官网<span id="tp-hub-v2-tag" style="margin-left:6px;font-size:11px;padding:2px 7px;border-radius:999px;background:#01875F;color:#fff;">正式版 · 默认</span></div>
+          <div class="tp-set-hub-desc">已面向全体用户开放：全新登录页、活动中心与极简高定界面，共享账号数据，随时可在设置中切回经典旧版</div>
         </div>
         <span class="tovi-ic tp-set-hub-arr" data-icon="chevron_right" data-icon-size="20"></span>
       </button>`;
