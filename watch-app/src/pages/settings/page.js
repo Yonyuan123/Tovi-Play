@@ -466,6 +466,13 @@ module.exports = function (toviRequire) {
                       type: "div",
                       attr: {},
                       classList: ["secBtn"],
+                      events: { click: function () { this.cleanStuckQueue(); } },
+                      children: [{ type: "text", attr: { value: function () { return this.cleaningQueue ? "正在深度清理队列..." : "深度清理下载队列"; } }, classList: ["secBtnTxt"] }]
+                    },
+                    {
+                      type: "div",
+                      attr: {},
+                      classList: ["secBtn"],
                       events: { click: function () { bridge.navPush("clean"); } },
                       children: [{ type: "text", attr: { value: "清理主题配额空间" }, classList: ["secBtnTxt"] }]
                     },
@@ -963,6 +970,7 @@ module.exports = function (toviRequire) {
           novaInstalledPkg: "",
           autoOpenAfterInstall: false,
           diagRunning: false,
+          cleaningQueue: false,
           diagReport: "点击下方按钮开始 6 项自动化网络、分发线路、账号态、主题接口与存储自检。",
           headerTitle: "设置中心",
           updInfo: null,
@@ -1316,6 +1324,16 @@ module.exports = function (toviRequire) {
         var self = this;
         cache.writeCatalogCache({ items: [] }, function () {
           bridge.toast("本地缓存已彻底清空");
+          self.refreshInfo();
+        });
+      },
+      cleanStuckQueue: function () {
+        var self = this;
+        if (self.cleaningQueue) return;
+        self.cleaningQueue = true;
+        bridge.cleanDownloadQueue(function (ok, msg) {
+          self.cleaningQueue = false;
+          bridge.toast(String(msg || (ok ? "队列清理完成" : "清理失败")));
           self.refreshInfo();
         });
       },

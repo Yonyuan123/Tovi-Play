@@ -421,13 +421,19 @@ function installMethod2(appObj, onLog, cb) {
     cb(false, "固件无 system.request.download 接口，请换用方式3或方式4");
     return;
   }
-  var u1 = String((appObj && (appObj.rpkUrl || appObj.rpkFallbackUrl)) || "");
-  var u2 = String((appObj && appObj.rpkFallbackUrl && appObj.rpkFallbackUrl !== u1) ? appObj.rpkFallbackUrl : "");
-  if (!u1) { cb(false, "缺少安装包地址"); return; }
+  var urls2 = [];
+  var rawFast2 = String((appObj && appObj.fastS3Url) || "");
+  var rawU1_2 = String((appObj && appObj.rpkUrl) || "");
+  var rawU2_2 = String((appObj && appObj.rpkFallbackUrl) || "");
+  if (rawFast2) urls2.push(rawFast2);
+  if (rawU1_2 && urls2.indexOf(rawU1_2) < 0) urls2.push(rawU1_2);
+  if (rawU2_2 && urls2.indexOf(rawU2_2) < 0) urls2.push(rawU2_2);
+  if (!urls2.length) { cb(false, "缺少安装包地址"); return; }
 
-  function dlAndInstall(urlStr, isFb) {
+  function dlAndInstall(uIdx) {
+    var urlStr = urls2[uIdx];
     var localUri = "internal://cache/tovi_rpk_" + Date.now() + ".rpk";
-    onLog(isFb ? "切换备用线路下载到本地缓存..." : "正在下载安装包到本地缓存...");
+    onLog(uIdx === 0 ? (rawFast2 ? "正在经华东极速CDN下载到本地缓存..." : "正在下载安装包到本地缓存...") : ("切换备用线路(" + (uIdx + 1) + "/" + urls2.length + ")下载缓存..."));
     reqMod.download({
       url: urlStr,
       filename: localUri,
@@ -445,13 +451,13 @@ function installMethod2(appObj, onLog, cb) {
             invokePkg(finalUri, !!(appObj && appObj.isUpdate));
           },
           fail: function (err, code) {
-            if (!isFb && u2) { dlAndInstall(u2, true); return; }
+            if (uIdx + 1 < urls2.length) { dlAndInstall(uIdx + 1); return; }
             cb(false, "下载失败(" + String(code || err || "") + ")");
           }
         });
       },
       fail: function (err, code) {
-        if (!isFb && u2) { dlAndInstall(u2, true); return; }
+        if (uIdx + 1 < urls2.length) { dlAndInstall(uIdx + 1); return; }
         cb(false, "下载启动失败(" + String(code || err || "") + ")");
       }
     });
@@ -497,7 +503,7 @@ function installMethod2(appObj, onLog, cb) {
   checkInstallSpace(appObj && appObj.sizeBytes, function (sp) {
     if (!sp.ok) { cb(false, sp.error); return; }
     if (sp.warn) onLog(sp.warn);
-    dlAndInstall(u1, false);
+    dlAndInstall(0);
   });
 }
 
@@ -507,9 +513,16 @@ function installMethod3(appObj, prefs, onLog, cb) {
     cb(false, "当前固件缺少文件写入或解压接口");
     return;
   }
-  var u1 = String((appObj && (appObj.rpkUrl || appObj.rpkFallbackUrl)) || "");
-  var u2 = String((appObj && appObj.rpkFallbackUrl && appObj.rpkFallbackUrl !== u1) ? appObj.rpkFallbackUrl : "");
-  if (!u1) { cb(false, "缺少安装包地址"); return; }
+  var urls3 = [];
+  var rawFast3 = String((appObj && appObj.fastS3Url) || "");
+  var rawU1_3 = String((appObj && appObj.rpkUrl) || "");
+  var rawU2_3 = String((appObj && appObj.rpkFallbackUrl) || "");
+  if (rawFast3) urls3.push(rawFast3);
+  if (rawU1_3 && urls3.indexOf(rawU1_3) < 0) urls3.push(rawU1_3);
+  if (rawU2_3 && urls3.indexOf(rawU2_3) < 0) urls3.push(rawU2_3);
+  if (!urls3.length) { cb(false, "缺少安装包地址"); return; }
+  var u1 = urls3[0];
+  var u2 = urls3.length > 1 ? urls3[1] : "";
 
   var antiCrash = !prefs || prefs.antiCrash !== false;
   var baseInterval = (prefs && prefs.writeInterval) || 100;
@@ -536,7 +549,7 @@ function installMethod3(appObj, prefs, onLog, cb) {
       return;
     }
     onLog(antiCrash ? ("纯JS防崩溃直写 (" + interval + "ms · 低内存保护)") : ("纯JS极速直写 (" + interval + "ms)"));
-    fetchBin(u1, false);
+    fetchBinIdx(0);
   }
 
   // Fast Path: Official XTC C++ system.zip.decompress (zero JS RAM spike, 10x faster)
@@ -548,10 +561,11 @@ function installMethod3(appObj, prefs, onLog, cb) {
     /^[A-Za-z0-9._-]{2,80}$/.test(hintPkg)
   );
 
-  function tryNativeZip(urlStr, isFb) {
+  function tryNativeZipIdx(uIdx) {
+    var urlStr = urls3[uIdx];
     var localUri = "internal://cache/tovi_z_" + Date.now() + ".rpk";
     var dstDir = "D:/quickapp/install/" + hintPkg;
-    onLog(isFb ? "切换备用线路(原生C++极速模式)..." : "启用原生 C++ 解压引擎，下载安装包...");
+    onLog(uIdx === 0 ? (rawFast3 ? "华东极速CDN下载 + 原生C++解压..." : "启用原生 C++ 解压引擎，下载安装包...") : ("切换备用线路(" + (uIdx + 1) + "/" + urls3.length + ")极速下载..."));
     try {
       reqMod.download({
         url: urlStr,
@@ -609,13 +623,13 @@ function installMethod3(appObj, prefs, onLog, cb) {
               ensureDir(dstDir + "/manifest.json", doDecompress);
             },
             fail: function () {
-              if (!isFb && u2) { tryNativeZip(u2, true); return; }
+              if (uIdx + 1 < urls3.length) { tryNativeZipIdx(uIdx + 1); return; }
               startJsFallback("缓存下载失败，切换纯JS兼容解压...");
             }
           });
         },
         fail: function () {
-          if (!isFb && u2) { tryNativeZip(u2, true); return; }
+          if (uIdx + 1 < urls3.length) { tryNativeZipIdx(uIdx + 1); return; }
           startJsFallback("缓存下载启动失败，切换纯JS兼容解压...");
         }
       });
@@ -624,7 +638,9 @@ function installMethod3(appObj, prefs, onLog, cb) {
     }
   }
 
-  function fetchBin(urlStr, isFb) {
+  function fetchBinIdx(uIdx) {
+    var urlStr = urls3[uIdx];
+    var isFb = uIdx > 0;
     if (urlStr.indexOf("http://") !== 0 && urlStr.indexOf("https://") !== 0) {
       if (!fileMod || !fileMod.readArrayBuffer) { cb(false, "固件不支持读取本地 RPK 文件"); return; }
       onLog("正在读取手表本地 RPK 文件...");
@@ -649,7 +665,7 @@ function installMethod3(appObj, prefs, onLog, cb) {
         var bytes = null;
         try { bytes = res.data instanceof Uint8Array ? res.data : new Uint8Array(res.data); } catch (e) { bytes = null; }
         if (!bytes || bytes.length < 64) {
-          if (!isFb && u2) { fetchBin(u2, true); return; }
+          if (uIdx + 1 < urls3.length) { fetchBinIdx(uIdx + 1); return; }
           cb(false, "下载数据为空或损坏");
           return;
         }
@@ -657,7 +673,7 @@ function installMethod3(appObj, prefs, onLog, cb) {
         unpackAndWrite(bytes);
       },
       fail: function (err, code) {
-        if (!isFb && u2) { fetchBin(u2, true); return; }
+        if (uIdx + 1 < urls3.length) { fetchBinIdx(uIdx + 1); return; }
         cb(false, "网络下载失败(" + String(code || err || "") + ")");
       }
     });
@@ -744,7 +760,7 @@ function installMethod3(appObj, prefs, onLog, cb) {
     if (!sp.ok) { cb(false, sp.error); return; }
     if (sp.warn) onLog(sp.warn);
     if (canNativeZip) {
-      tryNativeZip(u1, false);
+      tryNativeZipIdx(0);
     } else {
       startJsFallback("");
     }

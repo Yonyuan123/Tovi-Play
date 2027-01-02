@@ -20,12 +20,12 @@
 ### Quick Links & Independent Verification
 - **Live Storefront (Default V2 · 12 Languages)**: [https://play.tovistudio.top](https://play.tovistudio.top) *(auto-adapts to browser system language across 12 locales: EN / ZH-CN / ZH-HK / ZH-TW / JA / KO / DE / FR / ES / RU / PT / VI; classic V1 rollback available in Settings)*
 <!-- AUTO:QUICK_METRICS:START -->
-- **Live Ecosystem Snapshot (`2027-01-02`, auto-synced from [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats))**: **108 registered watch devices** *(includes 3 internal maintainer QA devices)* · **339 published works** *(67 RPK apps, 155 themes/fonts, 117 DIY watch faces)* · **1,558+ downloads** · **267 comments** · **65 physical watches (1,343 diagnostic events)** across **10+ RTOS models**
+- **Live Ecosystem Snapshot (`2027-01-02`, auto-synced from [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats))**: **108 registered watch devices** *(includes 3 internal maintainer QA devices)* · **340 published works** *(68 RPK apps, 155 themes/fonts, 117 DIY watch faces)* · **1,563+ downloads** · **269 comments** · **65 physical watches (1,343 diagnostic events)** across **10+ RTOS models**
 - **Real-Device Test Matrix (10+ Models / 267 Field Reports)**: [docs/DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBILITY.md)
-- **Historical Build Provenance (90 Builds / SHA-256 & Timestamps)**: [docs/BUILD_PROVENANCE.md](docs/BUILD_PROVENANCE.md)
+- **Historical Build Provenance (91 Builds / SHA-256 & Timestamps)**: [docs/BUILD_PROVENANCE.md](docs/BUILD_PROVENANCE.md)
 - **Browse Live Community Works**: [RPK Apps](https://play.tovistudio.top/#/apps) · [Themes & Fonts](https://play.tovistudio.top/#/themes) · [Top Charts & Reviews](https://play.tovistudio.top/#/ranks)
 - **Live Zero-PII Telemetry JSON**: [`GET /api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats) *(real-time aggregate counts + anonymized watch model share; zero personal records)*
-- **Download Watch Client (`.rpk`)**: [GitHub Releases](https://github.com/Yonyuan123/Tovi-Play/releases) *(20 milestone releases `v1.0.0`–`v5.8.2`, SHA-256 matching `play.tovistudio.top/rpk/latest.rpk`)*
+- **Download Watch Client (`.rpk`)**: [GitHub Releases](https://github.com/Yonyuan123/Tovi-Play/releases) *(21 milestone releases `v1.0.0`–`v5.8.3`, SHA-256 matching `play.tovistudio.top/rpk/latest.rpk`)*
 <!-- AUTO:QUICK_METRICS:END -->
 - **Roadmap & Issues**: [GitHub Issues](https://github.com/Yonyuan123/Tovi-Play/issues)
 
@@ -38,9 +38,9 @@ Rather than claiming static user counts without evidence—or exposing any perso
 <!-- AUTO:VERIFY_TABLE:START -->
 | Verification Dimension | How to Verify Live | Privacy & Authenticity Guarantee |
 | :--- | :--- | :--- |
-| **Live Community Catalog** | Open [RPK Apps](https://play.tovistudio.top/#/apps) / [Themes](https://play.tovistudio.top/#/themes) or query [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats) | **339 published works** (67 third-party RPK apps, 84 compiled watch fonts, 117 DIY watch faces, 71 themes/dials/icons/frames), **1,558+ downloads**, real multi-version changelogs & **267 community comments** |
+| **Live Community Catalog** | Open [RPK Apps](https://play.tovistudio.top/#/apps) / [Themes](https://play.tovistudio.top/#/themes) or query [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats) | **340 published works** (68 third-party RPK apps, 84 compiled watch fonts, 117 DIY watch faces, 71 themes/dials/icons/frames), **1,563+ downloads**, real multi-version changelogs & **269 community comments** |
 | **Real-Device Field Testing** | Read [docs/DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBILITY.md) & query [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats) | Aggregated from **65 physical watches (1,343 telemetry events)** and **267 compatibility votes** across 10+ RTOS hardware models (`ND02`, `ND06A`, `I31`, `I23`, `W317`, etc.; **metric note**: 108 total registered watch devices as of `2027-01-02`, of which **3 are internal maintainer QA devices**) — **zero PII** |
-| **Binary Checksum Cross-Check** | Compare `sha256` of [`play.tovistudio.top/rpk/latest.rpk`](https://play.tovistudio.top/rpk/latest.rpk) against [GitHub Release v5.8.2](https://github.com/Yonyuan123/Tovi-Play/releases/tag/v5.8.2) | Both serve the exact release binary (`9720d1f5112f8eb39fea2fdefb99a982ab1d72bdf443ded5168f1bd396751d59`) |
+| **Binary Checksum Cross-Check** | Compare `sha256` of [`play.tovistudio.top/rpk/latest.rpk`](https://play.tovistudio.top/rpk/latest.rpk) against [GitHub Release v5.8.3](https://github.com/Yonyuan123/Tovi-Play/releases/tag/v5.8.3) | Both serve the exact release binary (`2265201d9a3bac136410c59feaaf412a7e161e03f76e3ecf5cd29f4ade176178`) |
 | **Open CI & Doc-Sync Verification** | Inspect [GitHub Actions CI](https://github.com/Yonyuan123/Tovi-Play/actions/workflows/ci.yml) | Every push & PR runs Python smoke tests, RPK static OOM/firmware analyzer unit tests, `perfGuard` queue unit tests, JS syntax checks, 37-page watch RPK builds & cross-doc version/metric drift checks |
 <!-- AUTO:VERIFY_TABLE:END -->
 
