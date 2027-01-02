@@ -65,15 +65,24 @@ def _norm_whitelist(raw) -> list[str]:
     return out
 
 
-def _load(storage_dir: str) -> dict:
+_BETA_CACHE = {}  # path -> (mtime_ns, size, parsed_dict)
+
+
+def _load(storage_dir: str, readonly: bool = False) -> dict:
     p = _path(storage_dir)
     if not os.path.isfile(p):
         return {"works": {}}
     try:
+        st_fs = os.stat(p)
+        sig = (st_fs.st_mtime_ns, st_fs.st_size)
+        cached = _BETA_CACHE.get(p)
+        if cached and cached[0] == sig:
+            return cached[1] if readonly else json.loads(json.dumps(cached[1], ensure_ascii=False))
         with open(p, "r", encoding="utf-8") as fp:
             d = json.load(fp)
         if isinstance(d, dict) and isinstance(d.get("works"), dict):
-            return d
+            _BETA_CACHE[p] = (sig, d)
+            return d if readonly else json.loads(json.dumps(d, ensure_ascii=False))
     except Exception:
         pass
     return {"works": {}}
@@ -86,6 +95,7 @@ def _save(storage_dir: str, data: dict):
     with open(tmp, "wb") as fp:
         fp.write(json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8", errors="replace"))
     os.replace(tmp, p)
+    _BETA_CACHE.pop(p, None)
 
 
 def _unique_code(works: dict) -> str:
@@ -254,7 +264,7 @@ def get_beta_info(storage_dir: str, item_id: str, viewer_token: str = "", is_adm
     iid = str(item_id or "").strip()
     if not iid:
         return None
-    st = _load(storage_dir)
+    st = _load(storage_dir, readonly=True)
     rec = (st.get("works") or {}).get(iid)
     if not isinstance(rec, dict):
         return None
@@ -267,7 +277,7 @@ def is_beta_hidden_for(storage_dir: str, item_id: str, viewer_token: str = "", i
     iid = str(item_id or "").strip()
     if not iid:
         return False
-    st = _load(storage_dir)
+    st = _load(storage_dir, readonly=True)
     rec = (st.get("works") or {}).get(iid)
     if not isinstance(rec, dict) or not rec.get("enabled"):
         return False
@@ -340,7 +350,7 @@ def list_beta_for_user(storage_dir: str, user_token: str) -> dict:
     tok = watch_store.normalize_token(user_token)
     if not tok:
         return {"owned": [], "joined": []}
-    st = _load(storage_dir)
+    st = _load(storage_dir, readonly=True)
     owned = []
     joined = []
     for rec in (st.get("works") or {}).values():

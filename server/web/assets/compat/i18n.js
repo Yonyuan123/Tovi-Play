@@ -1,23 +1,3 @@
-var __async = (__this, __arguments, generator) => {
-  return new Promise((resolve, reject) => {
-    var fulfilled = (value) => {
-      try {
-        step(generator.next(value));
-      } catch (e) {
-        reject(e);
-      }
-    };
-    var rejected = (value) => {
-      try {
-        step(generator.throw(value));
-      } catch (e) {
-        reject(e);
-      }
-    };
-    var step = (x) => x.done ? resolve(x.value) : Promise.resolve(x.value).then(fulfilled, rejected);
-    step((generator = generator.apply(__this, __arguments)).next());
-  });
-};
 (function() {
   const LS_LANG = "tovi_lang_v5";
   const LS_SHOW_ORIG = "tovi_lang_show_orig_v5";
@@ -56,9 +36,45 @@ var __async = (__this, __arguments, generator) => {
   ];
   const DICT = {
     "zh-HK": {
-      "\u4E3B\u9898 \xB7 \u5FEB\u5E94\u7528": "\u4E3B\u984C \xB7 \u5FEB\u61C9\u7528",
-      "\u4E3B\u9898": "\u4E3B\u984C",
+      "Tovi Play \xB7 \u667A\u80FD\u624B\u8868\u5E94\u7528\u4E0E\u4E3B\u9898\u5546\u5E97": "Tovi Play \xB7 \u667A\u6167\u624B\u9336\u61C9\u7528\u8207\u4E3B\u984C\u5546\u5E97",
+      "Tovi Play \xB7 \u667A\u80FD\u624B\u8868\u4E3B\u9898\u4E0E RPK \u5E94\u7528\u5546\u5E97": "Tovi Play \xB7 \u667A\u6167\u624B\u9336\u4E3B\u984C\u8207 RPK \u61C9\u7528\u5546\u5E97",
+      "\u53D1\u73B0": "\u63A2\u7D22",
       "\u5E94\u7528": "\u61C9\u7528",
+      "\u4E3B\u9898": "\u4E3B\u984C",
+      "\u6392\u884C\u699C": "\u6392\u884C\u699C",
+      "\u6392\u884C": "\u6392\u884C",
+      "\u521B\u4F5C\u4E2D\u5FC3": "\u5275\u4F5C\u4E2D\u5FC3",
+      "\u521B\u4F5C": "\u5275\u4F5C",
+      "\u641C\u7D22\u5E94\u7528\u3001\u4E3B\u9898\u3001\u4F5C\u8005\u2026": "\u641C\u5C0B\u61C9\u7528\u3001\u4E3B\u984C\u3001\u4F5C\u8005\u2026",
+      "\u7ED1\u5B9A\u624B\u8868 / \u6388\u6743\u767B\u5F55": "\u7D81\u5B9A\u624B\u9336 / \u6388\u6B0A\u767B\u5165",
+      "\u7ED1\u5B9A / \u767B\u5F55\u624B\u8868": "\u7D81\u5B9A / \u767B\u5165\u624B\u9336",
+      "\u624B\u8868\u4EE4\u724C": "\u624B\u9336\u4EE4\u724C",
+      "\u8D26\u53F7\u5BC6\u7801": "\u5E33\u865F\u5BC6\u78BC",
+      "\u626B\u7801\u7ED1\u5B9A": "\u6383\u78BC\u7D81\u5B9A",
+      "8 \u4F4D\u624B\u8868\u4EE4\u724C": "8 \u4F4D\u624B\u9336\u4EE4\u724C",
+      "\u5411\u624B\u8868\u53D1\u9001\u767B\u5F55\u786E\u8BA4": "\u5411\u624B\u9336\u50B3\u9001\u767B\u5165\u78BA\u8A8D",
+      "\u767B\u5F55\u8D26\u53F7 / \u5DF2\u9A8C\u8BC1\u90AE\u7BB1 / \u624B\u8868\u4EE4\u724C": "\u767B\u5165\u5E33\u865F / \u5DF2\u9A57\u8B49\u4FE1\u7BB1 / \u624B\u9336\u4EE4\u724C",
+      "\u767B\u5F55\u5BC6\u7801": "\u767B\u5165\u5BC6\u78BC",
+      "\u5BC6\u7801\u767B\u5F55": "\u5BC6\u78BC\u767B\u5165",
+      "\u5F00\u542F\u6444\u50CF\u5934\u626B\u7801": "\u958B\u555F\u76F8\u6A5F\u6383\u78BC",
+      "\u7CFB\u7EDF\u76F8\u673A\u62CD\u7167\u626B\u7801": "\u7CFB\u7D71\u76F8\u6A5F\u62CD\u7167\u6383\u78BC",
+      "\u4ECE\u76F8\u518C\u9009\u62E9\u4E8C\u7EF4\u7801\u56FE\u7247\u8BC6\u522B": "\u5F9E\u76F8\u7C3F\u9078\u64C7 QR Code \u5716\u7247\u8FA8\u8B58",
+      "\u8FDE\u63A5\u624B\u8868\uFF0C\u5F00\u542F\u5B8C\u6574 Tovi Play \u4F53\u9A8C": "\u9023\u63A5\u624B\u9336\uFF0C\u958B\u555F\u5B8C\u6574 Tovi Play \u9AD4\u9A57",
+      "\u626B\u7801\u3001\u4EE4\u724C\u6388\u6743\u6216\u5BC6\u7801\u767B\u5F55\u5373\u53EF\u4E00\u952E\u63A8\u9001 RPK \u5E94\u7528\u3001\u8868\u76D8\u5B57\u4F53\u4E0E\u4E91\u7AEF\u4F5C\u54C1\u3002": "\u6383\u78BC\u3001\u4EE4\u724C\u6388\u6B0A\u6216\u5BC6\u78BC\u767B\u5165\u5373\u53EF\u4E00\u9375\u63A8\u9001 RPK \u61C9\u7528\u3001\u9336\u76E4\u5B57\u9AD4\u8207\u96F2\u7AEF\u4F5C\u54C1\u3002",
+      "\u672A\u767B\u5F55\u8BBF\u5BA2": "\u672A\u767B\u5165\u8A2A\u5BA2",
+      "\u7ED1\u5B9A\u624B\u8868\u89E3\u9501\u63A8\u9001\u4E0E\u521B\u4F5C": "\u7D81\u5B9A\u624B\u9336\u89E3\u9396\u63A8\u9001\u8207\u5275\u4F5C",
+      "\u7F16\u8F91\u7CBE\u9009 \xB7 \u70ED\u95E8\u5FEB\u5E94\u7528": "\u7DE8\u8F2F\u7CBE\u9078 \xB7 \u71B1\u9580\u5FEB\u61C9\u7528",
+      "\u89C6\u89C9\u7F8E\u5B66 \xB7 \u7CBE\u9009\u8868\u76D8\u4E0E\u5B57\u4F53": "\u8996\u89BA\u7F8E\u5B78 \xB7 \u7CBE\u9078\u9336\u76E4\u8207\u5B57\u9AD4",
+      "\u521B\u4F5C\u8005\u5DE5\u4F5C\u53F0\u4E0E\u624B\u8868\u95EA\u4F20": "\u5275\u4F5C\u8005\u5DE5\u4F5C\u53F0\u8207\u624B\u9336\u9583\u50B3",
+      "\u5B9E\u65F6\u70ED\u95E8\u699C\u5355": "\u5373\u6642\u71B1\u9580\u699C\u55AE",
+      "\u5168\u7AD9\u9AD8\u53E3\u7891\u4E0E\u4E0B\u8F7D\u98D9\u5347\u4F5C\u54C1": "\u5168\u7AD9\u9AD8\u53E3\u7891\u8207\u4E0B\u8F09\u98C6\u5347\u4F5C\u54C1",
+      "\u5B8C\u6574\u699C\u5355": "\u5B8C\u6574\u699C\u55AE",
+      "\u66F4\u591A": "\u66F4\u591A",
+      "\u67E5\u770B": "\u67E5\u770B",
+      "\u6D4F\u89C8": "\u700F\u89BD",
+      "\u8FDB\u5165": "\u9032\u5165",
+      "\u5F00\u653E\u5E73\u53F0": "\u958B\u653E\u5E73\u53F0",
+      "\u4E3B\u9898 \xB7 \u5FEB\u5E94\u7528": "\u4E3B\u984C \xB7 \u5FEB\u61C9\u7528",
       "\u5927\u5385": "\u5927\u5EF3",
       "\u70ED\u5EA6\u699C": "\u71B1\u5EA6\u699C",
       "\u521B\u4F5C\u5DE5\u574A": "\u5275\u4F5C\u5DE5\u574A",
@@ -75,10 +91,78 @@ var __async = (__this, __arguments, generator) => {
       "\u6B63\u5728\u7FFB\u8BD1...": "\u6B63\u5728\u8F49\u63DB..."
     },
     "en": {
+      "Tovi Play \xB7 \u667A\u80FD\u624B\u8868\u5E94\u7528\u4E0E\u4E3B\u9898\u5546\u5E97": "Tovi Play \xB7 Smartwatch App & Theme Store",
       "Tovi Play \xB7 \u667A\u80FD\u624B\u8868\u4E3B\u9898\u4E0E RPK \u5E94\u7528\u5546\u5E97": "Tovi Play \xB7 Smartwatch Theme & RPK App Store",
-      "\u4E3B\u9898 \xB7 \u5FEB\u5E94\u7528": "Themes \xB7 QuickApps",
-      "\u4E3B\u9898": "Themes",
+      "\u53D1\u73B0": "Discover",
       "\u5E94\u7528": "Apps",
+      "\u4E3B\u9898": "Themes",
+      "\u6392\u884C\u699C": "Top Charts",
+      "\u6392\u884C": "Charts",
+      "\u521B\u4F5C\u4E2D\u5FC3": "Play Console",
+      "\u521B\u4F5C": "Console",
+      "\u641C\u7D22\u5E94\u7528\u3001\u4E3B\u9898\u3001\u4F5C\u8005\u2026": "Search apps, themes, creators\u2026",
+      "\u7ED1\u5B9A\u624B\u8868 / \u6388\u6743\u767B\u5F55": "Sign In / Bind Watch",
+      "\u7ED1\u5B9A / \u767B\u5F55\u624B\u8868": "Sign In / Bind Watch",
+      "\u624B\u8868\u4EE4\u724C": "Watch Token",
+      "\u8D26\u53F7\u5BC6\u7801": "Password",
+      "\u626B\u7801\u7ED1\u5B9A": "QR Code",
+      "8 \u4F4D\u624B\u8868\u4EE4\u724C": "8-Character Watch Token",
+      "\u4F8B\u5982\uFF1AABCD-1234": "e.g. ABCD-1234",
+      "\u8F93\u5165\u624B\u8868\u7AEF\u300C\u6211\u7684 \u2192 \u7ED1\u5B9A\u7F51\u9875\u300D\u663E\u793A\u7684 8 \u4F4D\u8BC6\u522B\u4EE4\u724C\uFF0C\u5E76\u5728\u624B\u8868\u5C4F\u5E55\u4E0A\u70B9\u51FB\u300C\u540C\u610F\u767B\u5F55\u300D\u3002": "Enter the 8-character token shown under Me \u2192 Bind Web on your watch, then tap Approve on the watch.",
+      "\u5411\u624B\u8868\u53D1\u9001\u767B\u5F55\u786E\u8BA4": "Send Login Request to Watch",
+      "\u5DF2\u53D1\u9001\u6388\u6743\u8BF7\u6C42\uFF0C\u8BF7\u786E\u4FDD\u624B\u8868\u5DF2\u6253\u5F00 Tovi Play \u5E76\u70B9\u51FB\u300C\u786E\u8BA4\u6388\u6743\u767B\u5F55\u300D\u2026": "Approval request sent. Open Tovi Play on your watch and tap Approve\u2026",
+      "\u767B\u5F55\u8D26\u53F7 / \u5DF2\u9A8C\u8BC1\u90AE\u7BB1 / \u624B\u8868\u4EE4\u724C": "Username / Verified Email / Watch Token",
+      "\u8F93\u5165\u8D26\u53F7\u6216\u7ED1\u5B9A\u90AE\u7BB1": "Enter username, email, or watch token",
+      "\u767B\u5F55\u5BC6\u7801": "Password",
+      "\u8F93\u5165\u5BC6\u7801": "Enter password",
+      "\u5BC6\u7801\u767B\u5F55": "Sign In with Password",
+      "\u626B\u63CF\u624B\u8868\u5C4F\u5E55\u4E0A\u7684 1 \u5206\u949F\u52A8\u6001\u7ED1\u5B9A\u4E8C\u7EF4\u7801\u3002\u70B9\u51FB\u4E0B\u65B9\u6309\u94AE\u5C06\u7ACB\u5373\u5411\u6D4F\u89C8\u5668\u7533\u8BF7\u6444\u50CF\u5934\u6743\u9650\uFF0C\u5982\u5185\u7F6E\u6D4F\u89C8\u5668\u9650\u5236\u7F51\u9875\u6444\u50CF\u5934\uFF0C\u53EF\u4F7F\u7528\u300C\u7CFB\u7EDF\u76F8\u673A\u62CD\u7167\u626B\u7801\u300D\u3002": "Scan the 1-minute dynamic QR code on your watch. Tap below to request camera access, or use System Camera if restricted.",
+      "\u5F00\u542F\u6444\u50CF\u5934\u626B\u7801": "Scan with Camera",
+      "\u7CFB\u7EDF\u76F8\u673A\u62CD\u7167\u626B\u7801": "Take Photo to Scan",
+      "\u4ECE\u76F8\u518C\u9009\u62E9\u4E8C\u7EF4\u7801\u56FE\u7247\u8BC6\u522B": "Choose QR Image from Gallery",
+      "\u767B\u5F55\u6216\u7ED1\u5B9A\u5373\u8868\u793A\u60A8\u5DF2\u9605\u8BFB\u5E76\u540C\u610F": "By signing in or binding, you agree to the",
+      "\u300A\u7528\u6237\u670D\u52A1\u534F\u8BAE\u300B": "Terms of Service",
+      "\u4E0E": "and",
+      "\u300A\u4E2A\u4EBA\u4FE1\u606F\u4E0E\u672A\u6210\u5E74\u4EBA\u9690\u79C1\u4FDD\u62A4\u653F\u7B56\u300B": "Privacy & Minor Protection Policy",
+      "\u9A8C\u8BC1\u5E76\u767B\u5F55": "Verify & Sign In",
+      "\u8FDE\u63A5\u624B\u8868\uFF0C\u5F00\u542F\u5B8C\u6574 Tovi Play \u4F53\u9A8C": "Connect Your Watch for the Full Tovi Play Experience",
+      "\u626B\u7801\u3001\u4EE4\u724C\u6388\u6743\u6216\u5BC6\u7801\u767B\u5F55\u5373\u53EF\u4E00\u952E\u63A8\u9001 RPK \u5E94\u7528\u3001\u8868\u76D8\u5B57\u4F53\u4E0E\u4E91\u7AEF\u4F5C\u54C1\u3002": "Sign in via QR code, watch token, or password to push RPK apps, watch faces, fonts, and cloud builds in one tap.",
+      "\u672A\u767B\u5F55\u8BBF\u5BA2": "Guest Visitor",
+      "\u7ED1\u5B9A\u624B\u8868\u89E3\u9501\u63A8\u9001\u4E0E\u521B\u4F5C": "Bind a watch to push apps & publish",
+      "\u7F16\u8F91\u7CBE\u9009 \xB7 \u70ED\u95E8\u5FEB\u5E94\u7528": "EDITORS' CHOICE \xB7 TOP QUICKAPPS",
+      "\u63A2\u7D22\u624B\u8868 RPK \u751F\u6001": "Explore Watch RPK Ecosystem",
+      "\u8F7B\u91CF\u5316\u9AD8\u53E3\u7891\u5FEB\u5E94\u7528\uFF0C\u652F\u6301\u4E00\u952E\u63A8\u9001\u624B\u8868\u4E0E\u5386\u53F2\u7248\u672C\u56DE\u6EAF\u3002": "Lightweight, community-rated QuickApps with one-tap watch push and version rollback.",
+      "\u89C6\u89C9\u7F8E\u5B66 \xB7 \u7CBE\u9009\u8868\u76D8\u4E0E\u5B57\u4F53": "VISUAL CRAFT \xB7 WATCH FACES & FONTS",
+      "\u5B9A\u5236\u4F60\u7684\u4E13\u5C5E\u8155\u95F4\u98CE\u683C": "Customize Your Wrist Style",
+      "\u8868\u76D8\u3001\u56FE\u6807\u30017000+ \u5B57\u5168\u5C40\u5B57\u4F53\u3001\u5934\u50CF\u6846\u4E0E\u58C1\u7EB8\u4E00\u7AD9\u88C5\u9F50\u3002": "Watch faces, icons, global fonts, avatar frames, and wallpapers in one place.",
+      "\u521B\u4F5C\u8005\u5DE5\u4F5C\u53F0\u4E0E\u624B\u8868\u95EA\u4F20": "Creator Studio & Watch Drop",
+      "\u53D1\u5E03 RPK \u4E0E\u4E3B\u9898\u8D44\u6E90\u3001\u8FFD\u8E2A\u5B9E\u673A\u517C\u5BB9\u77E9\u9635\u4E0E\u8F6C\u5316\u6F0F\u6597\uFF0C\u5E76\u63A5\u6536\u624B\u8868 30 \u5206\u949F\u52A0\u5BC6\u4E34\u65F6\u95EA\u4F20\u6587\u4EF6\u3002": "Publish RPK apps & themes, track real-device compatibility, and receive 30-min ephemeral watch file drops.",
+      "\u5F00\u653E\u5E73\u53F0": "Open Platform",
+      "\u53D1\u5E03 \xB7 \u6570\u636E \xB7 DIY \xB7 \u95EA\u4F20": "Publish \xB7 Analytics \xB7 DIY \xB7 Drop",
+      "\u5B9E\u65F6\u70ED\u95E8\u699C\u5355": "Top Charts",
+      "\u5168\u7AD9\u9AD8\u53E3\u7891\u4E0E\u4E0B\u8F7D\u98D9\u5347\u4F5C\u54C1": "Highest-rated and trending community releases",
+      "\u5B8C\u6574\u699C\u5355": "Full Charts",
+      "\u70ED\u95E8 RPK \u5FEB\u5E94\u7528": "Trending RPK Apps",
+      "\u6700\u53D7\u624B\u8868\u7528\u6237\u6B22\u8FCE\u7684\u7CBE\u9009\u5FEB\u5E94\u7528": "Most popular smartwatch QuickApps",
+      "\u6700\u65B0\u4E0A\u67B6\u5FEB\u5E94\u7528": "New & Updated Apps",
+      "\u521A\u521A\u901A\u8FC7\u5B89\u5168\u6821\u9A8C\u7684\u65B0\u9C9C\u4F5C\u54C1": "Freshly verified community releases",
+      "\u70ED\u95E8\u4E2A\u6027\u4E3B\u9898": "Popular Watch Themes",
+      "\u9AD8\u989C\u503C\u8868\u76D8\u3001\u5168\u5C40\u5B57\u4F53\u4E0E\u7CBE\u9009\u58C1\u7EB8": "Watch faces, global fonts, icon packs & wallpapers",
+      "\u7F16\u8F91\u63A8\u8350": "Editors' Pick",
+      "\u66F4\u591A": "More",
+      "\u67E5\u770B": "View",
+      "\u6D4F\u89C8": "Explore",
+      "\u8FDB\u5165": "Open",
+      "\u4E00\u952E\u5207\u56DE\u7ECF\u5178\u65E7\u7248 (v1)": "Switch to Classic UI (v1)",
+      "\u5207\u56DE\u7ECF\u5178\u65E7\u7248 (v1)": "Switch to Classic UI (v1)",
+      "GitHub \u5F00\u6E90\u4ED3\u5E93\uFF08GNU AGPL-3.0\uFF09": "GitHub Open-Source Repo (GNU AGPL-3.0)",
+      "\u673A\u578B\u517C\u5BB9\u4E0E\u4F7F\u7528\u6307\u5357": "Device Compatibility & Guide",
+      "\u7528\u6237\u534F\u8BAE\u3001\u9690\u79C1\u653F\u7B56\u4E0E\u5206\u53D1\u529E\u6CD5": "Terms, Privacy & Legal Center",
+      "\u5173\u4E8E Tovi Play\u3001\u624B\u8868\u5BA2\u6237\u7AEF\u4E0B\u8F7D\u4E0E\u4EA4\u6D41\u7FA4": "About Tovi Play, Watch RPK & Community",
+      "\u81EA\u613F\u8D5E\u8D4F\u652F\u6301 Tovi Play \u670D\u52A1\u5668\u8FD0\u7EF4": "Support Tovi Play Server Hosting",
+      "\u4E0B\u8F7D\u6700\u65B0\u624B\u8868\u5BA2\u6237\u7AEF (.rpk)": "Download Latest Watch Client (.rpk)",
+      "\u8BBF\u95EE GitHub \u4ED3\u5E93": "View on GitHub",
+      "\u4E3B\u9898 \xB7 \u5FEB\u5E94\u7528": "Themes \xB7 QuickApps",
       "\u5927\u5385": "Store",
       "\u70ED\u5EA6\u699C": "Rankings",
       "\u521B\u4F5C\u5DE5\u574A": "Studio",
@@ -108,10 +192,27 @@ var __async = (__this, __arguments, generator) => {
       "\u6B63\u5728\u7FFB\u8BD1...": "Translating..."
     },
     "ja": {
+      "Tovi Play \xB7 \u667A\u80FD\u624B\u8868\u5E94\u7528\u4E0E\u4E3B\u9898\u5546\u5E97": "Tovi Play \xB7 \u30B9\u30DE\u30FC\u30C8\u30A6\u30A9\u30C3\u30C1 \u30A2\u30D7\u30EA\uFF06\u30C6\u30FC\u30DE\u30B9\u30C8\u30A2",
       "Tovi Play \xB7 \u667A\u80FD\u624B\u8868\u4E3B\u9898\u4E0E RPK \u5E94\u7528\u5546\u5E97": "Tovi Play \xB7 \u30B9\u30DE\u30FC\u30C8\u30A6\u30A9\u30C3\u30C1 \u30C6\u30FC\u30DE\uFF06RPK\u30A2\u30D7\u30EA\u30B9\u30C8\u30A2",
-      "\u4E3B\u9898 \xB7 \u5FEB\u5E94\u7528": "\u30C6\u30FC\u30DE\u30FB\u30A2\u30D7\u30EA",
-      "\u4E3B\u9898": "\u30C6\u30FC\u30DE",
+      "\u53D1\u73B0": "\u898B\u3064\u3051\u308B",
       "\u5E94\u7528": "\u30A2\u30D7\u30EA",
+      "\u4E3B\u9898": "\u30C6\u30FC\u30DE",
+      "\u6392\u884C\u699C": "\u30E9\u30F3\u30AD\u30F3\u30B0",
+      "\u6392\u884C": "\u9806\u4F4D",
+      "\u521B\u4F5C\u4E2D\u5FC3": "\u30B3\u30F3\u30BD\u30FC\u30EB",
+      "\u521B\u4F5C": "\u5236\u4F5C",
+      "\u641C\u7D22\u5E94\u7528\u3001\u4E3B\u9898\u3001\u4F5C\u8005\u2026": "\u30A2\u30D7\u30EA\u30FB\u30C6\u30FC\u30DE\u30FB\u4F5C\u8005\u3092\u691C\u7D22\u2026",
+      "\u7ED1\u5B9A\u624B\u8868 / \u6388\u6743\u767B\u5F55": "\u30ED\u30B0\u30A4\u30F3 / \u30A6\u30A9\u30C3\u30C1\u9023\u643A",
+      "\u7ED1\u5B9A / \u767B\u5F55\u624B\u8868": "\u30ED\u30B0\u30A4\u30F3 / \u30A6\u30A9\u30C3\u30C1\u9023\u643A",
+      "\u624B\u8868\u4EE4\u724C": "\u30C8\u30FC\u30AF\u30F3",
+      "\u8D26\u53F7\u5BC6\u7801": "\u30D1\u30B9\u30EF\u30FC\u30C9",
+      "\u626B\u7801\u7ED1\u5B9A": "QR\u30B3\u30FC\u30C9",
+      "\u5BC6\u7801\u767B\u5F55": "\u30D1\u30B9\u30EF\u30FC\u30C9\u3067\u30ED\u30B0\u30A4\u30F3",
+      "\u5411\u624B\u8868\u53D1\u9001\u767B\u5F55\u786E\u8BA4": "\u30A6\u30A9\u30C3\u30C1\u306B\u8A8D\u8A3C\u3092\u9001\u4FE1",
+      "\u8FDE\u63A5\u624B\u8868\uFF0C\u5F00\u542F\u5B8C\u6574 Tovi Play \u4F53\u9A8C": "\u30A6\u30A9\u30C3\u30C1\u3092\u9023\u643A\u3057\u3066 Tovi Play \u3092\u30D5\u30EB\u6D3B\u7528",
+      "\u5B9E\u65F6\u70ED\u95E8\u699C\u5355": "\u4EBA\u6C17\u30E9\u30F3\u30AD\u30F3\u30B0",
+      "\u66F4\u591A": "\u3082\u3063\u3068\u898B\u308B",
+      "\u4E3B\u9898 \xB7 \u5FEB\u5E94\u7528": "\u30C6\u30FC\u30DE\u30FB\u30A2\u30D7\u30EA",
       "\u5927\u5385": "\u30B9\u30C8\u30A2",
       "\u70ED\u5EA6\u699C": "\u30E9\u30F3\u30AD\u30F3\u30B0",
       "\u521B\u4F5C\u5DE5\u574A": "\u5236\u4F5C\u5DE5\u623F",
@@ -128,13 +229,31 @@ var __async = (__this, __arguments, generator) => {
       "\u6062\u590D\u8BD1\u6587": "\u7FFB\u8A33\u8868\u793A",
       "\u67E5\u770B\u8BE6\u60C5": "\u8A73\u7D30\u3092\u898B\u308B",
       "\u5173\u95ED": "\u9589\u3058\u308B",
+      "\u53D6\u6D88": "\u30AD\u30E3\u30F3\u30BB\u30EB",
       "\u6B63\u5728\u7FFB\u8BD1...": "\u7FFB\u8A33\u4E2D..."
     },
     "ko": {
+      "Tovi Play \xB7 \u667A\u80FD\u624B\u8868\u5E94\u7528\u4E0E\u4E3B\u9898\u5546\u5E97": "Tovi Play \xB7 \uC2A4\uB9C8\uD2B8\uC6CC\uCE58 \uC571 & \uD14C\uB9C8 \uC2A4\uD1A0\uC5B4",
       "Tovi Play \xB7 \u667A\u80FD\u624B\u8868\u4E3B\u9898\u4E0E RPK \u5E94\u7528\u5546\u5E97": "Tovi Play \xB7 \uC2A4\uB9C8\uD2B8\uC6CC\uCE58 \uD14C\uB9C8 & RPK \uC571 \uC2A4\uD1A0\uC5B4",
-      "\u4E3B\u9898 \xB7 \u5FEB\u5E94\u7528": "\uD14C\uB9C8 \xB7 \uD035\uC571",
-      "\u4E3B\u9898": "\uD14C\uB9C8",
+      "\u53D1\u73B0": "\uD0D0\uC0C9",
       "\u5E94\u7528": "\uC571",
+      "\u4E3B\u9898": "\uD14C\uB9C8",
+      "\u6392\u884C\u699C": "\uC778\uAE30 \uCC28\uD2B8",
+      "\u6392\u884C": "\uCC28\uD2B8",
+      "\u521B\u4F5C\u4E2D\u5FC3": "\uCF58\uC194",
+      "\u521B\u4F5C": "\uC2A4\uD29C\uB514\uC624",
+      "\u641C\u7D22\u5E94\u7528\u3001\u4E3B\u9898\u3001\u4F5C\u8005\u2026": "\uC571, \uD14C\uB9C8, \uD06C\uB9AC\uC5D0\uC774\uD130 \uAC80\uC0C9\u2026",
+      "\u7ED1\u5B9A\u624B\u8868 / \u6388\u6743\u767B\u5F55": "\uB85C\uADF8\uC778 / \uC6CC\uCE58 \uC5F0\uACB0",
+      "\u7ED1\u5B9A / \u767B\u5F55\u624B\u8868": "\uB85C\uADF8\uC778 / \uC6CC\uCE58 \uC5F0\uACB0",
+      "\u624B\u8868\u4EE4\u724C": "\uC6CC\uCE58 \uD1A0\uD070",
+      "\u8D26\u53F7\u5BC6\u7801": "\uBE44\uBC00\uBC88\uD638",
+      "\u626B\u7801\u7ED1\u5B9A": "QR \uCF54\uB4DC",
+      "\u5BC6\u7801\u767B\u5F55": "\uBE44\uBC00\uBC88\uD638\uB85C \uB85C\uADF8\uC778",
+      "\u5411\u624B\u8868\u53D1\u9001\u767B\u5F55\u786E\u8BA4": "\uC6CC\uCE58\uB85C \uB85C\uADF8\uC778 \uC694\uCCAD \uBCF4\uB0B4\uAE30",
+      "\u8FDE\u63A5\u624B\u8868\uFF0C\u5F00\u542F\u5B8C\u6574 Tovi Play \u4F53\u9A8C": "\uC6CC\uCE58\uB97C \uC5F0\uACB0\uD558\uACE0 Tovi Play\uC758 \uBAA8\uB4E0 \uAE30\uB2A5\uC744 \uC774\uC6A9\uD558\uC138\uC694",
+      "\u5B9E\u65F6\u70ED\u95E8\u699C\u5355": "\uC2E4\uC2DC\uAC04 \uC778\uAE30 \uCC28\uD2B8",
+      "\u66F4\u591A": "\uB354\uBCF4\uAE30",
+      "\u4E3B\u9898 \xB7 \u5FEB\u5E94\u7528": "\uD14C\uB9C8 \xB7 \uD035\uC571",
       "\u5927\u5385": "\uC2A4\uD1A0\uC5B4",
       "\u70ED\u5EA6\u699C": "\uC778\uAE30 \uC21C\uC704",
       "\u521B\u4F5C\u5DE5\u574A": "\uC81C\uC791 \uC2A4\uD29C\uB514\uC624",
@@ -151,6 +270,7 @@ var __async = (__this, __arguments, generator) => {
       "\u6062\u590D\u8BD1\u6587": "\uBC88\uC5ED \uBCF4\uAE30",
       "\u67E5\u770B\u8BE6\u60C5": "\uC790\uC138\uD788 \uBCF4\uAE30",
       "\u5173\u95ED": "\uB2EB\uAE30",
+      "\u53D6\u6D88": "\uCDE8\uC18C",
       "\u6B63\u5728\u7FFB\u8BD1...": "\uBC88\uC5ED \uC911..."
     }
   };
@@ -179,10 +299,9 @@ var __async = (__this, __arguments, generator) => {
         if (q.startsWith("ko")) return "ko";
         if (q.startsWith("en")) return "en";
       }
-    } catch (_) {}
-    const prefs = (Array.isArray(navigator.languages) && navigator.languages.length)
-      ? navigator.languages
-      : [navigator.language || navigator.userLanguage || "zh-CN"];
+    } catch (_) {
+    }
+    const prefs = Array.isArray(navigator.languages) && navigator.languages.length ? navigator.languages : [navigator.language || navigator.userLanguage || "zh-CN"];
     for (const raw of prefs) {
       const l = String(raw || "").trim().toLowerCase();
       if (!l) continue;
@@ -201,9 +320,13 @@ var __async = (__this, __arguments, generator) => {
       saved = "zh-HK";
       localStorage.setItem(LS_LANG, "zh-HK");
     }
-    if (qsLang) curLang = detectSystemLang();
-    else if (saved && LANGS.some((l) => l.code === saved)) curLang = saved;
-    else curLang = detectSystemLang();
+    if (qsLang) {
+      curLang = detectSystemLang();
+    } else if (saved && LANGS.some((l) => l.code === saved)) {
+      curLang = saved;
+    } else {
+      curLang = detectSystemLang();
+    }
     showOriginal = localStorage.getItem(LS_SHOW_ORIG) === "1";
     const rawCache = localStorage.getItem(LS_TR_CACHE);
     if (rawCache) {
@@ -394,84 +517,82 @@ var __async = (__this, __arguments, generator) => {
     if (flushTimer || flushRunning) return;
     flushTimer = setTimeout(flushLoop, 80);
   }
-  function flushLoop() {
-    return __async(this, null, function* () {
-      flushTimer = null;
-      if (flushRunning) return;
-      if (curLang === "zh-CN" || showOriginal) {
-        pendingQueue.clear();
-        updateBusyIndicator();
-        return;
-      }
-      flushRunning = true;
+  async function flushLoop() {
+    flushTimer = null;
+    if (flushRunning) return;
+    if (curLang === "zh-CN" || showOriginal) {
+      pendingQueue.clear();
       updateBusyIndicator();
-      try {
-        while (pendingQueue.size > 0 && curLang !== "zh-CN" && !showOriginal) {
-          const lang = curLang;
-          const batch = [];
-          let charSum = 0;
-          for (const s of pendingQueue) {
-            if (batch.length >= 32 || batch.length >= 8 && charSum + s.length > 1800) break;
-            pendingQueue.delete(s);
-            batch.push(s);
-            charSum += s.length;
-          }
-          if (!batch.length) break;
-          batch.forEach((s) => inFlight.add(cacheKey(lang, s)));
-          updateBusyIndicator();
-          try {
-            const resp = yield fetch("/api/v1/i18n/translate-batch", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ lang, texts: batch })
-            });
-            if (resp.ok) {
-              const data = yield resp.json();
-              const map = data && data.ok && data.translations ? data.translations : {};
-              let gotNew = false;
-              batch.forEach((src) => {
-                const fk = cacheKey(lang, src);
-                const dst = map[src];
-                if (dst && (lang === "zh-HK" || dst !== src || !hasCjk(src))) {
-                  trCache[fk] = dst;
-                  delete failCounts[fk];
-                  gotNew = true;
-                } else {
-                  const prev = failCounts[fk] ? failCounts[fk].cnt : 0;
-                  failCounts[fk] = { cnt: prev + 1, ts: Date.now() };
-                }
-              });
-              if (gotNew) {
-                saveCacheDebounced();
-                if (curLang === lang && !showOriginal) {
-                  scanVisibleDom(false);
-                }
-              }
-            } else {
-              batch.forEach((src) => {
-                const fk = cacheKey(lang, src);
+      return;
+    }
+    flushRunning = true;
+    updateBusyIndicator();
+    try {
+      while (pendingQueue.size > 0 && curLang !== "zh-CN" && !showOriginal) {
+        const lang = curLang;
+        const batch = [];
+        let charSum = 0;
+        for (const s of pendingQueue) {
+          if (batch.length >= 32 || batch.length >= 8 && charSum + s.length > 1800) break;
+          pendingQueue.delete(s);
+          batch.push(s);
+          charSum += s.length;
+        }
+        if (!batch.length) break;
+        batch.forEach((s) => inFlight.add(cacheKey(lang, s)));
+        updateBusyIndicator();
+        try {
+          const resp = await fetch("/api/v1/i18n/translate-batch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ lang, texts: batch })
+          });
+          if (resp.ok) {
+            const data = await resp.json();
+            const map = data && data.ok && data.translations ? data.translations : {};
+            let gotNew = false;
+            batch.forEach((src) => {
+              const fk = cacheKey(lang, src);
+              const dst = map[src];
+              if (dst && (lang === "zh-HK" || dst !== src || !hasCjk(src))) {
+                trCache[fk] = dst;
+                delete failCounts[fk];
+                gotNew = true;
+              } else {
                 const prev = failCounts[fk] ? failCounts[fk].cnt : 0;
                 failCounts[fk] = { cnt: prev + 1, ts: Date.now() };
-              });
+              }
+            });
+            if (gotNew) {
+              saveCacheDebounced();
+              if (curLang === lang && !showOriginal) {
+                scanVisibleDom(false);
+              }
             }
-          } catch (_) {
+          } else {
             batch.forEach((src) => {
               const fk = cacheKey(lang, src);
               const prev = failCounts[fk] ? failCounts[fk].cnt : 0;
               failCounts[fk] = { cnt: prev + 1, ts: Date.now() };
             });
-          } finally {
-            batch.forEach((s) => inFlight.delete(cacheKey(lang, s)));
           }
-        }
-      } finally {
-        flushRunning = false;
-        updateBusyIndicator();
-        if (pendingQueue.size > 0 && curLang !== "zh-CN" && !showOriginal) {
-          scheduleFlush();
+        } catch (_) {
+          batch.forEach((src) => {
+            const fk = cacheKey(lang, src);
+            const prev = failCounts[fk] ? failCounts[fk].cnt : 0;
+            failCounts[fk] = { cnt: prev + 1, ts: Date.now() };
+          });
+        } finally {
+          batch.forEach((s) => inFlight.delete(cacheKey(lang, s)));
         }
       }
-    });
+    } finally {
+      flushRunning = false;
+      updateBusyIndicator();
+      if (pendingQueue.size > 0 && curLang !== "zh-CN" && !showOriginal) {
+        scheduleFlush();
+      }
+    }
   }
   function getLangObj(code) {
     return LANGS.find((l) => l.code === code) || LANGS[0];
@@ -531,13 +652,64 @@ var __async = (__this, __arguments, generator) => {
     return hit !== null ? hit : s;
   }
   function mountTopbarLanguagePicker() {
-    const actions = document.querySelector(".topbar-actions");
-    if (!actions || document.getElementById("tovi-lang-dd")) return;
+    if (document.getElementById("tovi-lang-dd")) return;
+    const v1Actions = document.querySelector(".topbar-actions");
+    const v2Actions = !v1Actions ? document.querySelector(".v2-top-actions") : null;
+    if (!v1Actions && !v2Actions) return;
     const wrap = document.createElement("div");
     wrap.id = "tovi-lang-dd";
     wrap.setAttribute("data-i18n-skip", "1");
-    wrap.style.cssText = "display:inline-flex;align-items:center;gap:4px;";
     const cur = getLangObj(curLang);
+    if (v2Actions) {
+      wrap.style.cssText = "position:relative;display:inline-flex;align-items:center;";
+      wrap.innerHTML = `
+        <button type="button" id="tovi-v2-lang-btn" class="v2-icon-btn" title="Language / \u5207\u6362\u8BED\u8A00" aria-label="Language" aria-haspopup="menu" aria-expanded="false" style="gap:5px;padding:0 10px;width:auto;min-width:44px;font-size:12.5px;font-weight:700;">
+          <span id="tovi-lang-cur-flag" style="display:inline-flex;align-items:center;">${cur.flagSvg}</span>
+          <span id="tovi-lang-cur-short">${cur.short}</span>
+        </button>
+        <div id="tovi-v2-lang-menu" role="menu" style="display:none;position:absolute;top:calc(100% + 8px);right:0;min-width:154px;padding:6px;border-radius:14px;background:var(--bg-surface,#fff);border:1px solid var(--border,rgba(0,0,0,.08));box-shadow:var(--shadow-card,0 12px 32px rgba(0,0,0,.14));z-index:900;flex-direction:column;gap:2px;">
+          ${LANGS.map((l) => `
+            <button type="button" role="menuitem" class="tovi-lang-opt ${l.code === curLang ? "active" : ""}" data-lang="${l.code}" style="display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;border:0;border-radius:10px;background:${l.code === curLang ? "var(--bg-subtle,rgba(0,0,0,.06))" : "transparent"};color:var(--ink-primary,inherit);font-size:13px;font-weight:600;cursor:pointer;text-align:left;">
+              <span style="display:inline-flex;align-items:center;">${l.flagSvg}</span>
+              <span>${l.label}</span>
+            </button>
+          `).join("")}
+        </div>
+      `;
+      const bellBtn = document.getElementById("v2-btn-bell");
+      if (bellBtn && bellBtn.parentElement === v2Actions) {
+        v2Actions.insertBefore(wrap, bellBtn);
+      } else {
+        v2Actions.appendChild(wrap);
+      }
+      const btn = wrap.querySelector("#tovi-v2-lang-btn");
+      const menu = wrap.querySelector("#tovi-v2-lang-menu");
+      const closeMenu = () => {
+        menu.style.display = "none";
+        btn.setAttribute("aria-expanded", "false");
+      };
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const open = menu.style.display !== "flex";
+        menu.style.display = open ? "flex" : "none";
+        btn.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+      document.addEventListener("click", (e) => {
+        if (!wrap.contains(e.target)) closeMenu();
+      });
+      wrap.querySelectorAll(".tovi-lang-opt").forEach((item) => {
+        item.addEventListener("click", () => {
+          closeMenu();
+          setLang(item.dataset.lang);
+          wrap.querySelectorAll(".tovi-lang-opt").forEach((o) => {
+            o.style.background = o.dataset.lang === curLang ? "var(--bg-subtle,rgba(0,0,0,.06))" : "transparent";
+          });
+        });
+      });
+      return;
+    }
+    const actions = v1Actions;
+    wrap.style.cssText = "display:inline-flex;align-items:center;gap:4px;";
     wrap.innerHTML = `
       <button type="button" id="tovi-lang-orig-btn" class="tovi-lang-orig-pill ${curLang === "zh-CN" ? "hidden" : ""}" title="\u5207\u6362\u539F\u6587 / \u8BD1\u6587">\u663E\u793A\u539F\u6587</button>
       <mdui-dropdown id="tovi-lang-dropdown">
@@ -582,16 +754,22 @@ var __async = (__this, __arguments, generator) => {
     document.addEventListener("click", (ev) => {
       if (curLang === "zh-CN" || showOriginal) return;
       if (ev.target && ev.target.closest && ev.target.closest("#tovi-lang-dd")) return;
-      scheduleScan(320);
+      scheduleScan(160);
     }, { passive: true });
+    window.addEventListener("hashchange", () => {
+      if (curLang === "zh-CN" || showOriginal) return;
+      scheduleScan(100);
+      setTimeout(() => scheduleScan(240), 500);
+    });
   }
   function init() {
     mountTopbarLanguagePicker();
     updateControlsUi();
     startObserver();
     if (curLang !== "zh-CN" && !showOriginal) {
-      scheduleScan(200);
-      setTimeout(() => scheduleScan(200), 1100);
+      scanVisibleDom(false);
+      setTimeout(() => scheduleScan(120), 450);
+      setTimeout(() => scheduleScan(120), 1400);
     }
   }
   window.ToviI18n = {

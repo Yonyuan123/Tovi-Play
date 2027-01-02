@@ -462,8 +462,8 @@ function fetchJson(path, opts, cb) {
           var targetUrl = (opts.fullUrl ? String(opts.fullUrl) : (useBase + path));
           var doRealFetch = function (releaseSlot) {
           var settled = false;
-          // Tight 6s failover on primary GET so any provincial/port block switches seamlessly to fallback
-          var tMs = (canRetry && !opts.timeoutMs && method === "GET") ? Math.min(baseTimeout, 6000) : baseTimeout;
+          // Tight 6s failover on primary attempt (both GET and non-upload POST) so blocked :8452 never stalls boot 50s!
+          var tMs = (canRetry && !opts.timeoutMs) ? Math.min(baseTimeout, 6000) : baseTimeout;
           var wd = setTimeout(function () {
             if (settled) return;
             settled = true;
@@ -514,13 +514,18 @@ function fetchJson(path, opts, cb) {
                     doneFetch(false, parsed, "ACCOUNT_SUSPENDED", false);
                     return;
                   }
+                  if (parsed === null && typeof raw === "string" && raw.length > 0) {
+                    doneFetch(false, null, "BAD_JSON", true);
+                    return;
+                  }
                   doneFetch(true, parsed, "", false);
                 } else {
                   if (parsed && _inspectSuspensionPayload(parsed)) {
                     doneFetch(false, parsed, "ACCOUNT_SUSPENDED", false);
                     return;
                   }
-                  doneFetch(false, parsed, "HTTP " + code, code >= 502 && code <= 504);
+                  var retryableHttp = (code === 408 || code === 500 || (code >= 502 && code <= 504));
+                  doneFetch(false, parsed, "HTTP " + code, retryableHttp);
                 }
               },
               fail: function (err, code) {
@@ -542,7 +547,13 @@ function fetchJson(path, opts, cb) {
           }
           };
           if (perf && typeof perf.enqueueNet === "function" && !opts._allowWhenSuspended) {
-            perf.enqueueNet(doRealFetch, method !== "GET");
+            // Prioritize catalog loads over background register/diag/login-pending so boot never starves UI!
+            var isCatalogReq = (path.indexOf("/api/catalog") === 0 || path.indexOf("/api/v1/rpk/catalog") === 0);
+            var isBgPost = (path.indexOf("/api/v1/watch/register") === 0 || path.indexOf("/api/diag") === 0);
+            var highPri = isCatalogReq || (method !== "GET" && !isBgPost);
+            perf.enqueueNet(doRealFetch, highPri, function () {
+              cb(false, null, "NET queue_busy");
+            });
           } else {
             doRealFetch(null);
           }

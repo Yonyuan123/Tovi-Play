@@ -31,7 +31,9 @@
   }
 
   const _initPrefs = loadTpPrefs();
-  const _bootStore = _initPrefs.bootMode === "rpk" ? "rpk" : (_initPrefs.bootMode === "theme" ? "theme" : (localStorage.getItem(LS_STORE_MODE) === "rpk" ? "rpk" : "theme"));
+  let _lsMode = "theme";
+  try { _lsMode = localStorage.getItem(LS_STORE_MODE) === "rpk" ? "rpk" : "theme"; } catch (_) {}
+  const _bootStore = _initPrefs.bootMode === "rpk" ? "rpk" : (_initPrefs.bootMode === "theme" ? "theme" : _lsMode);
 
   const tpState = {
     storeMode: _bootStore,
@@ -117,7 +119,7 @@
   function applyStoreMode(mode, loadNow) {
     const m = mode === "rpk" ? "rpk" : "theme";
     tpState.storeMode = m;
-    localStorage.setItem(LS_STORE_MODE, m);
+    try { localStorage.setItem(LS_STORE_MODE, m); } catch (_) {}
 
     document.querySelectorAll(".tp-store-pill-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.storeMode === m);
@@ -720,6 +722,13 @@
         box.innerHTML = `<div class="tp-err-banner">${esc((data && data.error) || "更新失败")}</div>`;
         snack((data && data.error) || "更新失败");
       }
+    } catch (_) {
+      const box = $("upd-result-box");
+      if (box) {
+        box.classList.remove("hidden");
+        box.innerHTML = `<div class="tp-err-banner">网络连接超时或中断，请检查网络后重试</div>`;
+      }
+      snack("网络连接中断，请重试");
     } finally {
       btn.loading = false;
       btn.disabled = false;

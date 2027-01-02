@@ -123,37 +123,39 @@
     var method = String((init && init.method) || "GET").toUpperCase();
     var uploadReq = isUploadRequest(urlStr, init);
 
-    // Upload strategy: Direct Same-Origin HK primary (5-11x faster bandwidth, zero CORS preflight, no 12s abort),
-    // with automatic fallback to Shanghai Relay (120s timeout) ONLY if Direct HK fails at transport/502-504 level.
+    // Upload strategy: Direct Same-Origin HK primary with hard 95s timeout (never hangs 10+ min on stalled TCP).
+    // Never blindly re-upload on HTTP 504 (backend may still be committing -> avoids duplicate/409 conflicts).
+    // Only fall back to Shanghai Relay if transport failed AND relay port 8445 is not currently paused/blocked.
     if (uploadReq) {
       lastRoute = isOnRelayHost ? "same_origin_relay" : "hk_direct";
-      return nativeFetch(urlStr, init).then(function (resp) {
-        if (resp && resp.status >= 502 && resp.status <= 504 && RELAY_BASE && !isOnRelayHost && !forceHkDirect) {
+      return fetchWithTimeout(urlStr, init, 95000).then(function (resp) {
+        if (resp && (resp.status === 502 || resp.status === 503) && RELAY_BASE && !isOnRelayHost && !forceHkDirect && Date.now() >= relayPausedUntil) {
           throw new Error("hk_upload_upstream_" + resp.status);
         }
         return resp;
       }).catch(function (err) {
-        if (!RELAY_BASE || isOnRelayHost || forceHkDirect) throw err;
+        if (!RELAY_BASE || isOnRelayHost || forceHkDirect || Date.now() < relayPausedUntil) throw err;
         var relayUrlUp = RELAY_BASE + urlStr.slice(4);
         var relayInitUp = Object.assign({}, init || {});
         relayInitUp.mode = "cors";
         relayInitUp.credentials = "omit";
         lastRoute = "sh_relay_upload_fb";
-        return fetchWithTimeout(relayUrlUp, relayInitUp, 120000);
+        return fetchWithTimeout(relayUrlUp, relayInitUp, 95000);
       });
     }
 
+    var isStream = (urlStr.indexOf("/api/v1/ai/chat/stream") === 0);
     if (!canUseRelay(urlStr, init)) {
       lastRoute = isOnRelayHost ? "same_origin_relay" : "hk_direct";
-      return nativeFetch(urlStr, init);
+      return fetchWithTimeout(urlStr, init, isStream ? 0 : 45000);
     }
     var relayUrl = RELAY_BASE + urlStr.slice(4); // replace leading '/api' with RELAY_BASE
     var relayInit = Object.assign({}, init || {});
     // Cross-origin relay uses header auth (X-Watch-Token / X-Web-Session), not cookies
     relayInit.mode = "cors";
     relayInit.credentials = "omit";
-    var isStream = (urlStr.indexOf("/api/v1/ai/chat/stream") === 0);
-    var timeoutMs = isStream ? 0 : (method === "GET" ? 4000 : 30000);
+    // Fast 3.5s GET / 6s POST failover so blocked port 8445 NEVER stalls logins/actions for 30s!
+    var timeoutMs = isStream ? 0 : (method === "GET" ? 3500 : 6000);
 
     return fetchWithTimeout(relayUrl, relayInit, timeoutMs).then(function (resp) {
       if (resp && resp.status >= 502 && resp.status <= 504) {
@@ -166,10 +168,10 @@
     }).catch(function () {
       relayFailCount++;
       if (relayFailCount >= 2) {
-        relayPausedUntil = Date.now() + 180000;
+        relayPausedUntil = Date.now() + 300000;
       }
       lastRoute = "hk_direct";
-      return nativeFetch(urlStr, init);
+      return fetchWithTimeout(urlStr, init, isStream ? 0 : 45000);
     });
   }
 

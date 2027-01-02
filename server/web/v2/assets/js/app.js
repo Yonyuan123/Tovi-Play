@@ -139,12 +139,17 @@
   }
 
   async function boot() {
-    window.__TOVI_V2_BOOTED__ = true;
-    initGlobalBindings();
-    V2.loadWatchesLocal();
-    await handleQrDeepLink();
-    await V2.refreshSession();
-    await dispatchRoute();
+    try {
+      initGlobalBindings();
+      V2.loadWatchesLocal();
+      window.__TOVI_V2_BOOTED__ = true;
+      await handleQrDeepLink();
+      await V2.refreshSession();
+      await dispatchRoute();
+    } catch (e) {
+      const fb = document.getElementById("v2-boot-fallback");
+      if (fb) fb.classList.add("show");
+    }
   }
 
   if (document.readyState === "loading") {

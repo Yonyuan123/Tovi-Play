@@ -301,6 +301,7 @@ function esbuildMinifyBatch(fileMap) {
       "--target=es5",
       "--minify-whitespace",
       "--minify-identifiers",
+      "--minify-syntax",
       "--charset=utf8",
     ]);
     const bin = process.platform === "win32" ? "npx.cmd" : "npx";

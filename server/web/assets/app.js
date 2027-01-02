@@ -430,11 +430,18 @@
     });
   }
 
+  function safeLsGet(key, fallback) {
+    try { return localStorage.getItem(key); } catch (_) { return fallback === undefined ? null : fallback; }
+  }
+  function safeLsSet(key, val) {
+    try { localStorage.setItem(key, val); } catch (_) {}
+  }
+
   function applyTheme(dark, seed) {
     const html = document.documentElement;
     html.classList.remove("mdui-theme-light", "mdui-theme-dark");
     html.classList.add(dark ? "mdui-theme-dark" : "mdui-theme-light");
-    localStorage.setItem(LS_THEME, dark ? "dark" : "light");
+    safeLsSet(LS_THEME, dark ? "dark" : "light");
     const btn = $("theme-toggle-btn");
     if (btn) {
       const ic = btn.querySelector("[data-icon]");
@@ -444,24 +451,24 @@
       }
     }
     if (seed && window.mdui && mdui.setColorScheme) {
-      mdui.setColorScheme(seed);
-      localStorage.setItem(LS_SEED, seed);
+      try { mdui.setColorScheme(seed); } catch (_) {}
+      safeLsSet(LS_SEED, seed);
     }
   }
 
   function saveWatchState() {
-    localStorage.setItem(LS_WATCHES, JSON.stringify(state.watches));
-    localStorage.setItem(LS_ACTIVE, state.activeToken);
+    safeLsSet(LS_WATCHES, JSON.stringify(state.watches));
+    safeLsSet(LS_ACTIVE, state.activeToken);
   }
 
   function loadWatchState() {
     try {
-      const raw = JSON.parse(localStorage.getItem(LS_WATCHES) || "[]");
+      const raw = JSON.parse(safeLsGet(LS_WATCHES) || "[]");
       state.watches = Array.isArray(raw) ? raw : [];
     } catch (e) {
       state.watches = [];
     }
-    state.activeToken = localStorage.getItem(LS_ACTIVE) || (state.watches[0] ? state.watches[0].token : "");
+    state.activeToken = safeLsGet(LS_ACTIVE) || (state.watches[0] ? state.watches[0].token : "");
   }
 
   function getActiveWatch() {
@@ -476,7 +483,12 @@
     if (aw && aw.sessionToken && !headers["X-Web-Session"]) {
       headers["X-Web-Session"] = aw.sessionToken;
     }
-    const res = await fetch(url, Object.assign({}, opts, { headers }));
+    let res;
+    try {
+      res = await fetch(url, Object.assign({}, opts, { headers }));
+    } catch (netErr) {
+      return { status: 0, data: { ok: false, error: "网络连接超时或中断，请稍后重试" } };
+    }
     const data = await res.json().catch(() => ({ ok: false, error: "响应解析失败" }));
     if (!res.ok && data && !data.error) data.error = "HTTP " + res.status;
     if (res.status === 403 && data && data.accountSuspended && data.suspension) {
@@ -4403,6 +4415,7 @@
     function sendUploadXhr(targetUrl, allowRelayFallback) {
       const xhr = new XMLHttpRequest();
       xhr.open("POST", targetUrl, true);
+      xhr.timeout = 100000;
       if (state.activeToken) xhr.setRequestHeader("X-Watch-Token", state.activeToken);
       const awUp = getActiveWatch();
       if (awUp && awUp.sessionToken) xhr.setRequestHeader("X-Web-Session", awUp.sessionToken);
@@ -4412,7 +4425,7 @@
         }
       };
       xhr.onload = async () => {
-        if (allowRelayFallback && xhr.status >= 502 && xhr.status <= 504 && window.__TOVI_API_RELAY__) {
+        if (allowRelayFallback && (xhr.status === 502 || xhr.status === 503) && window.__TOVI_API_RELAY__) {
           sendUploadXhr(String(window.__TOVI_API_RELAY__).replace(/\/+$/, "") + "/v1/upload", false);
           return;
         }
@@ -4451,8 +4464,19 @@
           snack(resp.error || "固件校验未通过，请查看下方详细报告");
         }
       };
+      xhr.ontimeout = () => {
+        btn.loading = false;
+        btn.disabled = false;
+        prog.value = 0;
+        snack("上传超时（超过 100 秒），请检查网络或文件大小后重试");
+      };
+      xhr.onabort = () => {
+        btn.loading = false;
+        btn.disabled = false;
+      };
       xhr.onerror = () => {
-        if (allowRelayFallback && window.__TOVI_API_RELAY__) {
+        const netSt = (typeof window.__TOVI_NET_STATUS__ === "function") ? window.__TOVI_NET_STATUS__() : null;
+        if (allowRelayFallback && window.__TOVI_API_RELAY__ && !(netSt && netSt.relayPaused)) {
           snack("直连线路波动，正在自动切换加速中继重传…");
           sendUploadXhr(String(window.__TOVI_API_RELAY__).replace(/\/+$/, "") + "/v1/upload", false);
           return;
@@ -4482,53 +4506,56 @@
     }
     btn.loading = true;
     btn.disabled = true;
-    const valRes = await apiJson("/api/v1/diy/validate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: diyPayload.name, layout: diyPayload.layout })
-    });
-    if (valRes.data && valRes.data.ok === false) {
+    try {
+      const valRes = await apiJson("/api/v1/diy/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: diyPayload.name, layout: diyPayload.layout })
+      });
+      if (valRes.data && valRes.data.ok === false) {
+        const errMsg = (valRes.data.errors && valRes.data.errors[0]) ? `${valRes.data.errors[0].field}: ${valRes.data.errors[0].message}` : (valRes.data.error || "表盘固件校验未通过");
+        snack(errMsg);
+        return;
+      }
+      const rawTags = ($("diy-tags") && $("diy-tags").value) || "";
+      const tags = rawTags.split(/[,，\s]+/).map((t) => t.trim().slice(0, 16)).filter(Boolean).slice(0, 5);
+      const allowRemix = $("diy-allow-remix") ? ($("diy-allow-remix").checked !== false) : true;
+      const allowWebDownload = $("diy-allow-web-dl") ? ($("diy-allow-web-dl").checked !== false) : true;
+      const payload = {
+        kind: "dial",
+        name: diyPayload.name,
+        author: (state.profile && state.profile.hasCustomNickname && state.profile.nickname) ? state.profile.nickname : "",
+        spec: diyPayload.layout,
+        layout: diyPayload.layout,
+        visibility: vis,
+        tags,
+        allowRemix,
+        allowWebDownload,
+        editItemId: (state.studio && state.studio.editItemId) || "",
+        remixedFromId: (state.studio && state.studio.remixedFromId) || "",
+        remixedFromAuthor: (state.studio && state.studio.remixedFromAuthor) || "",
+        ownerToken: state.activeToken,
+        targetTokens: targets
+      };
+      const { data } = await apiJson("/api/v1/studio/publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (data && data.ok && data.item) {
+        const codeStr = data.code || data.item.diyCode || data.item.resKey || "";
+        snack("自由表盘已 4x 超采样编译" + (codeStr ? "（口令 " + codeStr + "）" : "") + "并完成推送！");
+        if (state.studio) state.studio.clearLineage();
+        await loadMeta();
+        openItemDetail(data.item.id);
+      } else {
+        snack(data && data.error ? data.error : "生成失败");
+      }
+    } catch (_) {
+      snack("网络异常，生成表盘失败，请重试");
+    } finally {
       btn.loading = false;
       btn.disabled = false;
-      const errMsg = (valRes.data.errors && valRes.data.errors[0]) ? `${valRes.data.errors[0].field}: ${valRes.data.errors[0].message}` : "表盘固件校验未通过";
-      snack(errMsg);
-      return;
-    }
-    const rawTags = ($("diy-tags") && $("diy-tags").value) || "";
-    const tags = rawTags.split(/[,，\s]+/).map((t) => t.trim().slice(0, 16)).filter(Boolean).slice(0, 5);
-    const allowRemix = $("diy-allow-remix") ? ($("diy-allow-remix").checked !== false) : true;
-    const allowWebDownload = $("diy-allow-web-dl") ? ($("diy-allow-web-dl").checked !== false) : true;
-    const payload = {
-      kind: "dial",
-      name: diyPayload.name,
-      author: (state.profile && state.profile.hasCustomNickname && state.profile.nickname) ? state.profile.nickname : "",
-      spec: diyPayload.layout,
-      layout: diyPayload.layout,
-      visibility: vis,
-      tags,
-      allowRemix,
-      allowWebDownload,
-      editItemId: (state.studio && state.studio.editItemId) || "",
-      remixedFromId: (state.studio && state.studio.remixedFromId) || "",
-      remixedFromAuthor: (state.studio && state.studio.remixedFromAuthor) || "",
-      ownerToken: state.activeToken,
-      targetTokens: targets
-    };
-    const { data } = await apiJson("/api/v1/studio/publish", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    btn.loading = false;
-    btn.disabled = false;
-    if (data && data.ok && data.item) {
-      const codeStr = data.code || data.item.diyCode || data.item.resKey || "";
-      snack("自由表盘已 4x 超采样编译" + (codeStr ? "（口令 " + codeStr + "）" : "") + "并完成推送！");
-      if (state.studio) state.studio.clearLineage();
-      await loadMeta();
-      openItemDetail(data.item.id);
-    } else {
-      snack(data && data.error ? data.error : "生成失败");
     }
   }
 
@@ -4947,7 +4974,7 @@
 
   async function init() {
     mountIcons(document);
-    applyTheme(localStorage.getItem(LS_THEME) === "dark", localStorage.getItem(LS_SEED) || "#D84326");
+    applyTheme(safeLsGet(LS_THEME) === "dark", safeLsGet(LS_SEED) || "#D84326");
     loadWatchState();
 
     $("theme-toggle-btn").addEventListener("click", () => {

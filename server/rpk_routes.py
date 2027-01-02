@@ -688,15 +688,20 @@ def register_rpk_routes(app, deps):
             return s_err
 
         app_id = reused_td_id or ("rpk_" + uuid.uuid4().hex[:8])
-        # Vision AI safety moderation for RPK app icon (LOGO) & all submitted screenshots
+        # Concurrent Vision AI safety moderation for RPK app icon (LOGO) & all submitted screenshots
+        vis_tasks = []
+        vis_labels = []
         if ins.get("iconBytes"):
-            vres_ic = await vision_safety.moderate_image_bytes(sd, ins["iconBytes"], scene="rpk_icon", actor_token=owner_tok, target_id=app_id)
-            if not vres_ic.get("allowed", True):
-                return web.json_response({"ok": False, "error": f"应用图标 (LOGO) 未通过 AI 内容安全审核：{vres_ic.get('reason', '包含违规画面')}"}, status=400)
+            vis_tasks.append(vision_safety.moderate_image_bytes(sd, ins["iconBytes"], scene="rpk_icon", actor_token=owner_tok, target_id=app_id))
+            vis_labels.append("应用图标 (LOGO)")
         for p_idx, (_, p_raw) in enumerate(preview_raws):
-            vres_p = await vision_safety.moderate_image_bytes(sd, p_raw, scene="rpk_screenshot", actor_token=owner_tok, target_id=f"{app_id}_p{p_idx}")
-            if not vres_p.get("allowed", True):
-                return web.json_response({"ok": False, "error": f"第 {p_idx + 1} 张应用截图未通过 AI 内容安全审核：{vres_p.get('reason', '包含违规画面')}"}, status=400)
+            vis_tasks.append(vision_safety.moderate_image_bytes(sd, p_raw, scene="rpk_screenshot", actor_token=owner_tok, target_id=f"{app_id}_p{p_idx}"))
+            vis_labels.append(f"第 {p_idx + 1} 张应用截图")
+        if vis_tasks:
+            vis_results = await asyncio.gather(*vis_tasks, return_exceptions=True)
+            for lbl, vres_item in zip(vis_labels, vis_results):
+                if isinstance(vres_item, dict) and not vres_item.get("allowed", True):
+                    return web.json_response({"ok": False, "error": f"{lbl} 未通过 AI 内容安全审核：{vres_item.get('reason', '包含违规画面')}"}, status=400)
         ok_imgs, prev_imgs = await asyncio.to_thread(rpk_engine.process_preview_images, sd, app_id, preview_raws, _pub_base)
         if not ok_imgs:
             return web.json_response({"ok": False, "error": prev_imgs}, status=400)
@@ -1092,9 +1097,13 @@ def register_rpk_routes(app, deps):
                 icon_web, icon_watch = iw, iwa
 
         if preview_raws:
-            for p_idx, (_, p_raw) in enumerate(preview_raws):
-                vres_p = await vision_safety.moderate_image_bytes(sd, p_raw, scene="rpk_screenshot", actor_token=owner_tok, target_id=f"{aid}_u{p_idx}")
-                if not vres_p.get("allowed", True):
+            vis_tasks_u = [
+                vision_safety.moderate_image_bytes(sd, p_raw, scene="rpk_screenshot", actor_token=owner_tok, target_id=f"{aid}_u{p_idx}")
+                for p_idx, (_, p_raw) in enumerate(preview_raws)
+            ]
+            vis_results_u = await asyncio.gather(*vis_tasks_u, return_exceptions=True)
+            for p_idx, vres_p in enumerate(vis_results_u):
+                if isinstance(vres_p, dict) and not vres_p.get("allowed", True):
                     return web.json_response({"ok": False, "error": f"第 {p_idx + 1} 张截图未通过 AI 内容安全审核：{vres_p.get('reason', '包含违规画面')}"}, status=400)
             ok_imgs, new_previews = await asyncio.to_thread(rpk_engine.process_preview_images, sd, aid, preview_raws, _pub_base)
             if not ok_imgs:
@@ -1398,7 +1407,8 @@ def register_rpk_routes(app, deps):
             elif kind == "icon":
                 ok_v, checks, info = await asyncio.to_thread(validator.validate_and_pack_icon, raw_bytes, res_key, stage_zip, stage_png)
             elif kind == "font":
-                ok_v, checks, info = await asyncio.to_thread(validator.validate_and_pack_font, raw_bytes, filename, new_name, res_key, stage_zip, stage_png, sd)
+                import font_worker
+                ok_v, checks, info = await font_worker.run_validate_and_pack_font(raw_bytes, filename, new_name, res_key, stage_zip, stage_png, sd)
             elif kind == "headframe":
                 ok_v, checks, info = await asyncio.to_thread(validator.validate_and_pack_headframe, raw_bytes, filename, res_key, stage_zip, stage_png)
             elif kind == "wallpaper":
@@ -1712,12 +1722,12 @@ def register_rpk_routes(app, deps):
             if not ok:
                 return web.json_response({"ok": False, "error": res}, status=500)
             return web.json_response({"ok": True, "packageName": "com.tovi.themestore", "data": res})
-        st = rpk_engine.load_rpk_state(sd)
+        st = rpk_engine.load_rpk_state(sd, readonly=True)
         app_obj = (st.get("apps") or {}).get(aid)
         if not app_obj or app_obj.get("status", "published") != "published":
             return web.json_response({"ok": False, "error": "应用不存在"}, status=404)
         owner_tok = watch_store.normalize_token(app_obj.get("ownerToken"))
-        if owner_tok and account_sanctions.check_suspension(sd, watch_token=owner_tok):
+        if owner_tok and account_sanctions.check_account_suspended(sd, watch_token=owner_tok):
             return web.json_response({"ok": False, "error": "该应用暂不可访问"}, status=404)
         caller_tok = watch_store.normalize_token(request.headers.get("X-Watch-Token") or request.query.get("token"))
         if beta_channel.is_beta_hidden_for(sd, aid, caller_tok):
@@ -1794,12 +1804,12 @@ def register_rpk_routes(app, deps):
             with open(fp, "rb") as f:
                 data = f.read()
             return web.Response(body=data, content_type="application/octet-stream", headers={"Cache-Control": "public, max-age=3600"})
-        st = rpk_engine.load_rpk_state(sd)
+        st = rpk_engine.load_rpk_state(sd, readonly=True)
         app_obj = (st.get("apps") or {}).get(aid)
         if not app_obj or app_obj.get("status", "published") != "published":
             return web.Response(status=404, text="not found")
         owner_tok = watch_store.normalize_token(app_obj.get("ownerToken"))
-        if owner_tok and account_sanctions.check_suspension(sd, watch_token=owner_tok):
+        if owner_tok and account_sanctions.check_account_suspended(sd, watch_token=owner_tok):
             return web.Response(status=404, text="not found")
         caller_tok = watch_store.normalize_token(request.headers.get("X-Watch-Token") or request.query.get("token"))
         if beta_channel.is_beta_hidden_for(sd, aid, caller_tok):

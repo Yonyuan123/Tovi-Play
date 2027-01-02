@@ -402,50 +402,56 @@
       if (!f) { V2.toast("请先选择 .rpk 文件"); return; }
       if (!pane.querySelector("#v2-rpk-agree").checked) { V2.toast("请先同意《分发管理办法》"); return; }
       const btn = pane.querySelector("#v2-rpk-sub");
+      const origHtml = btn.innerHTML;
       btn.disabled = true;
-      await V2.api("/api/v1/terms/accept", { method: "POST" });
+      btn.innerHTML = `<span>正在上传与安全校验…</span>`;
+      try {
+        const fd = new FormData();
+        fd.append("file", f);
+        fd.append("termsAccepted", "1");
+        const txt = pane.querySelector("#v2-rpk-desc").value.trim();
+        if (isUpdateOnly) {
+          fd.append("changelog", txt);
+          const ndEl = pane.querySelector("#v2-rpk-newdesc");
+          const nd = ndEl ? ndEl.value.trim() : "";
+          if (nd) fd.append("desc", nd);
+        } else {
+          fd.append("name", (pane.querySelector("#v2-rpk-name").value || "").trim());
+          fd.append("rpkCategory", pane.querySelector("#v2-rpk-cat").value);
+          fd.append("category", pane.querySelector("#v2-rpk-cat").value);
+          const wa = (pane.querySelector("#v2-rpk-author") && pane.querySelector("#v2-rpk-author").value.trim()) || "";
+          if (wa) { fd.append("author", wa); fd.append("workAuthor", wa); }
+          fd.append("desc", txt);
+          const lksRaw = (pane.querySelector("#v2-rpk-links") && pane.querySelector("#v2-rpk-links").value) || "";
+          const lks = lksRaw.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 5).map((ln) => {
+            const p = ln.split("|").map((s) => s.trim());
+            return p.length >= 2 ? { label: p[0], url: p[1] } : { label: "相关链接", url: p[0] };
+          }).filter((x) => /^https?:\/\//i.test(x.url));
+          if (lks.length) fd.append("relatedLinks", JSON.stringify(lks));
+        }
+        fd.append("creditPrice", String(Math.max(0, Number(pane.querySelector("#v2-rpk-price").value || 0))));
+        fd.append("allowWebDownload", pane.querySelector("#v2-rpk-webdl").checked ? "1" : "0");
+        fd.append("allowHistoryDownload", pane.querySelector("#v2-rpk-histdl").checked ? "1" : "0");
+        fd.append("isBeta", pane.querySelector("#v2-rpk-beta").checked ? "1" : "0");
+        const wlRaw = (pane.querySelector("#v2-rpk-beta-wl") && pane.querySelector("#v2-rpk-beta-wl").value.trim()) || "";
+        if (pane.querySelector("#v2-rpk-beta").checked && wlRaw) {
+          fd.append("betaWhitelist", wlRaw.split(/[\s,]+/).map((x) => V2.normalizeTok(x)).filter(Boolean).join(","));
+        }
+        selectedShots.slice(0, 10).forEach((sf) => fd.append("previews", sf));
 
-      const fd = new FormData();
-      fd.append("file", f);
-      fd.append("termsAccepted", "1");
-      const txt = pane.querySelector("#v2-rpk-desc").value.trim();
-      if (isUpdateOnly) {
-        fd.append("changelog", txt);
-        const ndEl = pane.querySelector("#v2-rpk-newdesc");
-        const nd = ndEl ? ndEl.value.trim() : "";
-        if (nd) fd.append("desc", nd);
-      } else {
-        fd.append("name", (pane.querySelector("#v2-rpk-name").value || "").trim());
-        fd.append("rpkCategory", pane.querySelector("#v2-rpk-cat").value);
-        fd.append("category", pane.querySelector("#v2-rpk-cat").value);
-        const wa = (pane.querySelector("#v2-rpk-author") && pane.querySelector("#v2-rpk-author").value.trim()) || "";
-        if (wa) fd.append("workAuthor", wa);
-        fd.append("desc", txt);
-        const lksRaw = (pane.querySelector("#v2-rpk-links") && pane.querySelector("#v2-rpk-links").value) || "";
-        const lks = lksRaw.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 5).map((ln) => {
-          const p = ln.split("|").map((s) => s.trim());
-          return p.length >= 2 ? { label: p[0], url: p[1] } : { label: "相关链接", url: p[0] };
-        }).filter((x) => /^https?:\/\//i.test(x.url));
-        if (lks.length) fd.append("relatedLinks", JSON.stringify(lks));
-      }
-      fd.append("creditPrice", String(Math.max(0, Number(pane.querySelector("#v2-rpk-price").value || 0))));
-      fd.append("allowWebDownload", pane.querySelector("#v2-rpk-webdl").checked ? "1" : "0");
-      fd.append("allowHistoryDownload", pane.querySelector("#v2-rpk-histdl").checked ? "1" : "0");
-      fd.append("isBeta", pane.querySelector("#v2-rpk-beta").checked ? "1" : "0");
-      const wlRaw = (pane.querySelector("#v2-rpk-beta-wl") && pane.querySelector("#v2-rpk-beta-wl").value.trim()) || "";
-      if (pane.querySelector("#v2-rpk-beta").checked && wlRaw) {
-        fd.append("betaWhitelist", wlRaw.split(/[\s,]+/).map((x) => V2.normalizeTok(x)).filter(Boolean).join(","));
-      }
-      selectedShots.slice(0, 10).forEach((sf) => fd.append("previews", sf));
-
-      const ep = isUpdateOnly ? `/api/v1/rpk/${encodeURIComponent(updId)}/update` : "/api/v1/rpk/upload";
-      const r = await V2.api(ep, { method: "POST", body: fd });
-      btn.disabled = false;
-      if (r.ok) {
-        V2.toast(isUpdateOnly ? "新版本提交成功！" : "RPK 提交成功！");
-        V2.navigate("#/console/works");
-      } else {
-        V2.toast((r.data && r.data.error) || "提交失败");
+        const ep = isUpdateOnly ? `/api/v1/rpk/${encodeURIComponent(updId)}/update` : "/api/v1/rpk/upload";
+        const r = await V2.api(ep, { method: "POST", body: fd });
+        if (r.ok) {
+          V2.toast(isUpdateOnly ? "新版本提交成功！" : "RPK 提交成功！");
+          V2.navigate("#/console/works");
+        } else {
+          V2.toast((r.data && r.data.error) || "提交失败");
+        }
+      } catch (_) {
+        V2.toast("网络上传异常或超时，请稍后重试");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
       }
     };
   }
@@ -557,43 +563,50 @@
       if (!f && !updId) { V2.toast("请选择文件"); return; }
       if (!pane.querySelector("#v2-th-agree").checked) { V2.toast("请同意分发管理办法"); return; }
       const btn = pane.querySelector("#v2-th-sub");
+      const origHtml = btn.innerHTML;
       btn.disabled = true;
-      await V2.api("/api/v1/terms/accept", { method: "POST" });
-      const fd = new FormData();
-      if (f) fd.append("file", f);
-      fd.append("termsAccepted", "1");
-      const txt = pane.querySelector("#v2-th-desc").value.trim();
-      if (updId) {
-        fd.append("changelog", txt);
-        const nm = (pane.querySelector("#v2-th-name") && pane.querySelector("#v2-th-name").value.trim()) || "";
-        if (nm) fd.append("name", nm);
-        const nd = (pane.querySelector("#v2-th-newdesc") && pane.querySelector("#v2-th-newdesc").value.trim()) || "";
-        if (nd) fd.append("desc", nd);
-      } else {
-        fd.append("desc", txt);
-        fd.append("kind", pane.querySelector("#v2-th-kind").value);
-        fd.append("name", pane.querySelector("#v2-th-name").value.trim());
-        const wa = (pane.querySelector("#v2-th-author") && pane.querySelector("#v2-th-author").value.trim()) || "";
-        if (wa) fd.append("workAuthor", wa);
-        fd.append("visibility", pane.querySelector("#v2-th-vis").value);
-        fd.append("creditPrice", String(Math.max(0, Number(pane.querySelector("#v2-th-price").value || 0))));
-        fd.append("allowWebDownload", (pane.querySelector("#v2-th-webdl") && pane.querySelector("#v2-th-webdl").checked) ? "1" : "0");
-        fd.append("isBeta", (pane.querySelector("#v2-th-beta") && pane.querySelector("#v2-th-beta").checked) ? "1" : "0");
-        const lksRaw = (pane.querySelector("#v2-th-links") && pane.querySelector("#v2-th-links").value) || "";
-        const lks = lksRaw.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 5).map((ln) => {
-          const p = ln.split("|").map((s) => s.trim());
-          return p.length >= 2 ? { label: p[0], url: p[1] } : { label: "相关链接", url: p[0] };
-        }).filter((x) => /^https?:\/\//i.test(x.url));
-        if (lks.length) fd.append("relatedLinks", JSON.stringify(lks));
-      }
-      const ep = updId ? `/api/v1/items/${encodeURIComponent(updId)}/update` : "/api/v1/upload";
-      const r = await V2.api(ep, { method: "POST", body: fd });
-      btn.disabled = false;
-      if (r.ok) {
-        V2.toast(updId ? "主题更新成功！" : "主题资源发布成功！");
-        V2.navigate("#/console/works");
-      } else {
-        V2.toast((r.data && r.data.error) || "上传校验未通过");
+      btn.innerHTML = `<span>正在上传与固件校验…</span>`;
+      try {
+        const fd = new FormData();
+        if (f) fd.append("file", f);
+        fd.append("termsAccepted", "1");
+        const txt = pane.querySelector("#v2-th-desc").value.trim();
+        if (updId) {
+          fd.append("changelog", txt);
+          const nm = (pane.querySelector("#v2-th-name") && pane.querySelector("#v2-th-name").value.trim()) || "";
+          if (nm) fd.append("name", nm);
+          const nd = (pane.querySelector("#v2-th-newdesc") && pane.querySelector("#v2-th-newdesc").value.trim()) || "";
+          if (nd) fd.append("desc", nd);
+        } else {
+          fd.append("desc", txt);
+          fd.append("kind", pane.querySelector("#v2-th-kind").value);
+          fd.append("name", pane.querySelector("#v2-th-name").value.trim());
+          const wa = (pane.querySelector("#v2-th-author") && pane.querySelector("#v2-th-author").value.trim()) || "";
+          if (wa) { fd.append("author", wa); fd.append("workAuthor", wa); }
+          fd.append("visibility", pane.querySelector("#v2-th-vis").value);
+          fd.append("creditPrice", String(Math.max(0, Number(pane.querySelector("#v2-th-price").value || 0))));
+          fd.append("allowWebDownload", (pane.querySelector("#v2-th-webdl") && pane.querySelector("#v2-th-webdl").checked) ? "1" : "0");
+          fd.append("isBeta", (pane.querySelector("#v2-th-beta") && pane.querySelector("#v2-th-beta").checked) ? "1" : "0");
+          const lksRaw = (pane.querySelector("#v2-th-links") && pane.querySelector("#v2-th-links").value) || "";
+          const lks = lksRaw.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 5).map((ln) => {
+            const p = ln.split("|").map((s) => s.trim());
+            return p.length >= 2 ? { label: p[0], url: p[1] } : { label: "相关链接", url: p[0] };
+          }).filter((x) => /^https?:\/\//i.test(x.url));
+          if (lks.length) fd.append("relatedLinks", JSON.stringify(lks));
+        }
+        const ep = updId ? `/api/v1/items/${encodeURIComponent(updId)}/update` : "/api/v1/upload";
+        const r = await V2.api(ep, { method: "POST", body: fd });
+        if (r.ok) {
+          V2.toast(updId ? "主题更新成功！" : "主题资源发布成功！");
+          V2.navigate("#/console/works");
+        } else {
+          V2.toast((r.data && r.data.error) || "上传校验未通过");
+        }
+      } catch (_) {
+        V2.toast("网络上传异常或超时，请稍后重试");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
       }
     };
   }

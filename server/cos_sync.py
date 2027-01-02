@@ -135,19 +135,34 @@ def is_cos_healthy(force: bool = False) -> bool:
     return healthy
 
 
+_COS_PROBE_INFLIGHT = False
+
+
 def is_cos_healthy_nonblocking() -> bool:
     """Fast non-blocking COS health check for hot HTTP handlers; refreshes stale probe in background."""
+    global _COS_PROBE_INFLIGHT
     if _get_storage_provider() == "s3":
         return False
     if not _cos_creds_present():
         return False
     now = time.time()
+    should_spawn = False
     with _COS_HEALTH_LOCK:
         ttl = 60.0 if _COS_HEALTH_STATE["healthy"] else 180.0
         cached_ok = bool(_COS_HEALTH_STATE["healthy"])
         stale = (_COS_HEALTH_STATE["checkedAt"] <= 0 or (now - _COS_HEALTH_STATE["checkedAt"]) >= ttl)
-    if stale:
-        threading.Thread(target=is_cos_healthy, kwargs={"force": False}, daemon=True).start()
+        if stale and not _COS_PROBE_INFLIGHT:
+            _COS_PROBE_INFLIGHT = True
+            should_spawn = True
+    if should_spawn:
+        def _bg_probe():
+            global _COS_PROBE_INFLIGHT
+            try:
+                is_cos_healthy(force=False)
+            finally:
+                with _COS_HEALTH_LOCK:
+                    _COS_PROBE_INFLIGHT = False
+        threading.Thread(target=_bg_probe, daemon=True).start()
     return cached_ok
 
 
@@ -198,7 +213,7 @@ def get_static_cdn_urls(asset_rel_path: str, shanghai_cdn_base: str = "") -> lis
 
 def get_storage_status() -> dict:
     prov = _get_storage_provider()
-    cos_ok = is_cos_healthy() if _cos_creds_present() else False
+    cos_ok = is_cos_healthy_nonblocking() if _cos_creds_present() else False
     return {
         "provider": prov,
         "cosConfigured": _cos_creds_present(),
@@ -640,8 +655,9 @@ def _upload_file_to_tencent_cos(local_path: str, cos_key: str, content_type: str
 def upload_file_to_cos(local_path: str, cos_key: str, content_type: str = "application/zip", retries: int = 2):
     prov = _get_storage_provider()
     if prov == "dual":
-        has_cos = _cos_creds_present()
         has_s3 = s3_enabled()
+        # Skip dead Tencent COS when S3 Object Storage is active to avoid 60s timeout stalls per uploaded file
+        has_cos = _cos_creds_present() and (is_cos_healthy_nonblocking() or not has_s3)
         cos_ok, cos_res = False, "COS not configured"
         s3_ok, s3_res = False, "S3 not configured"
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -665,7 +681,7 @@ def upload_file_to_cos(local_path: str, cos_key: str, content_type: str = "appli
         if not s3_ok and has_s3:
             print(f"[DUAL_WARN] S3 upload failed for {cos_key}: {s3_res}", file=sys.stderr)
         if cos_ok or s3_ok:
-            if cos_ok and is_cos_healthy():
+            if cos_ok and is_cos_healthy_nonblocking():
                 return True, cos_res
             return True, s3_res if s3_ok else cos_res
         return False, f"COS={cos_res}; S3={s3_res}"

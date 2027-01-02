@@ -186,12 +186,20 @@ def _default_state():
     }
 
 
-def load_rpk_state(storage_dir):
+_RPK_STATE_CACHE = {}  # path -> (mtime_ns, size, parsed_dict)
+
+
+def load_rpk_state(storage_dir, readonly=False):
     p = _catalog_path(storage_dir)
     with _RPK_LOCK:
         if not os.path.exists(p):
             return _default_state()
         try:
+            st_fs = os.stat(p)
+            sig = (st_fs.st_mtime_ns, st_fs.st_size)
+            cached = _RPK_STATE_CACHE.get(p)
+            if cached and cached[0] == sig:
+                return cached[1] if readonly else json.loads(json.dumps(cached[1], ensure_ascii=False))
             with open(p, "r", encoding="utf-8") as fp:
                 data = json.load(fp)
             if isinstance(data, dict):
@@ -209,7 +217,8 @@ def load_rpk_state(storage_dir):
                     st["termsAcceptance"] = {}
                 if not isinstance(st.get("settings"), dict):
                     st["settings"] = {"relaxedReviewMode": False, "updatedBy": "", "updatedAt": 0, "updatedAtText": ""}
-                return st
+                _RPK_STATE_CACHE[p] = (sig, st)
+                return st if readonly else json.loads(json.dumps(st, ensure_ascii=False))
         except Exception:
             pass
         return _default_state()
@@ -220,13 +229,15 @@ def save_rpk_state(storage_dir, state):
     with _RPK_LOCK:
         os.makedirs(os.path.dirname(p), exist_ok=True)
         tmp = f"{p}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp"
+        raw_bytes = json.dumps(state, ensure_ascii=False, indent=2).encode("utf-8", errors="replace")
         with open(tmp, "wb") as fp:
-            fp.write(json.dumps(state, ensure_ascii=False, indent=2).encode("utf-8", errors="replace"))
+            fp.write(raw_bytes)
         os.replace(tmp, p)
+        _RPK_STATE_CACHE.pop(p, None)
 
 
 def get_review_mode(storage_dir):
-    st = load_rpk_state(storage_dir)
+    st = load_rpk_state(storage_dir, readonly=True)
     cfg = dict(st.get("settings") or {})
     return {
         "relaxedReviewMode": bool(cfg.get("relaxedReviewMode")),
@@ -940,6 +951,7 @@ def process_preview_images(storage_dir, app_id, raw_images, public_base):
     os.makedirs(out_dir, exist_ok=True)
     base = str(public_base or "").rstrip("/")
     results = []
+    upload_jobs = []
 
     for idx, entry in enumerate(raw_images):
         raw_b = entry[1] if isinstance(entry, (tuple, list)) else entry
@@ -994,14 +1006,11 @@ def process_preview_images(storage_dir, app_id, raw_images, public_base):
         thumb_url = f"{base}/rpk-media/previews/{app_id}/{thumb_fn}"
 
         if cos_sync.s3_enabled():
-            # Durable cloud backup to S3 Object Storage; canonical /rpk-media/ URLs avoid S3
-            # presigned expiry and ensure 100% XTC Watch ACE Lite <image> compatibility.
-            for lp, key in (
+            upload_jobs.extend([
                 (web_lp, f"rpk_media/previews/{app_id}/{web_fn}"),
                 (watch_lp, f"rpk_media/previews/{app_id}/{watch_fn}"),
                 (thumb_lp, f"rpk_media/previews/{app_id}/{thumb_fn}"),
-            ):
-                cos_sync.upload_file_bitiful_only(lp, key, "image/jpeg")
+            ])
 
         results.append({
             "id": img_id,
@@ -1013,6 +1022,16 @@ def process_preview_images(storage_dir, app_id, raw_images, public_base):
             "watchW": w_watch,
             "watchH": h_watch,
         })
+
+    if upload_jobs:
+        from concurrent.futures import ThreadPoolExecutor as _TPE
+        with _TPE(max_workers=min(6, len(upload_jobs))) as pool:
+            futs = [pool.submit(cos_sync.upload_file_bitiful_only, lp, key, "image/jpeg") for lp, key in upload_jobs]
+            for f in futs:
+                try:
+                    f.result()
+                except Exception:
+                    pass
 
     return True, results
 

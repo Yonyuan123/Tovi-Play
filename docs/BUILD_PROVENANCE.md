@@ -17,7 +17,7 @@ Verify locally after cloning with `sha256sum tools/<filename>` (all 4 files are 
 
 ---
 
-## 2. Historical `.rpk` Release Milestones (87 Total Builds: `2026-12-10` → `2026-12-31`)
+## 2. Historical `.rpk` Release Milestones (88 Total Builds: `2026-12-10` → `2026-12-31`)
 
 Across 21 days of private pre-open-source development, **87 sequential `.rpk` builds** were produced from `v1.0.0` (`52.93 KB`) to `v5.7.9` (`419.03 KB`). Key milestones and their full SHA-256 digests:
 

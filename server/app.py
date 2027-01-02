@@ -69,25 +69,25 @@ CATALOG_PATH = os.path.join(STORAGE_DIR, "catalog.json")
 DIY_INDEX_PATH = os.path.join(STORAGE_DIR, "diy_index.json")
 DIAG_LOG_PATH = os.path.join(STORAGE_DIR, "diag.log")
 RPK_DIR = os.path.join(STORAGE_DIR, "rpk")
-STORE_VERSION = "5.7.9"
-STORE_VERSION_CODE = 579
+STORE_VERSION = "5.8.0"
+STORE_VERSION_CODE = 580
 STORE_FORCE_UPDATE = (os.environ.get("TOVI_FORCE_UPDATE", "1") == "1")
 STORE_CHANGELOG = (
-    "1. 【安全加固】全面轮换手表端离线封禁指令签名密钥（HMAC V3），进一步强化账号状态校验安全性；\n"
-    "2. 【开源透明】设置中心与关于页面新增官方 GitHub 开源仓库入口（Yonyuan123/Tovi-Play · GNU AGPL-3.0）；\n"
-    "3. 【服务端热修复】同步加固云端诊断日志鉴权与图片代理防重定向安全策略。"
+    "1. 【彻底修复卡死加载】新增本地文件读取 2.5s 与状态合并 2.2s 超时兜底，修复并发队列满载丢弃回调导致一直显示“正在加载中”的根因；\n"
+    "2. 【极速切线与防饥饿】主页列表请求优先调度且主线超时缩短至 6 秒自动切换备用线路，避免后台请求堵死首屏加载；\n"
+    "3. 【全栈稳定性大升级】服务端字体编译进程隔离（0 阻塞）+ N+1 磁盘缓存加速 + 官网零请求/上传卡死全面修复。"
 )
-RPK_COS_URL = f"{COS_PUBLIC_BASE}/rpk/tovi_play_5.7.9.rpk"
+RPK_COS_URL = f"{COS_PUBLIC_BASE}/rpk/tovi_play_5.8.0.rpk"
 
-# Targeted beta rollout (aligned with v5.7.9 stable global rollout)
-BETA_VERSION = os.environ.get("TOVI_BETA_VERSION", "5.7.9").strip()
-BETA_VERSION_CODE = int(os.environ.get("TOVI_BETA_VERSION_CODE", "579") or 579)
+# Targeted beta rollout (aligned with v5.8.0 stable global rollout)
+BETA_VERSION = os.environ.get("TOVI_BETA_VERSION", "5.8.0").strip()
+BETA_VERSION_CODE = int(os.environ.get("TOVI_BETA_VERSION_CODE", "580") or 580)
 BETA_TARGET_TOKENS = {
     watch_store.normalize_token(t)
     for t in os.environ.get("TOVI_BETA_TARGETS", "").split(",")
     if watch_store.normalize_token(t)
 }
-BETA_RPK_FILENAME = os.environ.get("TOVI_BETA_RPK_FILE", "tovi_play_5.7.9.rpk").strip()
+BETA_RPK_FILENAME = os.environ.get("TOVI_BETA_RPK_FILE", "tovi_play_5.8.0.rpk").strip()
 
 
 def _resolve_latest_rpk_path():
@@ -1062,7 +1062,7 @@ def _all_items_map():
     m = {}
     for x in load_catalog_items() + watch_store.load_community_items(STORAGE_DIR) + load_diy_index():
         m[x["id"]] = x
-    st_rpk = rpk_engine.load_rpk_state(STORAGE_DIR)
+    st_rpk = rpk_engine.load_rpk_state(STORAGE_DIR, readonly=True)
     for aid, app_obj in (st_rpk.get("apps") or {}).items():
         if app_obj.get("status", "published") == "published":
             m[aid] = app_obj
@@ -1334,7 +1334,7 @@ async def handle_meta(request):
         "version": STORE_VERSION,
         "termsVersion": rpk_engine.TERMS_VERSION,
         "rpkCategories": rpk_engine.RPK_CATEGORIES,
-        "rpkCount": len([a for a in (rpk_engine.load_rpk_state(STORAGE_DIR).get("apps") or {}).values() if a.get("status", "published") == "published"]),
+        "rpkCount": len([a for a in (rpk_engine.load_rpk_state(STORAGE_DIR, readonly=True).get("apps") or {}).values() if a.get("status", "published") == "published"]),
         "compatGuideVersion": COMPAT_GUIDE_DATA["version"],
         "publicBase": PUBLIC_BASE,
         "dlBase": DL_BASE,
@@ -2102,7 +2102,8 @@ async def handle_diy_font(request):
     out_zip = os.path.join(STORAGE_DIR, "z", "diy", f"{res_key}.zip")
     out_png = os.path.join(STORAGE_DIR, "p", "diy", f"{res_key}.png")
     try:
-        info = await asyncio.to_thread(_compile_diy_font_sync, font_bytes, raw_name, res_key, out_zip, out_png)
+        import font_worker
+        info = await font_worker.run_compile_diy_font(font_bytes, raw_name, res_key, out_zip, out_png, STORAGE_DIR)
     except Exception as e:
         return web.json_response({"ok": False, "error": f"font compile failed: {e}"}, status=400)
 
@@ -5922,7 +5923,8 @@ async def handle_upload(request):
     elif kind == "icon":
         ok, checks, info = await asyncio.to_thread(validator.validate_and_pack_icon, raw_bytes, res_key, out_zip, out_png)
     elif kind == "font":
-        ok, checks, info = await asyncio.to_thread(validator.validate_and_pack_font, raw_bytes, filename, name, res_key, out_zip, out_png, STORAGE_DIR)
+        import font_worker
+        ok, checks, info = await font_worker.run_validate_and_pack_font(raw_bytes, filename, name, res_key, out_zip, out_png, STORAGE_DIR)
     elif kind == "headframe":
         ok, checks, info = await asyncio.to_thread(validator.validate_and_pack_headframe, raw_bytes, filename, res_key, out_zip, out_png)
     elif kind == "bubble":
@@ -6365,7 +6367,8 @@ def render_html_with_cdn(html_path, request=None):
             pri, changed = _cdn_url(orig)
             if not changed:
                 return m.group(0)
-            return f'{m.group(1)}{pri}" onerror="__TOVI_CDN_FB__(this,\'{orig}\')"></script>'
+            tail_attrs = m.group(3)  # preserves defer / async / crossorigin attributes!
+            return f'{m.group(1)}{pri}" onerror="__TOVI_CDN_FB__(this,\'{orig}\')"{tail_attrs}</script>'
 
         def _rw_img(m):
             orig = m.group(2)
@@ -6376,7 +6379,7 @@ def render_html_with_cdn(html_path, request=None):
             return f'{m.group(1)}{pri}{attrs} onerror="__TOVI_CDN_FB__(this,\'{orig}\')">'
 
         html = re.sub(r'(<link\b[^>]*\bhref=")(/assets/[^"]+)("[^>]*?)(?:\s*/)?\s*>', _rw_link, html)
-        html = re.sub(r'(<script\b[^>]*\bsrc=")(/assets/[^"]+)("[^>]*></script>)', _rw_script, html)
+        html = re.sub(r'(<script\b[^>]*\bsrc=")(/assets/[^"]+)"([^>]*>)\s*</script>', _rw_script, html)
         html = re.sub(r'(<img\b[^>]*\bsrc=")(/assets/[^"]+)("[^>]*?)(?:\s*/)?\s*>', _rw_img, html)
 
     # Compact boot script (<900 bytes, pure ES5) placed AFTER </title> so <meta charset> stays within first 100 bytes!
@@ -6628,7 +6631,9 @@ async def handle_web_index(request):
 
 async def handle_web_v2(request):
     v2_idx = os.path.join(WEB_DIR, "v2", "index.html")
-    if not os.path.isfile(v2_idx):
+    if _is_legacy_browser_request(request) or not os.path.isfile(v2_idx):
+        if os.path.isfile(os.path.join(WEB_DIR, "index.html")):
+            raise web.HTTPFound("/?ui=v1")
         return web.Response(status=404, text="Tovi Play 2.0 missing")
     resp = web.Response(
         text=render_html_with_cdn(v2_idx, request=request),

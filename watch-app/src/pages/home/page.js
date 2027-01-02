@@ -2342,7 +2342,17 @@ module.exports = function (toviRequire) {
         if (self.storeMode === "rpk") {
           runLoad();
         } else {
+          var stateDone = false;
+          var stateWd = setTimeout(function () {
+            if (stateDone || mySeq !== self._reqSeq) return;
+            stateDone = true;
+            self.watchState = self.watchState || { byKey: {}, byName: {} };
+            runLoad();
+          }, 2200);
           bridge.getMergedState(function (sok, state) {
+            if (stateDone) return;
+            stateDone = true;
+            clearTimeout(stateWd);
             if (mySeq !== self._reqSeq) return;
             self.watchState = state || { byKey: {}, byName: {} };
             runLoad();

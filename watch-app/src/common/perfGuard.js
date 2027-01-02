@@ -45,17 +45,23 @@ function drainQueue() {
   }
 }
 
-function enqueueNet(runFn, priority) {
-  var job = { run: runFn, cancelled: false };
+function enqueueNet(runFn, priority, onDrop) {
+  var job = { run: runFn, cancelled: false, onDrop: (typeof onDrop === "function" ? onDrop : null) };
   if (priority) {
     _fetchQueue.unshift(job);
   } else {
     _fetchQueue.push(job);
   }
-  // Bound queue length under extreme rapid scrolling so stale requests never pile up
+  // Bound queue length under extreme rapid scrolling so stale requests never pile up;
+  // ALWAYS notify onDrop so callers never leak loading=true forever!
   while (_fetchQueue.length > 14) {
     var dropped = _fetchQueue.shift();
-    if (dropped) dropped.cancelled = true;
+    if (dropped) {
+      dropped.cancelled = true;
+      if (dropped.onDrop) {
+        try { dropped.onDrop(); } catch (e) {}
+      }
+    }
   }
   drainQueue();
   return function cancel() { job.cancelled = true; };

@@ -325,16 +325,19 @@
   }, true);
 
   // ==================== FULL v1 ↔ v2 SHARED SESSION & WATCH SYNC ====================
+  function safeLsGet(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
+  function safeLsSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+
   function loadWatchesLocal() {
     try {
-      const raw = JSON.parse(localStorage.getItem(LS_WATCHES) || "[]");
+      const raw = JSON.parse(safeLsGet(LS_WATCHES) || "[]");
       state.watches = Array.isArray(raw)
         ? raw.filter((w) => w && w.token).map((w) => Object.assign({}, w, { token: normalizeTok(w.token) }))
         : [];
     } catch (_) {
       state.watches = [];
     }
-    const savedActive = normalizeTok(localStorage.getItem(LS_ACTIVE) || "");
+    const savedActive = normalizeTok(safeLsGet(LS_ACTIVE) || "");
     if (savedActive && state.watches.some((w) => w.token === savedActive)) {
       state.activeToken = savedActive;
     } else {
@@ -446,11 +449,11 @@
 
   // ==================== TWO-WAY THEME & SEED SYNC ====================
   function applyTheme(mode, accent) {
-    const m = mode || localStorage.getItem(LS_V2_MODE) || "light";
-    const ac = accent || localStorage.getItem(LS_V2_ACCENT) || "emerald";
-    localStorage.setItem(LS_V2_MODE, m);
-    localStorage.setItem(LS_V2_ACCENT, ac);
-    localStorage.setItem("tovi_v2_theme_ts", String(Date.now()));
+    const m = mode || safeLsGet(LS_V2_MODE) || "light";
+    const ac = accent || safeLsGet(LS_V2_ACCENT) || "emerald";
+    safeLsSet(LS_V2_MODE, m);
+    safeLsSet(LS_V2_ACCENT, ac);
+    safeLsSet("tovi_v2_theme_ts", String(Date.now()));
     let dark = false;
     if (m === "system") {
       dark = Boolean(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
@@ -458,8 +461,8 @@
       dark = m === "dark";
     }
     // Sync back to v1 localStorage so Classic v1 immediately matches!
-    localStorage.setItem(LS_V1_THEME, dark ? "dark" : "light");
-    if (ACCENT_TO_SEED[ac]) localStorage.setItem(LS_V1_SEED, ACCENT_TO_SEED[ac]);
+    safeLsSet(LS_V1_THEME, dark ? "dark" : "light");
+    if (ACCENT_TO_SEED[ac]) safeLsSet(LS_V1_SEED, ACCENT_TO_SEED[ac]);
 
     const html = document.documentElement;
     html.setAttribute("data-theme", dark ? "dark" : "light");
@@ -495,8 +498,8 @@
 
   function getThemePrefs() {
     return {
-      mode: localStorage.getItem(LS_V2_MODE) || (document.documentElement.getAttribute("data-theme") || "light"),
-      accent: localStorage.getItem(LS_V2_ACCENT) || "emerald",
+      mode: safeLsGet(LS_V2_MODE) || (document.documentElement.getAttribute("data-theme") || "light"),
+      accent: safeLsGet(LS_V2_ACCENT) || "emerald",
       isDark: document.documentElement.getAttribute("data-theme") === "dark"
     };
   }
@@ -507,10 +510,12 @@
     if (ev.key === LS_WATCHES || ev.key === LS_ACTIVE) {
       loadWatchesLocal();
       refreshSession().then(() => {
-        if (window.location.hash) window.dispatchEvent(new HashChangeEvent("hashchange"));
+        if (window.location.hash) {
+          window.dispatchEvent(typeof HashChangeEvent === "function" ? new HashChangeEvent("hashchange") : new Event("hashchange"));
+        }
       });
     } else if (ev.key === LS_V1_THEME && (ev.newValue === "dark" || ev.newValue === "light")) {
-      localStorage.setItem(LS_V2_MODE, ev.newValue);
+      safeLsSet(LS_V2_MODE, ev.newValue);
       document.documentElement.setAttribute("data-theme", ev.newValue);
     }
   });

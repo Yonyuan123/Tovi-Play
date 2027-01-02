@@ -116,12 +116,21 @@ function setApiBase(url, cb) {
   setPref("tovi_api_base", clean, cb);
 }
 
-// Resilient JSON file reader: plain readText first (NovaStore spec), then file.get exact-length + 16KB chunked fallback
-function readJsonFile(uri, cb) {
+// Resilient JSON file reader with hard 2.5s timeout guard so hanging system.file calls NEVER freeze boot/catalog
+function readJsonFile(uri, origCb) {
+  var doneCalled = false;
+  var readWd = null;
+  function cb(ok, data) {
+    if (doneCalled) return;
+    doneCalled = true;
+    if (readWd) { clearTimeout(readWd); readWd = null; }
+    if (origCb) origCb(ok, data);
+  }
   if (!fileMod || !fileMod.readText) {
     cb(false, null);
     return;
   }
+  readWd = setTimeout(function () { cb(false, null); }, 2500);
   function fallbackByStat() {
     if (!fileMod.get) {
       cb(false, null);

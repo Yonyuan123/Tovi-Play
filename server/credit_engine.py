@@ -69,11 +69,19 @@ def _default_state():
     }
 
 
-def _load_state(storage_dir):
+_CREDIT_CACHE = {}  # path -> (mtime_ns, size, parsed_dict)
+
+
+def _load_state(storage_dir, readonly=False):
     p = _state_path(storage_dir)
     if not os.path.exists(p):
         return _default_state()
     try:
+        st_fs = os.stat(p)
+        sig = (st_fs.st_mtime_ns, st_fs.st_size)
+        cached = _CREDIT_CACHE.get(p)
+        if cached and cached[0] == sig:
+            return cached[1] if readonly else json.loads(json.dumps(cached[1], ensure_ascii=False))
         with open(p, "r", encoding="utf-8") as f:
             d = json.load(f)
         if not isinstance(d, dict):
@@ -85,7 +93,8 @@ def _load_state(storage_dir):
         if isinstance(d.get("stats"), dict):
             for sk, sv in base["stats"].items():
                 d["stats"].setdefault(sk, sv)
-        return d
+        _CREDIT_CACHE[p] = (sig, d)
+        return d if readonly else json.loads(json.dumps(d, ensure_ascii=False))
     except Exception:
         return _default_state()
 
@@ -98,6 +107,7 @@ def _save_state(storage_dir, state):
     with open(tmp, "wb") as f:
         f.write(json.dumps(state, ensure_ascii=False, indent=2).encode("utf-8", errors="replace"))
     os.replace(tmp, p)
+    _CREDIT_CACHE.pop(p, None)
 
 
 def _append_ledger(storage_dir, entry):
@@ -333,7 +343,7 @@ def has_unlocked_work(storage_dir, token, kind, target_id, author_token="", pric
     auth_tok = watch_store.normalize_token(author_token)
     if auth_tok and auth_tok == tok:
         return True
-    state = _load_state(storage_dir)
+    state = _load_state(storage_dir, readonly=True)
     key = f"{tok}|{str(kind)}|{str(target_id)}"
     rec = state.get("purchases", {}).get(key)
     return isinstance(rec, dict) and not rec.get("refunded")
@@ -343,7 +353,7 @@ def get_unlocked_map_for_token(storage_dir, token):
     tok = watch_store.normalize_token(token)
     if not tok:
         return set()
-    state = _load_state(storage_dir)
+    state = _load_state(storage_dir, readonly=True)
     pfx = tok + "|"
     out = set()
     for k, rec in state.get("purchases", {}).items():
