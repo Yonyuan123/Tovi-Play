@@ -3,6 +3,17 @@
 All notable changes to **Tovi Play** are documented in this file.
 本文档记录 **Tovi Play** 的全部重要版本演进与修复历史。
 
+## [5.8.4] - 2027-01-02
+
+### Fixed / 实机根因修复
+- **Eliminated Non-443 Port Rejection (`16 s st=0`) in Native Watch Downloads (`server/app.py`, `server/rpk_routes.py`) / 修复小天才 C++ 原生下载器拒连非 443 端口导致的 16 秒假死**:
+  - Live `ND02` (`firmware 3.3.4`) telemetry proved that while JS `system.fetch` supports custom HTTPS ports, XTC's native C++ `downloadThemeRes` drops non-443 ports (`0` edge hits, `st=0` after 16 s) and succeeds immediately on standard port `443` (`2 s` for `dial_601`).
+  - Routed `/z/`, `/rpk/`, and `/rpk-media/pkgs/` primary downloads back to standard port `443` Dual-Cert origin with compact port-`443` S3 Presigned V2 fallback (`TLSv1.2 RSA`), while keeping preview images (`/p/`, `/img/`) on the low-RTT edge relay.
+- **Removed Mid-Download `xtcMod.getTheme()` IPC Contention (`watch-app/src/common/xtcBridge.js`) / 彻底移除下载期高频 `getTheme()` 轮询干扰**:
+  - Removed the `v5.8.2`/`v5.8.3` 3 s `getTheme()` polling loop inside `tickRealWait()` so active `downloadThemeRes()` calls run with zero IPC contention on single-threaded RTOS `ThemeManager` while retaining honest elapsed-seconds display.
+- **Raw `downloadingResList` Schema Telemetry & Multi-Key Queue Parser (`watch-app/src/common/xtcBridge.js`) / 扩展 `downloadingResList` 原始字段抓取与多键名解析**:
+  - Added `_parseDownloadingEntry` (supporting `resKey`/`resourceId`/`sourceId`/`themeId`/`downloadId`/URL regex extraction) and `dlQueueRaw` / `rawDump` diagnostics in `boot_diag` and `cleanDownloadQueue`.
+
 ## [5.8.3] - 2027-01-02
 
 ### Fixed & Rewritten / 下载链路重构与队列清理

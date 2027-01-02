@@ -1,7 +1,7 @@
 // NovaBili 1.0.3 x Google Material Design 3 Dark Design Tokens (240x240 OLED-first)
 module.exports = {
-  APP_VERSION_NAME: "5.8.3",
-  APP_VERSION_CODE: 583,
+  APP_VERSION_NAME: "5.8.4",
+  APP_VERSION_CODE: 584,
   APP_CHANNEL_LABEL: "正式版",
   APP_BRAND_NAME: "Tovi Play",
   // Only enable marquee when visual width actually overflows the slot (CJK=1.0, ASCII=0.62)

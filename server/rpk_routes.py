@@ -74,26 +74,27 @@ def _refresh_rpk_pkg_pair(rpk_url, fallback_url="", public_base=""):
             quoted = "/".join(urllib.parse.quote(seg, safe="-_.~") for seg in key.split("/") if seg)
             fn = key[len("rpk_apps/"):].lstrip("/")
             return f"https://{cb}.cos.{cr}.myqcloud.com/{quoted}", (f"{pub_base}/rpk-media/pkgs/{fn}" if fn else fb)
-    # Serve high-speed query-free S3 public CDN when public-read rules are active;
-    # otherwise serve Low-RTT Edge Relay (api.example.com) PRIMARY + Dual-Cert Primary (play.example.com) FALLBACK.
+    # Serve high-speed query-free S3 public CDN when public-read rules are active (port 443);
+    # otherwise serve standard port-443 Dual-Cert Primary (native Method-1 installer rejects non-443 ports)
+    # + Low-RTT Edge Relay FALLBACK (Methods 2/3 already prioritize fastS3Url on port 443).
     if cos_sync.s3_enabled() and key and key.startswith("rpk_apps/"):
         fn = key[len("rpk_apps/"):].lstrip("/")
         if cos_sync.is_s3_public_ready_nonblocking():
             pub_s3 = cos_sync.s3_public_url_for_key(key)
-            return pub_s3, (f"{relay_base}/rpk-media/pkgs/{fn}" if fn else fb)
+            return pub_s3, (f"{pub_base}/rpk-media/pkgs/{fn}" if fn else fb)
         if cos_sync.s3_is_private() and fn:
             hk_u = f"{pub_base}/rpk-media/pkgs/{fn}"
-            relay_u = f"{relay_base}/rpk-media/pkgs/{fn}" if relay_base else hk_u
-            return relay_u, (hk_u if hk_u != relay_u else "")
+            relay_u = f"{relay_base}/rpk-media/pkgs/{fn}" if relay_base else ""
+            return hk_u, (relay_u if relay_u and relay_u != hk_u else "")
         sb, _, _, _, se, st, _ = cos_sync._get_s3_config()
         pub_s3 = cos_sync._s3_public_url(se, sb, key, st)
-        return pub_s3, (f"{relay_base}/rpk-media/pkgs/{fn}" if fn else fb)
+        return pub_s3, (f"{pub_base}/rpk-media/pkgs/{fn}" if fn else fb)
     if key and key.startswith("rpk_apps/"):
         fn = key[len("rpk_apps/"):].lstrip("/")
         if fn:
             hk_u = f"{pub_base}/rpk-media/pkgs/{fn}"
-            relay_u = f"{relay_base}/rpk-media/pkgs/{fn}" if relay_base else hk_u
-            return relay_u, (hk_u if hk_u != relay_u else "")
+            relay_u = f"{relay_base}/rpk-media/pkgs/{fn}" if relay_base else ""
+            return hk_u, (relay_u if relay_u and relay_u != hk_u else "")
     return (fb or s), (fb if fb and fb != s else "")
 
 
