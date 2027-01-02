@@ -1,0 +1,34 @@
+{
+  "sourceUrl": "https://play.tovistudio.top/api/v1/public-stats",
+  "snapshotDate": "2027-01-02",
+  "updatedAt": 1798879770,
+  "ecosystem": {
+    "registeredWatches": 108,
+    "internalTestWatches": 3,
+    "publishedRpkApps": 67,
+    "publishedThemes": 155,
+    "publishedDiyWorks": 117,
+    "totalPublishedWorks": 339,
+    "totalDownloads": 1558,
+    "totalLikes": 131,
+    "totalComments": 267
+  },
+  "categoryBreakdown": {
+    "font": 84,
+    "diy": 117,
+    "otherThemes": 71
+  },
+  "latestWatchClient": {
+    "versionName": "5.8.2",
+    "versionCode": 582,
+    "sizeBytes": 430803,
+    "sha256": "9720d1f5112f8eb39fea2fdefb99a982ab1d72bdf443ded5168f1bd396751d59"
+  },
+  "fieldDiagBaseline": {
+    "snapshotDate": "2026-12-31",
+    "diagDevices": 65,
+    "diagEvents": 1343,
+    "compatVotes": 267,
+    "hardwareModels": "10+"
+  }
+}

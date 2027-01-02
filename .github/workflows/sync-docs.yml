@@ -1,0 +1,34 @@
+name: Sync Live Telemetry Docs
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-docs:
+    name: Refresh Ecosystem Snapshot & Docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Fetch live /api/v1/public-stats & sync docs
+        run: |
+          python tools/sync_docs_metrics.py --write --fetch-live
+          python tools/sync_docs_metrics.py --check
+      - name: Commit & push if metrics changed
+        run: |
+          if git diff --quiet; then
+            echo "No telemetry changes detected."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/metrics_snapshot.json README.md README_CN.md docs/DEVICE_COMPATIBILITY.md
+          git commit -m "chore(docs): auto-sync live ecosystem telemetry snapshot"
+          git push origin main

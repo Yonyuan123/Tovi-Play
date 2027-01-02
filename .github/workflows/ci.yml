@@ -69,6 +69,8 @@ jobs:
               assert "牆紙" in out_hk["name"] and "軟件" in out_hk["name"]
           print("BACKEND_UNIT_TESTS_CI_OK:", sorted(codes))
           PY
+      - name: Verify cross-document version & telemetry consistency
+        run: python tools/sync_docs_metrics.py --check
       - name: Run reproducible performance benchmark
         run: python tools/bench_perf.py
       - name: Live HTTP smoke test
