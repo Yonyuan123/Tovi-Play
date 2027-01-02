@@ -17,14 +17,18 @@
 
 ### 快捷入口与可独立核验数据（零个人隐私泄露）
 - **官方网站（默认 V2 · 全服 12 语种）**：[https://play.tovistudio.top](https://play.tovistudio.top)（自动跟随浏览器系统语言切换 12 种语言，支持在设置中一键无损切回经典旧版 V1）
-- **实时生态快照（`2027-01-02`，详见 [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats)）**：**108 台注册手表**（含 3 台维护者内部 QA 测试机） · **339 个已发布作品**（67 款 RPK 应用 / 155 个主题与字体 / 117 个 DIY 表盘） · **1,553+ 次累计下载** · **267 条社区评论** · **65 台真机上报 1,343 条诊断记录覆盖 10+ 硬件机型**
+<!-- AUTO:QUICK_METRICS_CN:START -->
+- **实时生态快照（`2027-01-02`，由 GitHub Actions 自动同步自 [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats)）**：**108 台注册手表**（含 3 台维护者内部 QA 测试机） · **339 个已发布作品**（67 款 RPK 应用 / 155 个主题与字体 / 117 个 DIY 表盘） · **1,558+ 次累计下载** · **267 条社区评论** · **65 台真机上报 1,343 条诊断记录覆盖 10+ 硬件机型**
 - **真机实测与兼容报告（10+ 机型 / 267 条实测）**：[docs/DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBILITY.md)
-- **历史构建溯源与 SHA-256 清单（89 次迭代 / 立项首个文件与 `v1.0.0`–`v5.8.2` 归档）**：[docs/BUILD_PROVENANCE.md](docs/BUILD_PROVENANCE.md)
-- **核心源码直达（零依赖 CLI 与静态安全分析）**：[`tools/build_rpk.cjs`](tools/build_rpk.cjs) · [`tools/check_rpk.cjs`](tools/check_rpk.cjs) · [`tools/test_perf_guard.cjs`](tools/test_perf_guard.cjs) · [`server/rpk_engine.py`](server/rpk_engine.py) · [`server/validator.py`](server/validator.py) · [`server/sfon_compiler.py`](server/sfon_compiler.py)
+- **历史构建溯源与 SHA-256 清单（90 次迭代 / 立项首个文件与 `v1.0.0`–`v5.8.2` 归档）**：[docs/BUILD_PROVENANCE.md](docs/BUILD_PROVENANCE.md)
+- **核心源码直达（零依赖 CLI 与静态安全分析）**：[`tools/build_rpk.cjs`](tools/build_rpk.cjs) · [`tools/check_rpk.cjs`](tools/check_rpk.cjs) · [`tools/test_perf_guard.cjs`](tools/test_perf_guard.cjs) · [`tools/sync_docs_metrics.py`](tools/sync_docs_metrics.py) · [`server/rpk_engine.py`](server/rpk_engine.py) · [`server/validator.py`](server/validator.py) · [`server/sfon_compiler.py`](server/sfon_compiler.py)
 - **直接浏览真实线上社区作品**：[RPK 应用频道](https://play.tovistudio.top/#/apps) · [主题与字体频道](https://play.tovistudio.top/#/themes) · [实时热度榜](https://play.tovistudio.top/#/ranks)
 - **直接下载手表端安装包（`.rpk`）**：前往 **[GitHub Releases 下载页](https://github.com/Yonyuan123/Tovi-Play/releases)** 获取最新 `v5.8.2` 及全部 20 个里程碑版本安装包，其 `SHA-256` 与官网 `/rpk/latest.rpk` 完全一致。
+<!-- AUTO:QUICK_METRICS_CN:END -->
 
-> **开源历史说明**：本项目于 **2026 年 12 月 10 日**正式立项（`v1.0.0`），闭源迭代至 `v5.7.8`（近期 `v5.7.5`～`v5.7.9` 安装包已归档至 Releases），于 **2026 年 12 月 31 日**（`v5.7.9`）正式以 **GNU AGPL-3.0** 协议公开开源；后续所有功能开发、缺陷修复与路线图推进均在 GitHub 持续增量提交并接受 CI 自动验证。
+<!-- AUTO:HISTORY_NOTE_CN:START -->
+> **开源历史说明**：本项目于 **2026 年 12 月 10 日**正式立项（`v1.0.0`），闭源迭代至 `v5.7.8`（`v1.0.0`～`v5.8.2` 共 20 个里程碑安装包、累计 90 次构建溯源均已归档至 Releases 与 [BUILD_PROVENANCE.md](docs/BUILD_PROVENANCE.md)），于 **2026 年 12 月 31 日**（`v5.7.9`）正式以 **GNU AGPL-3.0** 协议公开开源；后续所有功能开发、缺陷修复与路线图推进均在 GitHub 持续通过独立 PR 与 CI 自动验证。
+<!-- AUTO:HISTORY_NOTE_CN:END -->
 
 ---
 

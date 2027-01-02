@@ -1,15 +1,21 @@
 # Real-Device Compatibility & Field Test Report / 真机兼容与实测报告
 
-> **Privacy Notice / 隐私声明**: All figures below are strictly aggregated from anonymized hardware diagnostics and community compatibility votes (zero user tokens, device IDs, emails, nicknames, or IP addresses).
-> 以下全部数据均来自线上严格脱敏的匿名硬件遥测与社区兼容性评分汇总，绝不含任何用户标识、设备 ID、邮箱、昵称或 IP。
+[![Registered Watches (Live)](https://img.shields.io/endpoint?url=https%3A%2F%2Fplay.tovistudio.top%2Fapi%2Fv1%2Fpublic-stats%2Fbadge%2Fwatches)](https://play.tovistudio.top/api/v1/public-stats)
+[![Total Downloads (Live)](https://img.shields.io/endpoint?url=https%3A%2F%2Fplay.tovistudio.top%2Fapi%2Fv1%2Fpublic-stats%2Fbadge%2Fdownloads)](https://play.tovistudio.top/api/v1/public-stats)
+[![Latest Release](https://img.shields.io/github/v/release/Yonyuan123/Tovi-Play?label=Release)](https://github.com/Yonyuan123/Tovi-Play/releases/latest)
+
+> **Privacy & Sync Notice / 隐私与自动同步说明**: Headline live counts above and in Section 1 are rendered in real time via Shields.io endpoints and auto-synced daily by GitHub Actions ([`sync-docs.yml`](../.github/workflows/sync-docs.yml)) from [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats). The per-model breakdown tables in Sections 2–3 represent a dated deep-diagnostic baseline (`2026-12-31`, 65 physical devices / 1,343 events, zero PII).
+> 顶部动态徽章实时读取线上 [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats)，第 1 节总数由 GitHub Actions 每日自动同步；第 2–3 节分机型深度实测表为 `2026-12-31` 脱敏诊断基线快照（零个人标识、设备 ID、邮箱、昵称或 IP）。
 
 ---
 
 ## 1. Field Telemetry Overview / 线上实测总览
 
-- **Registered Physical Watches / 已注册实体手表**：`101`（incl. **3 internal maintainer test accounts** used for multi-model QA; across 10+ RTOS hardware models / 其中包含 **3 个官方维护者真机测试账号**，覆盖 10 余款 RTOS 硬件机型）
-- **Diagnostic-Reporting Watches / 上报诊断日志真机**：`65` devices · `1,343` real-device diagnostic events（`boot_diag`: 907, `app_update_install`: 140, `dl_start`: 91, `dl_ok`: 72, `set_res`: 65, `alb_save_ok`: 11/11 = 100%）
+<!-- AUTO:COMPAT_OVERVIEW:START -->
+- **Live Registered Physical Watches / 当前线上注册实体手表（`2027-01-02` 自动同步自 [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats)）**：`108`（incl. **3 internal maintainer test accounts** used for multi-model QA; across 10+ RTOS hardware models / 其中包含 **3 个官方维护者真机测试账号**，覆盖 10+ 款 RTOS 硬件机型）
+- **Diagnostic-Reporting Watches Baseline / 真机诊断日志抽样基线（`2026-12-31` 深度统计快照）**：`65` devices · `1,343` real-device diagnostic events（`boot_diag`: 907, `app_update_install`: 140, `dl_start`: 91, `dl_ok`: 72, `set_res`: 65, `alb_save_ok`: 11/11 = 100%）
 - **Community Compatibility Reports / 社区真机兼容实测投票**：`267` structured per-model reports
+<!-- AUTO:COMPAT_OVERVIEW:END -->
 
 ---
 

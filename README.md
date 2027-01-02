@@ -19,12 +19,14 @@
 
 ### Quick Links & Independent Verification
 - **Live Storefront (Default V2 · 12 Languages)**: [https://play.tovistudio.top](https://play.tovistudio.top) *(auto-adapts to browser system language across 12 locales: EN / ZH-CN / ZH-HK / ZH-TW / JA / KO / DE / FR / ES / RU / PT / VI; classic V1 rollback available in Settings)*
-- **Live Ecosystem Snapshot (`2027-01-02`, live via [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats))**: **108 registered watch devices** *(includes 3 internal maintainer QA devices)* · **339 published works** *(67 RPK apps, 155 themes/fonts, 117 DIY watch faces)* · **1,553+ downloads** · **267 comments** · **65 physical watches (1,343 telemetry events)** across **10+ RTOS models**
+<!-- AUTO:QUICK_METRICS:START -->
+- **Live Ecosystem Snapshot (`2027-01-02`, auto-synced from [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats))**: **108 registered watch devices** *(includes 3 internal maintainer QA devices)* · **339 published works** *(67 RPK apps, 155 themes/fonts, 117 DIY watch faces)* · **1,558+ downloads** · **267 comments** · **65 physical watches (1,343 diagnostic events)** across **10+ RTOS models**
 - **Real-Device Test Matrix (10+ Models / 267 Field Reports)**: [docs/DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBILITY.md)
-- **Historical Build Provenance (89 Builds / SHA-256 & Timestamps)**: [docs/BUILD_PROVENANCE.md](docs/BUILD_PROVENANCE.md)
+- **Historical Build Provenance (90 Builds / SHA-256 & Timestamps)**: [docs/BUILD_PROVENANCE.md](docs/BUILD_PROVENANCE.md)
 - **Browse Live Community Works**: [RPK Apps](https://play.tovistudio.top/#/apps) · [Themes & Fonts](https://play.tovistudio.top/#/themes) · [Top Charts & Reviews](https://play.tovistudio.top/#/ranks)
 - **Live Zero-PII Telemetry JSON**: [`GET /api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats) *(real-time aggregate counts + anonymized watch model share; zero personal records)*
 - **Download Watch Client (`.rpk`)**: [GitHub Releases](https://github.com/Yonyuan123/Tovi-Play/releases) *(20 milestone releases `v1.0.0`–`v5.8.2`, SHA-256 matching `play.tovistudio.top/rpk/latest.rpk`)*
+<!-- AUTO:QUICK_METRICS:END -->
 - **Roadmap & Issues**: [GitHub Issues](https://github.com/Yonyuan123/Tovi-Play/issues)
 
 ---
@@ -33,12 +35,14 @@
 
 Rather than claiming static user counts without evidence—or exposing any personal user data—every public metric of Tovi Play can be independently inspected in real time:
 
+<!-- AUTO:VERIFY_TABLE:START -->
 | Verification Dimension | How to Verify Live | Privacy & Authenticity Guarantee |
 | :--- | :--- | :--- |
-| **Live Community Catalog** | Open [RPK Apps](https://play.tovistudio.top/#/apps) / [Themes](https://play.tovistudio.top/#/themes) or query [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats) | **339 published works** (67 third-party RPK apps, 84 compiled watch fonts, 117 DIY watch faces, 71 themes/dials/icons/frames), **1,553+ downloads**, real multi-version changelogs & **267 community comments** |
-| **Real-Device Field Testing** | Read [docs/DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBILITY.md) & query [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats) | Aggregated from **65 physical watches (1,343 telemetry events)** and **267 compatibility votes** across 10+ RTOS hardware models (`ND02`, `ND06A`, `I31`, `I23`, `W317`, etc.; **metric note**: 108 total registered watch devices, of which **3 are internal maintainer QA devices**) — **zero PII** |
+| **Live Community Catalog** | Open [RPK Apps](https://play.tovistudio.top/#/apps) / [Themes](https://play.tovistudio.top/#/themes) or query [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats) | **339 published works** (67 third-party RPK apps, 84 compiled watch fonts, 117 DIY watch faces, 71 themes/dials/icons/frames), **1,558+ downloads**, real multi-version changelogs & **267 community comments** |
+| **Real-Device Field Testing** | Read [docs/DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBILITY.md) & query [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats) | Aggregated from **65 physical watches (1,343 telemetry events)** and **267 compatibility votes** across 10+ RTOS hardware models (`ND02`, `ND06A`, `I31`, `I23`, `W317`, etc.; **metric note**: 108 total registered watch devices as of `2027-01-02`, of which **3 are internal maintainer QA devices**) — **zero PII** |
 | **Binary Checksum Cross-Check** | Compare `sha256` of [`play.tovistudio.top/rpk/latest.rpk`](https://play.tovistudio.top/rpk/latest.rpk) against [GitHub Release v5.8.2](https://github.com/Yonyuan123/Tovi-Play/releases/tag/v5.8.2) | Both serve the exact release binary (`9720d1f5112f8eb39fea2fdefb99a982ab1d72bdf443ded5168f1bd396751d59`) |
-| **Open CI Verification** | Inspect [GitHub Actions CI](https://github.com/Yonyuan123/Tovi-Play/actions/workflows/ci.yml) | Every push & PR runs automated Python smoke tests, RPK static OOM/firmware analyzer unit tests, `perfGuard` queue unit tests, JS syntax checks & 37-page watch RPK builds |
+| **Open CI & Doc-Sync Verification** | Inspect [GitHub Actions CI](https://github.com/Yonyuan123/Tovi-Play/actions/workflows/ci.yml) | Every push & PR runs Python smoke tests, RPK static OOM/firmware analyzer unit tests, `perfGuard` queue unit tests, JS syntax checks, 37-page watch RPK builds & cross-doc version/metric drift checks |
+<!-- AUTO:VERIFY_TABLE:END -->
 
 > **Development History Note**: Started on **December 10, 2026** (`v1.0.0`), Tovi Play was developed privately through `v5.7.8` (all 20 milestone release binaries `v1.0.0`–`v5.8.2` are archived under [Releases](https://github.com/Yonyuan123/Tovi-Play/releases)) and formally open-sourced under **GNU AGPL-3.0** at `v5.7.9` on **December 31, 2026**. Ongoing development, bug fixes, and roadmap milestones are published openly via incremental commits, Pull Requests, and CI.
 
@@ -46,7 +50,9 @@ Rather than claiming static user counts without evidence—or exposing any perso
 
 ## Why Tovi Play?
 
-Low-RAM RTOS smartwatches (`240×240` to `240×360` screens) run legacy ES5 QuickApp engines with strict memory ceilings and firmware-specific packaging rules. Tovi Play provides an end-to-end open ecosystem currently serving **108 registered watch devices** *(including 3 internal maintainer QA devices; verifiable live at [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats))* and independent watch developers:
+<!-- AUTO:WHY_SUMMARY:START -->
+Low-RAM RTOS smartwatches (`240×240` to `240×360` screens) run legacy ES5 QuickApp engines with strict memory ceilings and firmware-specific packaging rules. Tovi Play provides an end-to-end open ecosystem currently serving **108 registered watch devices** *(including 3 internal maintainer QA devices; live via [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats))* and independent watch developers:
+<!-- AUTO:WHY_SUMMARY:END -->
 
 - **Watch Client (`watch-app/`)**
   - **Strict ES5, Zero Runtime Dependencies**: 37 pages supporting `240×240`, `240×285`, `240×320`, and `240×360` screens with OOM-safe dynamic pagination.
@@ -86,6 +92,7 @@ Low-RAM RTOS smartwatches (`240×240` to `240×360` screens) run legacy ES5 Quic
 | **RPK 13-Point & VM Verifier** | [`tools/check_rpk.cjs`](tools/check_rpk.cjs) | Verifies ZIP flags, manifest schema, `META-INF/CERT` SHA-256 digests & runs a 37-page VM smoke check |
 | **Request Queue Unit Tests** | [`tools/test_perf_guard.cjs`](tools/test_perf_guard.cjs) | Automated tests for watch request queue priority protection, FIFO eviction & `onDrop` callbacks |
 | **Reproducible Benchmark** | [`tools/bench_perf.py`](tools/bench_perf.py) | Zero-network benchmark runner for SFON font compilation & SQLite WAL i18n cache throughput |
+| **Doc Metrics Sync & CI Gate** | [`tools/sync_docs_metrics.py`](tools/sync_docs_metrics.py) | Single-source-of-truth doc sync (from `manifest.json`, `BUILD_PROVENANCE.md` & live `/api/v1/public-stats`) + offline CI drift checker |
 | **RPK Static OOM/Firmware Analyzer** | [`server/rpk_engine.py`](server/rpk_engine.py) | Parses `.rpk` packages, detects oversized image RAM/progressive JPEGs/ES6/timers/undeclared APIs & generates per-tier RTOS compatibility reports |
 | **Archive Security & Format Validator** | [`server/validator.py`](server/validator.py) | Static ZIP/path-traversal/size/schema validator for uploaded watch dials, icons, fonts & themes |
 | **Watch Font Compiler & Worker** | [`server/sfon_compiler.py`](server/sfon_compiler.py) · [`server/font_worker.py`](server/font_worker.py) | Single-pass `O(N)` TTF/OTF-to-SFON subset compiler isolated in a bounded subprocess worker |
