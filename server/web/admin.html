@@ -157,6 +157,10 @@
         <span slot="icon" class="tovi-ic" data-icon="sparkles"></span>
         积分治理
       </mdui-navigation-rail-item>
+      <mdui-navigation-rail-item value="i18n">
+        <span slot="icon" class="tovi-ic" data-icon="globe"></span>
+        全服翻译
+      </mdui-navigation-rail-item>
       <mdui-navigation-rail-item value="settings">
         <span slot="icon" class="tovi-ic" data-icon="settings"></span>
         安全设置
@@ -175,6 +179,7 @@
           <mdui-chip data-go-view="users">用户社区</mdui-chip>
           <mdui-chip data-go-view="console" class="super-only hidden">超管控制台</mdui-chip>
           <mdui-chip data-go-view="credits" class="super-only hidden">积分治理</mdui-chip>
+          <mdui-chip data-go-view="i18n">全服翻译</mdui-chip>
         </div>
         <!-- View 1: Overview Dashboard -->
         <section id="adm-view-overview" class="adm-view">
@@ -969,6 +974,71 @@
             </div>
           </div>
         </section>
+
+        <!-- Full-Server Dynamic i18n Operations Center -->
+        <section id="adm-view-i18n" class="adm-view hidden">
+          <div class="adm-sec-head">
+            <div>
+              <h2>全服动态翻译运维中心（12 语种 · SQLite WAL）</h2>
+              <p>管理核心 6 语（简中 / 繁港 / 繁台 / 英 / 日 / 韩）与扩展 6 语（西 / 法 / 德 / 俄 / 泰 / 越）持久化缓存、后台低优先级预热与人工纠偏词库</p>
+            </div>
+            <div class="adm-inline-row">
+              <mdui-button id="adm-i18n-prewarm-btn" variant="filled">一键预热核心语种 (EN/JA/KO)</mdui-button>
+              <mdui-button id="adm-i18n-refresh-btn" variant="tonal">刷新状态</mdui-button>
+            </div>
+          </div>
+          <div id="adm-i18n-kpis" class="adm-kpi-grid"></div>
+          <div class="adm-card" style="margin-top:16px;">
+            <div class="adm-card-title">后台低优先级预热任务状态</div>
+            <div id="adm-i18n-prewarm-status" class="adm-hint-line" style="margin-top:6px;">加载中...</div>
+          </div>
+          <div class="adm-card" style="margin-top:16px;">
+            <div class="adm-card-title">12 语种缓存与纠偏分布</div>
+            <div id="adm-i18n-lang-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:12px;"></div>
+          </div>
+          <div class="adm-card" style="margin-top:16px;">
+            <div class="adm-card-title">人工词条纠偏覆盖（最高优先级 · 即时全服生效）</div>
+            <div class="adm-form-stack" style="margin-top:12px;">
+              <div class="adm-inline-row" style="flex-wrap:wrap;">
+                <mdui-select id="adm-i18n-ovr-lang" variant="outlined" label="目标语种" value="en" style="min-width:170px;">
+                  <mdui-menu-item value="en">English (en)</mdui-menu-item>
+                  <mdui-menu-item value="zh-HK">繁體香港 (zh-HK)</mdui-menu-item>
+                  <mdui-menu-item value="zh-TW">繁體台灣 (zh-TW)</mdui-menu-item>
+                  <mdui-menu-item value="ja">日本語 (ja)</mdui-menu-item>
+                  <mdui-menu-item value="ko">한국어 (ko)</mdui-menu-item>
+                  <mdui-menu-item value="es">Español (es)</mdui-menu-item>
+                  <mdui-menu-item value="fr">Français (fr)</mdui-menu-item>
+                  <mdui-menu-item value="de">Deutsch (de)</mdui-menu-item>
+                  <mdui-menu-item value="ru">Русский (ru)</mdui-menu-item>
+                  <mdui-menu-item value="th">ภาษาไทย (th)</mdui-menu-item>
+                  <mdui-menu-item value="vi">Tiếng Việt (vi)</mdui-menu-item>
+                </mdui-select>
+                <mdui-text-field id="adm-i18n-ovr-src" variant="outlined" label="简体中文原文 *" placeholder="输入要纠偏的精确中文文案" style="flex:1;min-width:200px;"></mdui-text-field>
+                <mdui-text-field id="adm-i18n-ovr-dst" variant="outlined" label="目标标准译文 *" placeholder="输入人工审定的译文" style="flex:1;min-width:200px;"></mdui-text-field>
+                <mdui-button id="adm-i18n-ovr-save" variant="filled">保存生效</mdui-button>
+              </div>
+              <div class="adm-inline-row" style="flex-wrap:wrap;margin-top:4px;">
+                <mdui-select id="adm-i18n-filter-lang" variant="outlined" label="按语种筛选" value="" style="min-width:150px;">
+                  <mdui-menu-item value="">全部语种</mdui-menu-item>
+                  <mdui-menu-item value="en">en</mdui-menu-item>
+                  <mdui-menu-item value="zh-HK">zh-HK</mdui-menu-item>
+                  <mdui-menu-item value="zh-TW">zh-TW</mdui-menu-item>
+                  <mdui-menu-item value="ja">ja</mdui-menu-item>
+                  <mdui-menu-item value="ko">ko</mdui-menu-item>
+                  <mdui-menu-item value="es">es</mdui-menu-item>
+                  <mdui-menu-item value="fr">fr</mdui-menu-item>
+                  <mdui-menu-item value="de">de</mdui-menu-item>
+                  <mdui-menu-item value="ru">ru</mdui-menu-item>
+                  <mdui-menu-item value="th">th</mdui-menu-item>
+                  <mdui-menu-item value="vi">vi</mdui-menu-item>
+                </mdui-select>
+                <mdui-text-field id="adm-i18n-filter-q" variant="outlined" label="搜索原文或译文" style="flex:1;min-width:180px;"></mdui-text-field>
+                <mdui-button id="adm-i18n-filter-btn" variant="tonal">查询</mdui-button>
+              </div>
+              <div id="adm-i18n-ovr-table" class="adm-list-stack" data-i18n-skip="1" style="margin-top:8px;"></div>
+            </div>
+          </div>
+        </section>
       </div>
     </mdui-layout-main>
 
@@ -1222,7 +1292,9 @@
     <mdui-button slot="action" variant="filled" id="dlg-aplr-confirm">确认裁决</mdui-button>
   </mdui-dialog>
 
-  <script src="/assets/admin.js?v=619"></script>
+  <script src="/assets/admin.js?v=630"></script>
 
+  <script src="/assets/admin_i18n.js?v=630"></script>
+  <script src="/assets/i18n.js?v=630"></script>
 </body>
 </html>

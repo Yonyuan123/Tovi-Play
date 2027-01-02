@@ -1629,6 +1629,12 @@ def register_admin_routes(app, ctx):
         if ann_kind == "update":
             ann_id = "ann_" + re.sub(r"[^a-zA-Z0-9]", "", ver.lower()) + "_" + str(int(time.time()))[-4:]
             ann = watch_store.add_announcement(_sd(), ann_id, ver, title, snippet or content[:90], content)
+            try:
+                import i18n_service as _i18n
+                for _pl in _i18n.CORE_LLM_LANGS:
+                    _i18n.enqueue_background_translate(_sd(), _pl, [title, snippet or content[:90], content[:1200]])
+            except Exception:
+                pass
             admin_store.append_audit(
                 _sd(), rec["adminId"], rec.get("displayName"), rec["role"],
                 "publish_announcement", "announcement", ann["id"],
@@ -3421,10 +3427,122 @@ def register_admin_routes(app, ctx):
         )
         return web.json_response({"ok": True, "relay": res}, headers=_admin_headers())
 
+    # ==================== Full-Server Dynamic i18n Operations ====================
+    async def handle_admin_i18n_stats(request):
+        _, _, _, err = _require_admin(request)
+        if err:
+            return err
+        import i18n_service
+        return web.json_response({"ok": True, "stats": i18n_service.get_i18n_stats(_sd())}, headers=_admin_headers())
+
+    async def handle_admin_i18n_overrides_list(request):
+        _, _, _, err = _require_admin(request)
+        if err:
+            return err
+        import i18n_service
+        lang = (request.query.get("lang") or "").strip()
+        q = (request.query.get("q") or "").strip()
+        rows = i18n_service.list_overrides(_sd(), lang=lang, q=q, limit=250)
+        return web.json_response({"ok": True, "overrides": rows, "langs": i18n_service.LANG_REGISTRY}, headers=_admin_headers())
+
+    async def handle_admin_i18n_override_upsert(request):
+        _, _, rec, err = _require_admin(request)
+        if err:
+            return err
+        import i18n_service
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response({"ok": False, "error": "invalid json"}, status=400, headers=_admin_headers())
+        ok, res = i18n_service.upsert_override(
+            _sd(), body.get("lang"), body.get("src"), body.get("dst"),
+            updated_by=rec.get("displayName") or rec.get("adminId") or "admin",
+        )
+        if not ok:
+            return web.json_response({"ok": False, "error": res}, status=400, headers=_admin_headers())
+        admin_store.append_audit(
+            _sd(), rec["adminId"], rec.get("displayName") or rec["adminId"], rec.get("role", "sub_admin"),
+            "i18n_override_upsert", "i18n", f"{res['lang']}:{res['hash']}",
+            summary=f"设置全服翻译人工纠偏 [{res['lang']}] {res['src'][:30]} -> {res['dst'][:30]}",
+            ip=_client_ip(request), severity="info",
+        )
+        return web.json_response({"ok": True, "override": res}, headers=_admin_headers())
+
+    async def handle_admin_i18n_override_delete(request):
+        _, _, rec, err = _require_admin(request)
+        if err:
+            return err
+        import i18n_service
+        lang = (request.query.get("lang") or "").strip()
+        h = (request.query.get("hash") or "").strip()
+        if not h:
+            try:
+                body = await request.json()
+                lang = lang or str(body.get("lang") or "").strip()
+                h = str(body.get("hash") or "").strip()
+            except Exception:
+                pass
+        deleted = i18n_service.delete_override(_sd(), lang, h)
+        if not deleted:
+            return web.json_response({"ok": False, "error": "未找到对应的词条覆盖记录"}, status=404, headers=_admin_headers())
+        admin_store.append_audit(
+            _sd(), rec["adminId"], rec.get("displayName") or rec["adminId"], rec.get("role", "sub_admin"),
+            "i18n_override_delete", "i18n", f"{lang}:{h}",
+            summary=f"删除全服翻译人工纠偏 [{lang}:{h}]",
+            ip=_client_ip(request), severity="info",
+        )
+        return web.json_response({"ok": True}, headers=_admin_headers())
+
+    async def handle_admin_i18n_prewarm(request):
+        _, _, rec, err = _require_admin(request)
+        if err:
+            return err
+        import i18n_service
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        targets = body.get("langs") if isinstance(body.get("langs"), list) and body.get("langs") else list(i18n_service.CORE_LLM_LANGS)
+        ok, msg = await i18n_service.prewarm_core_content(_sd(), targets=targets)
+        if not ok:
+            return web.json_response({"ok": False, "error": msg, "prewarm": i18n_service.get_i18n_stats(_sd()).get("prewarm")}, status=409, headers=_admin_headers())
+        admin_store.append_audit(
+            _sd(), rec["adminId"], rec.get("displayName") or rec["adminId"], rec.get("role", "sub_admin"),
+            "i18n_prewarm_start", "i18n", ",".join(targets),
+            summary=f"触发全服核心语种后台预热：{','.join(targets)}",
+            ip=_client_ip(request), severity="info",
+        )
+        return web.json_response({"ok": True, "message": msg, "prewarm": i18n_service.get_i18n_stats(_sd()).get("prewarm")}, headers=_admin_headers())
+
+    async def handle_admin_i18n_purge(request):
+        _, _, rec, err = await _require_super(request, signal_type="i18n_purge_probe", detail="非超级管理员尝试清理全服 AI 翻译缓存")
+        if err:
+            return err
+        import i18n_service
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        lang = str(body.get("lang") or "").strip()
+        removed = i18n_service.purge_translations(_sd(), lang=lang)
+        admin_store.append_audit(
+            _sd(), rec["adminId"], rec.get("displayName") or rec["adminId"], rec.get("role", "super_admin"),
+            "i18n_cache_purge", "i18n", lang or "all",
+            summary=f"清理全服 AI 翻译缓存（语种：{lang or '全部'}，共清除 {removed} 条，人工纠偏已保留）",
+            ip=_client_ip(request), severity="warn",
+        )
+        return web.json_response({"ok": True, "removed": removed, "message": f"已清理 {removed} 条 AI 缓存（人工纠偏词条保留不受影响）"}, headers=_admin_headers())
+
     # Overview, works, comments
     app.router.add_get("/api/admin/v1/overview", handle_admin_overview)
     app.router.add_get("/api/admin/v1/relay/status", handle_admin_relay_status)
     app.router.add_post("/api/admin/v1/relay/mode", handle_admin_relay_mode)
+    app.router.add_get("/api/admin/v1/i18n/stats", handle_admin_i18n_stats)
+    app.router.add_get("/api/admin/v1/i18n/overrides", handle_admin_i18n_overrides_list)
+    app.router.add_post("/api/admin/v1/i18n/overrides", handle_admin_i18n_override_upsert)
+    app.router.add_delete("/api/admin/v1/i18n/overrides", handle_admin_i18n_override_delete)
+    app.router.add_post("/api/admin/v1/i18n/prewarm", handle_admin_i18n_prewarm)
+    app.router.add_post("/api/admin/v1/i18n/purge", handle_admin_i18n_purge)
     app.router.add_get("/api/admin/v1/works", handle_admin_works_list)
     app.router.add_get("/api/admin/v1/works/{item_id}", handle_admin_work_detail)
     app.router.add_post("/api/admin/v1/works/{item_id}/takedown", handle_admin_work_takedown)

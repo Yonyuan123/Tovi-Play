@@ -254,10 +254,17 @@
     }
   }
 
+  window.addEventListener("tovi:langchange", () => {
+    clearAdmGetCache();
+  });
+
   async function admFetch(path, opts = {}, retryAfterQr = true) {
     const method = String((opts && opts.method) || "GET").toUpperCase();
+    const reqLang = (!opts.raw && typeof path === "string" && !path.startsWith("/api/admin/v1/i18n/") && window.ToviI18n && typeof window.ToviI18n.getRequestLang === "function")
+      ? String(window.ToviI18n.getRequestLang() || "")
+      : "";
     const isReadGet = method === "GET" && !(opts && opts.noCache) && typeof path === "string" && path.startsWith("/api/admin/v1/") && !path.includes("/auth/") && !path.includes("/download");
-    const cacheKey = isReadGet ? `${state.sid || ""}:${path}` : "";
+    const cacheKey = isReadGet ? `${state.sid || ""}:${reqLang || "zh-CN"}:${path}` : "";
 
     if (method !== "GET") {
       clearAdmGetCache();
@@ -270,6 +277,7 @@
           hit.refreshing = true;
           const bgHeaders = Object.assign({ "Content-Type": "application/json" }, (opts && opts.headers) || {});
           if (state.sid) bgHeaders["X-Admin-Session"] = state.sid;
+          if (reqLang) bgHeaders["X-Tovi-Lang"] = reqLang;
           _rawAdmFetch(path, opts, bgHeaders)
             .then((r) => r.ok ? r.json().then((d) => ({ status: r.status, ok: r.ok, data: d })) : null)
             .then((res) => { if (res && res.data && res.data.ok) _GET_CACHE.set(cacheKey, { ts: Date.now(), res, refreshing: false }); })
@@ -283,6 +291,8 @@
 
     const headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
     if (state.sid) headers["X-Admin-Session"] = state.sid;
+    if (opts.raw) headers["X-Tovi-Raw"] = "1";
+    else if (reqLang && !headers["X-Tovi-Lang"]) headers["X-Tovi-Lang"] = reqLang;
     if (opts.body instanceof FormData) delete headers["Content-Type"];
     const resp = await _rawAdmFetch(path, opts, headers);
     const ct = resp.headers.get("content-type") || "";
@@ -650,6 +660,7 @@
     else if (name === "rpk") loadRpkGovernance();
     else if (name === "toviai" && window.ToviAdminAI) window.ToviAdminAI.load();
     else if (name === "qqbot" && window.ToviAdminQQBot) window.ToviAdminQQBot.load();
+    else if (name === "i18n" && window.ToviAdminI18n) window.ToviAdminI18n.load();
     else if (name === "applications") loadApplications();
     else if (name === "governance") loadGovernance();
     else if (name === "studio") loadStudio();

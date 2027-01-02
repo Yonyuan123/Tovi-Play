@@ -233,7 +233,7 @@ def _fmt_cn_ts(ts):
 CORS_HEADERS = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Requested-With, X-Watch-Token, X-Watch-Device, X-Watch-Screen, X-Web-Session, X-Admin-Token, X-Admin-Session, X-Tovi-Client, X-Ephemeral-Auth-Code, X-Tovi-AI-Ticket",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Requested-With, X-Watch-Token, X-Watch-Device, X-Watch-Screen, X-Web-Session, X-Admin-Token, X-Admin-Session, X-Tovi-Client, X-Ephemeral-Auth-Code, X-Tovi-AI-Ticket, X-Tovi-Lang, X-Tovi-Raw",
 }
 
 
@@ -257,6 +257,50 @@ async def privacy_scrub_middleware(request, handler):
                     resp.body = new.encode("utf-8")
     except Exception:
         traceback.print_exc()
+    return resp
+
+
+_I18N_SKIP_PREFIXES = (
+    "/api/v1/i18n/",
+    "/api/admin/v1/i18n/",
+    "/api/internal/",
+    "/api/v1/ai/chat/stream",
+    "/api/diag",
+    "/api/v1/qqbot/",
+)
+
+
+@web.middleware
+async def i18n_response_middleware(request, handler):
+    resp = await handler(request)
+    try:
+        if request.method == "OPTIONS" or not request.path.startswith("/api/"):
+            return resp
+        if request.headers.get("X-Tovi-Raw") == "1":
+            return resp
+        raw_lang = request.headers.get("X-Tovi-Lang") or request.query.get("lang") or ""
+        if not raw_lang:
+            return resp
+        lang = i18n_service.normalize_lang(raw_lang)
+        if lang == "zh-CN":
+            return resp
+        for pfx in _I18N_SKIP_PREFIXES:
+            if request.path.startswith(pfx):
+                return resp
+        if not isinstance(resp, web.Response) or resp.content_type != "application/json" or not resp.body:
+            return resp
+        if len(resp.body) > 512 * 1024:
+            return resp
+        payload = json.loads(resp.body.decode("utf-8"))
+        translated, changed = await i18n_service.translate_json_payload(STORAGE_DIR, lang, payload, budget_sec=2.2)
+        if changed:
+            resp.body = json.dumps(translated, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            resp.headers["X-Tovi-Translated"] = lang
+            existing_vary = resp.headers.get("Vary", "")
+            if "X-Tovi-Lang" not in existing_vary:
+                resp.headers["Vary"] = f"{existing_vary}, X-Tovi-Lang".strip(", ")
+    except Exception:
+        pass
     return resp
 
 
@@ -6055,6 +6099,9 @@ async def handle_upload(request):
             pass
     if visibility == "public" and owner_token and not want_beta:
         _fanout_new_work_to_followers(owner_token, item)
+    if visibility == "public":
+        for _pl in i18n_service.CORE_LLM_LANGS:
+            i18n_service.enqueue_background_translate(STORAGE_DIR, _pl, [item.get("name"), item.get("desc")])
 
     async def _bg_theme_ai_assist(it_snap):
         try:
@@ -7428,7 +7475,7 @@ async def suspension_enforcement_middleware(request, handler):
 def create_app():
     app = web.Application(
         client_max_size=60 * 1024 * 1024,
-        middlewares=[cors_middleware, suspension_enforcement_middleware, privacy_scrub_middleware],
+        middlewares=[cors_middleware, suspension_enforcement_middleware, privacy_scrub_middleware, i18n_response_middleware],
     )
     app.router.add_get("/", handle_web_index)
     app.router.add_get("/diy", handle_web_index)
@@ -7696,6 +7743,8 @@ def create_app():
     })
 
     app.router.add_get("/api/v1/creator/analytics", handle_creator_analytics)
+    app.router.add_get("/api/v1/i18n/langs", handle_i18n_langs)
+    app.router.add_get("/api/v1/i18n/ui-pack", handle_i18n_ui_pack)
     app.router.add_post("/api/v1/i18n/translate-batch", handle_i18n_translate_batch)
     app.router.add_get("/api/v1/partner/novastore", handle_partner_novastore_meta)
     app.router.add_get("/dl/partner/NovaStore_1.0.9.rpk", handle_partner_novastore_dl)
@@ -7994,12 +8043,32 @@ async def handle_creator_analytics(request):
     return web.json_response({"ok": True, **analytics})
 
 
+async def handle_i18n_langs(request):
+    return web.json_response({
+        "ok": True,
+        "defaultLang": "zh-CN",
+        "langs": i18n_service.LANG_REGISTRY,
+    }, headers={"Cache-Control": "public, max-age=3600"})
+
+
+async def handle_i18n_ui_pack(request):
+    lang = i18n_service.normalize_lang(request.query.get("lang") or request.headers.get("X-Tovi-Lang") or "zh-CN")
+    pack = i18n_service.get_ui_pack(STORAGE_DIR, lang)
+    inm = (request.headers.get("If-None-Match") or "").strip().strip('"')
+    if inm and inm == pack.get("etag"):
+        return web.Response(status=304, headers={"ETag": f'"{pack["etag"]}"', "Cache-Control": "public, max-age=300"})
+    return web.json_response(
+        {"ok": True, **pack},
+        headers={"ETag": f'"{pack["etag"]}"', "Cache-Control": "public, max-age=300"},
+    )
+
+
 async def handle_i18n_translate_batch(request):
     try:
         body = await _read_json_body(request)
     except Exception:
         return web.json_response({"ok": False, "error": "invalid json"}, status=400)
-    lang = str(body.get("lang") or "zh-CN").strip()
+    lang = i18n_service.normalize_lang(body.get("lang") or "zh-CN")
     texts = body.get("texts")
     if not isinstance(texts, list):
         return web.json_response({"ok": False, "error": "texts must be a list"}, status=400)

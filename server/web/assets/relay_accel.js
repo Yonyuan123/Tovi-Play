@@ -175,6 +175,32 @@
     });
   }
 
+  function activeReqLang() {
+    try {
+      if (w.ToviI18n && typeof w.ToviI18n.getRequestLang === "function") {
+        return String(w.ToviI18n.getRequestLang() || "");
+      }
+    } catch (_) {}
+    return "";
+  }
+  function withLangHeader(init, urlStr) {
+    var lg = activeReqLang();
+    if (!lg || (urlStr && urlStr.indexOf("/api/v1/i18n/") === 0)) return init;
+    var merged = Object.assign({}, init || {});
+    var h = {};
+    if (merged.headers) {
+      if (typeof Headers !== "undefined" && merged.headers instanceof Headers) {
+        merged.headers.forEach(function (v, k) { h[k] = v; });
+      } else {
+        Object.assign(h, merged.headers);
+      }
+    }
+    if (!h["X-Tovi-Lang"] && !h["x-tovi-lang"]) h["X-Tovi-Lang"] = lg;
+    merged.headers = h;
+    return merged;
+  }
+  w.addEventListener("tovi:langchange", function () { swrClear(); });
+
   w.fetch = function (input, init) {
     var urlStr = "";
     if (typeof input === "string") urlStr = input;
@@ -191,33 +217,34 @@
       return nativeFetch(input, init);
     }
 
-    var method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
+    var effInit = withLangHeader(init, urlStr);
+    var method = String((effInit && effInit.method) || (input && input.method) || "GET").toUpperCase();
     if (method !== "GET" && method !== "HEAD") {
       swrClear();
-      return doNetworkFetch(urlStr, init);
+      return doNetworkFetch(urlStr, effInit);
     }
 
-    // Check SWR cache for safe public GETs
+    // Check SWR cache for safe public GETs (isolated per active language!)
     if (SWR_RE.test(urlStr)) {
-      var hit = swrGet(urlStr);
+      var swrTag = (activeReqLang() || "zh-CN") + "|" + urlStr;
+      var hit = swrGet(swrTag);
       if (hit) {
         if (!hit.fresh) {
-          // Background silent refresh
-          doNetworkFetch(urlStr, init).then(function (r) {
-            if (r && r.ok) return r.text().then(function (txt) { swrSet(urlStr, txt); });
+          doNetworkFetch(urlStr, effInit).then(function (r) {
+            if (r && r.ok) return r.text().then(function (txt) { swrSet(swrTag, txt); });
           }).catch(function () {});
         }
         return Promise.resolve(makeJsonResp(hit.body));
       }
-      return doNetworkFetch(urlStr, init).then(function (resp) {
+      return doNetworkFetch(urlStr, effInit).then(function (resp) {
         if (resp && resp.ok && typeof resp.clone === "function") {
-          resp.clone().text().then(function (txt) { swrSet(urlStr, txt); }).catch(function () {});
+          resp.clone().text().then(function (txt) { swrSet(swrTag, txt); }).catch(function () {});
         }
         return resp;
       });
     }
 
-    return doNetworkFetch(urlStr, init);
+    return doNetworkFetch(urlStr, effInit);
   };
 
   // Warm relay TLS connection silently in background right after script parse

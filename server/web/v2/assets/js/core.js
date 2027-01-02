@@ -420,6 +420,10 @@
       const aw = getActiveWatch();
       if (aw && aw.sessionToken) h["X-Web-Session"] = aw.sessionToken;
     }
+    if (window.ToviI18n && typeof window.ToviI18n.getRequestLang === "function") {
+      const rl = window.ToviI18n.getRequestLang();
+      if (rl && !h["X-Tovi-Lang"]) h["X-Tovi-Lang"] = rl;
+    }
     return h;
   }
 
@@ -517,6 +521,13 @@
     } else if (ev.key === LS_V1_THEME && (ev.newValue === "dark" || ev.newValue === "light")) {
       safeLsSet(LS_V2_MODE, ev.newValue);
       document.documentElement.setAttribute("data-theme", ev.newValue);
+    }
+  });
+
+  // Reload active V2 view on language switch so backend X-Tovi-Lang middleware refreshes dynamic JSON content
+  window.addEventListener("tovi:langchange", () => {
+    if (window.__TOVI_V2_BOOTED__ && window.location.hash) {
+      window.dispatchEvent(typeof HashChangeEvent === "function" ? new HashChangeEvent("hashchange") : new Event("hashchange"));
     }
   });
 

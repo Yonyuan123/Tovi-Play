@@ -483,6 +483,10 @@
     if (aw && aw.sessionToken && !headers["X-Web-Session"]) {
       headers["X-Web-Session"] = aw.sessionToken;
     }
+    if (window.ToviI18n && typeof window.ToviI18n.getRequestLang === "function") {
+      const rl = window.ToviI18n.getRequestLang();
+      if (rl && !headers["X-Tovi-Lang"]) headers["X-Tovi-Lang"] = rl;
+    }
     let res;
     try {
       res = await fetch(url, Object.assign({}, opts, { headers }));
@@ -4271,6 +4275,10 @@ ${reason}
       if (state.activeToken) xhr.setRequestHeader("X-Watch-Token", state.activeToken);
       const awUp = getActiveWatch();
       if (awUp && awUp.sessionToken) xhr.setRequestHeader("X-Web-Session", awUp.sessionToken);
+      if (window.ToviI18n && typeof window.ToviI18n.getRequestLang === "function") {
+        const rlUp = window.ToviI18n.getRequestLang();
+        if (rlUp) xhr.setRequestHeader("X-Tovi-Lang", rlUp);
+      }
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable) {
           prog.value = Math.min(82, Math.round(e.loaded / e.total * 80));
