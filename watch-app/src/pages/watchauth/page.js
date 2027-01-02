@@ -145,13 +145,26 @@ module.exports = function (toviRequire) {
         this.maskedIp = String(rp.maskedIp || "未知网络");
         this.createdAtText = String(rp.createdAtText || "");
         this.remainingSec = Number(rp.remainingSec || 90);
+        this._expAt = Date.now() + this.remainingSec * 1000;
+        this._startCountdown();
+      },
+      onShow: function () {
+        this._startCountdown();
+      },
+      onHide: function () {
+        if (this._cdTimer) {
+          clearInterval(this._cdTimer);
+          this._cdTimer = null;
+        }
+      },
+      _startCountdown: function () {
         var self = this;
         if (self._cdTimer) clearInterval(self._cdTimer);
+        if (!self._expAt) return;
         self._cdTimer = setInterval(function () {
-          if (self.remainingSec > 3) {
-            self.remainingSec -= 3;
-          } else {
-            self.remainingSec = 0;
+          var left = Math.max(0, Math.ceil((self._expAt - Date.now()) / 1000));
+          self.remainingSec = left;
+          if (left <= 0) {
             clearInterval(self._cdTimer);
             self._cdTimer = null;
             try {

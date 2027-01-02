@@ -1,12 +1,17 @@
 // NovaBili 1.0.3 x Google Material Design 3 Dark Design Tokens (240x240 OLED-first)
 module.exports = {
-  APP_VERSION_NAME: "5.8.4",
-  APP_VERSION_CODE: 584,
+  APP_VERSION_NAME: "5.8.5",
+  APP_VERSION_CODE: 585,
   APP_CHANNEL_LABEL: "正式版",
   APP_BRAND_NAME: "Tovi Play",
   // Only enable marquee when visual width actually overflows the slot (CJK=1.0, ASCII=0.62)
+  // Automatically pauses continuous marquee scrolling when watch enters <=20% low-power mode
   shouldUseMarquee: function (raw, maxLen, isMarquee) {
     if (!isMarquee) return false;
+    try {
+      var g = typeof globalThis !== "undefined" ? globalThis : (typeof global !== "undefined" ? global : null);
+      if (g && g.__toviLowPower) return false;
+    } catch (eLp) {}
     var s = String(raw || "").replace(/\s+/g, " ");
     if (!s) return false;
     var lim = Math.max(3, Number(maxLen || 8)) * 0.80;

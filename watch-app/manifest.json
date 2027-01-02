@@ -1,8 +1,8 @@
 {
   "package": "com.tovi.themestore",
   "name": "Tovi Play",
-  "versionName": "5.8.4",
-  "versionCode": 584,
+  "versionName": "5.8.5",
+  "versionCode": 585,
   "minPlatformVersion": 1050,
   "icon": "/common/img/icon.png",
   "smallIcon": "/common/img/small_icon.png",

@@ -142,33 +142,46 @@ module.exports = function (toviRequire) {
         this.loadingImgs = (def && def.loadingImgs) ? def.loadingImgs : [];
         this.load();
       },
+      onHide: function () {
+        this._clearDevTimers();
+      },
+      onDestroy: function () {
+        this._destroyed = true;
+        this._clearDevTimers();
+      },
+      _clearDevTimers: function () {
+        if (this._syncTimer) { clearTimeout(this._syncTimer); this._syncTimer = null; }
+        if (this._flushTimer) { clearTimeout(this._flushTimer); this._flushTimer = null; }
+      },
       load: function () {
         var self = this;
+        self._clearDevTimers();
         var list = [];
         var snap = { appVersion: TS.APP_VERSION_NAME };
-        var timer = null;
         self.loading = true;
         self.rows = [];
 
-        var flushTimer = null;
         function flushRows() {
-          flushTimer = null;
+          self._flushTimer = null;
+          if (self._destroyed) return;
           self.rows = list.slice();
           self.loading = false;
         }
         function pushRow(k, v) {
           if (v === undefined || v === null || String(v) === "") return;
           list.push({ k: String(k), v: String(v) });
-          if (!flushTimer) {
-            flushTimer = setTimeout(flushRows, 60);
+          if (!self._flushTimer) {
+            self._flushTimer = setTimeout(flushRows, 60);
           }
         }
 
         function scheduleSync() {
-          if (timer) clearTimeout(timer);
-          timer = setTimeout(function () {
+          if (self._syncTimer) clearTimeout(self._syncTimer);
+          self._syncTimer = setTimeout(function () {
+            self._syncTimer = null;
+            if (self._destroyed) return;
             api.reportDeviceSnapshot(snap, function (ok) {
-              if (ok) {
+              if (ok && !self._destroyed) {
                 self.syncTip = "已同步硬件快照至云端(网页端可见)";
                 self.syncRows = [1];
               }
@@ -296,7 +309,6 @@ module.exports = function (toviRequire) {
         }
 
         pushRow("Tovi Play 版本", "v" + TS.APP_VERSION_NAME + " (" + TS.APP_CHANNEL_LABEL + ")");
-        self.loading = false;
       }
     }
   };

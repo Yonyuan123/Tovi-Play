@@ -22,6 +22,7 @@ var miniUnzip = toviRequire("miniUnzip");
 var PKG_JSON_URI = "D:/quickapp/system/package.json";
 var PROTECTED_PKGS = {
   "com.tovi.themestore": 1,
+  "com.tovi.chat": 1,
   "com.xtc.themestore": 1,
   "com.xtc.watch": 1,
   "com.xtc.launcher": 1,
@@ -434,33 +435,52 @@ function installMethod2(appObj, onLog, cb) {
     var urlStr = urls2[uIdx];
     var localUri = "internal://cache/tovi_rpk_" + Date.now() + ".rpk";
     onLog(uIdx === 0 ? (rawFast2 ? "正在经华东极速CDN下载到本地缓存..." : "正在下载安装包到本地缓存...") : ("切换备用线路(" + (uIdx + 1) + "/" + urls2.length + ")下载缓存..."));
-    reqMod.download({
-      url: urlStr,
-      filename: localUri,
-      success: function (dres) {
-        var tok = dres && dres.token;
-        if (!tok || !reqMod.onDownloadComplete) {
-          invokePkg(localUri, !!(appObj && appObj.isUpdate));
-          return;
-        }
-        reqMod.onDownloadComplete({
-          token: tok,
-          success: function (cres) {
-            var finalUri = (cres && cres.uri) || localUri;
-            onLog("本地缓存下载完成，正在调起系统安装器...");
-            invokePkg(finalUri, !!(appObj && appObj.isUpdate));
-          },
-          fail: function (err, code) {
+    try {
+      reqMod.download({
+        url: urlStr,
+        filename: localUri,
+        success: function (dres) {
+          var tok = dres && dres.token;
+          if (!tok || !reqMod.onDownloadComplete) {
             if (uIdx + 1 < urls2.length) { dlAndInstall(uIdx + 1); return; }
-            cb(false, "下载失败(" + String(code || err || "") + ")");
+            cb(false, "系统下载器未返回任务句柄，请切换方式3直装");
+            return;
           }
-        });
-      },
-      fail: function (err, code) {
-        if (uIdx + 1 < urls2.length) { dlAndInstall(uIdx + 1); return; }
-        cb(false, "下载启动失败(" + String(code || err || "") + ")");
-      }
-    });
+          var m2Done = false;
+          var m2Wd = setTimeout(function () {
+            if (m2Done) return;
+            m2Done = true;
+            if (uIdx + 1 < urls2.length) { dlAndInstall(uIdx + 1); return; }
+            cb(false, "缓存下载超时(60s)，请切换方式3重试");
+          }, 60000);
+          reqMod.onDownloadComplete({
+            token: tok,
+            success: function (cres) {
+              if (m2Done) return;
+              m2Done = true;
+              clearTimeout(m2Wd);
+              var finalUri = (cres && cres.uri) || localUri;
+              onLog("本地缓存下载完成，正在调起系统安装器...");
+              invokePkg(finalUri, !!(appObj && appObj.isUpdate));
+            },
+            fail: function (err, code) {
+              if (m2Done) return;
+              m2Done = true;
+              clearTimeout(m2Wd);
+              if (uIdx + 1 < urls2.length) { dlAndInstall(uIdx + 1); return; }
+              cb(false, "下载失败(" + String(code || err || "") + ")");
+            }
+          });
+        },
+        fail: function (err, code) {
+          if (uIdx + 1 < urls2.length) { dlAndInstall(uIdx + 1); return; }
+          cb(false, "下载启动失败(" + String(code || err || "") + ")");
+        }
+      });
+    } catch (eDl2) {
+      if (uIdx + 1 < urls2.length) { dlAndInstall(uIdx + 1); return; }
+      cb(false, "下载异常(" + String(eDl2 || "") + ")");
+    }
   }
 
   function invokePkg(uri, useUpdate) {
@@ -533,13 +553,21 @@ function installMethod3(appObj, prefs, onLog, cb) {
   cb = function (ok, msg, needReboot) {
     if (settledM3) return;
     settledM3 = true;
-    if (antiCrash && xtcMod && xtcMod.setAliveWhenScreenOff) {
-      try { xtcMod.setAliveWhenScreenOff({ isAlive: false, success: function () {}, fail: function () {} }); } catch (eRel) {}
+    if (antiCrash) {
+      try {
+        var pgRel = toviRequire("perfGuard");
+        if (pgRel && pgRel.releaseWakeLock) pgRel.releaseWakeLock("rpkInst3");
+        else if (xtcMod && xtcMod.setAliveWhenScreenOff) xtcMod.setAliveWhenScreenOff({ aliveWhenScreenOff: false, isAlive: false, success: function () {}, fail: function () {} });
+      } catch (eRel) {}
     }
     if (origCb) origCb(ok, msg, needReboot);
   };
-  if (antiCrash && xtcMod && xtcMod.setAliveWhenScreenOff) {
-    try { xtcMod.setAliveWhenScreenOff({ isAlive: true, success: function () {}, fail: function () {} }); } catch (e0) {}
+  if (antiCrash) {
+    try {
+      var pgAcq = toviRequire("perfGuard");
+      if (pgAcq && pgAcq.acquireWakeLock) pgAcq.acquireWakeLock("rpkInst3", 150000);
+      else if (xtcMod && xtcMod.setAliveWhenScreenOff) xtcMod.setAliveWhenScreenOff({ aliveWhenScreenOff: true, isAlive: true, success: function () {}, fail: function () {} });
+    } catch (e0) {}
   }
 
   function startJsFallback(reason) {
@@ -824,8 +852,7 @@ function installMethod4(appObj, prefs, onLog, cb) {
               var bytes = null;
               try { bytes = fres.data instanceof Uint8Array ? fres.data : new Uint8Array(fres.data); } catch (e) { bytes = null; }
               if (fcode < 200 || fcode >= 300 || !bytes) {
-                fails += 1;
-                setTimeout(function () { pullNext(idx + 1); }, interval);
+                cb(false, "云端分片拉取失败(" + rel + ", HTTP " + fcode + ")");
                 return;
               }
               ensureDir(dest, function () {
@@ -833,13 +860,12 @@ function installMethod4(appObj, prefs, onLog, cb) {
                   uri: dest,
                   buffer: bytes,
                   success: function () { setTimeout(function () { pullNext(idx + 1); }, interval); },
-                  fail: function () { fails += 1; setTimeout(function () { pullNext(idx + 1); }, interval); }
+                  fail: function () { cb(false, "分片写入手表失败(" + rel + ")"); }
                 });
               });
             },
             fail: function () {
-              fails += 1;
-              setTimeout(function () { pullNext(idx + 1); }, interval);
+              cb(false, "分片网络异常(" + rel + ")");
             }
           });
         });

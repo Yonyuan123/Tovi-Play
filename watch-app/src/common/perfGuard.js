@@ -14,6 +14,119 @@ var _fetchQueue = [];
 var _pageTimers = {};
 var _pageSeq = 0;
 
+// Official-XTC-aligned Battery-Aware Power & Ref-Counted Wake-Lock Manager (v5.8.5)
+var _batMod = null;
+var _xtcModPg = null;
+try {
+  var _bm = $app_require$("@app-module/system.battery");
+  _batMod = _bm && _bm.default ? _bm.default : _bm;
+} catch (eBm) {}
+try {
+  var _xm = $app_require$("@app-module/system.xtc");
+  _xtcModPg = _xm && _xm.default ? _xm.default : _xm;
+} catch (eXm) {}
+
+var _batteryLevel = 1.0;
+var _batteryCharging = false;
+var _lowPowerMode = false;
+var _lastBatteryPollTs = 0;
+var _wakeLocks = {};
+var _wakeLockCount = 0;
+var _wakeWatchdog = null;
+
+function _applyNativeWakeLock(on) {
+  if (!_xtcModPg || !_xtcModPg.setAliveWhenScreenOff) return;
+  var flag = !!on;
+  try {
+    // Official com.xtc.soundrecorder uses { aliveWhenScreenOff: bool }; send both for cross-firmware safety
+    _xtcModPg.setAliveWhenScreenOff({
+      aliveWhenScreenOff: flag,
+      isAlive: flag,
+      success: function () {},
+      fail: function () {}
+    });
+  } catch (eW) {}
+}
+
+function acquireWakeLock(tag, maxMs) {
+  var k = String(tag || "default");
+  if (!_wakeLocks[k]) {
+    _wakeLocks[k] = Date.now();
+    _wakeLockCount += 1;
+    if (_wakeLockCount === 1) _applyNativeWakeLock(true);
+  } else {
+    _wakeLocks[k] = Date.now();
+  }
+  if (_wakeWatchdog) clearTimeout(_wakeWatchdog);
+  var lim = Math.min(180000, Math.max(15000, Number(maxMs || 150000)));
+  _wakeWatchdog = setTimeout(function () {
+    releaseAllWakeLocks();
+  }, lim);
+}
+
+function releaseWakeLock(tag) {
+  var k = String(tag || "default");
+  if (_wakeLocks[k]) {
+    delete _wakeLocks[k];
+    _wakeLockCount = Math.max(0, _wakeLockCount - 1);
+  }
+  if (_wakeLockCount <= 0) {
+    _wakeLockCount = 0;
+    if (_wakeWatchdog) { clearTimeout(_wakeWatchdog); _wakeWatchdog = null; }
+    _applyNativeWakeLock(false);
+  }
+}
+
+function releaseAllWakeLocks() {
+  _wakeLocks = {};
+  _wakeLockCount = 0;
+  if (_wakeWatchdog) { clearTimeout(_wakeWatchdog); _wakeWatchdog = null; }
+  _applyNativeWakeLock(false);
+}
+
+function refreshBatteryStatus(force, cb) {
+  var nowTs = Date.now();
+  if (!force && _lastBatteryPollTs > 0 && (nowTs - _lastBatteryPollTs) < 120000) {
+    if (cb) cb(_lowPowerMode, _batteryLevel, _batteryCharging);
+    return;
+  }
+  _lastBatteryPollTs = nowTs;
+  if (!_batMod || !_batMod.getStatus) {
+    if (cb) cb(_lowPowerMode, _batteryLevel, _batteryCharging);
+    return;
+  }
+  try {
+    _batMod.getStatus({
+      success: function (res) {
+        if (res) {
+          var lv = Number(res.level);
+          if (!isNaN(lv)) _batteryLevel = lv > 1 ? (lv / 100) : lv;
+          _batteryCharging = !!res.charging;
+          _lowPowerMode = (!_batteryCharging && _batteryLevel > 0 && _batteryLevel <= 0.20);
+          try {
+            var g = typeof globalThis !== "undefined" ? globalThis : (typeof global !== "undefined" ? global : null);
+            if (g) g.__toviLowPower = _lowPowerMode;
+          } catch (eG) {}
+        }
+        if (cb) cb(_lowPowerMode, _batteryLevel, _batteryCharging);
+      },
+      fail: function () {
+        if (cb) cb(_lowPowerMode, _batteryLevel, _batteryCharging);
+      }
+    });
+  } catch (eB) {
+    if (cb) cb(_lowPowerMode, _batteryLevel, _batteryCharging);
+  }
+}
+
+function isLowPower() {
+  return !!_lowPowerMode;
+}
+
+function getBatteryLevel() {
+  return _batteryLevel;
+}
+
 function maxConcurrency() {
   if (_pressureLevel >= 2) return 1;
   if (_antiCrashOn || _pressureLevel >= 1) return 2;
@@ -181,6 +294,7 @@ function trimMemory(cacheMod) {
 }
 
 function getStatusLabel() {
+  if (_lowPowerMode) return "低电量省电中(" + Math.round(_batteryLevel * 100) + "%)";
   if (_pressureLevel >= 2) return "高负载减压中";
   if (_pressureLevel === 1) return "均衡减压保护";
   return "流畅低负载";
@@ -200,5 +314,11 @@ module.exports = {
   enterPage: enterPage,
   trimMemory: trimMemory,
   getStatusLabel: getStatusLabel,
-  getQueueLength: getQueueLength
+  getQueueLength: getQueueLength,
+  refreshBatteryStatus: refreshBatteryStatus,
+  isLowPower: isLowPower,
+  getBatteryLevel: getBatteryLevel,
+  acquireWakeLock: acquireWakeLock,
+  releaseWakeLock: releaseWakeLock,
+  releaseAllWakeLocks: releaseAllWakeLocks
 };

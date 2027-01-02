@@ -1019,8 +1019,15 @@ module.exports = function (toviRequire) {
         this._reloadPrefs();
       },
       onShow: function () {
-        if (bridge.startWatchLoginPoller) bridge.startWatchLoginPoller(4500);
+        if (perf && perf.refreshBatteryStatus) perf.refreshBatteryStatus(false);
+        if (bridge.startWatchLoginPoller) bridge.startWatchLoginPoller("passive");
         this._reloadPrefs();
+      },
+      onHide: function () {
+        if (bridge.stopWatchLoginPoller) bridge.stopWatchLoginPoller();
+      },
+      onDestroy: function () {
+        if (bridge.stopWatchLoginPoller) bridge.stopWatchLoginPoller();
       },
       _reloadPrefs: function () {
         var self = this;

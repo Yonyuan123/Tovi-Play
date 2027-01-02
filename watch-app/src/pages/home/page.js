@@ -1689,7 +1689,8 @@ module.exports = function (toviRequire) {
             bridge.navPush("tutorial");
           }
         });
-        bridge.startWatchLoginPoller(4500);
+        if (perf && perf.refreshBatteryStatus) perf.refreshBatteryStatus(false);
+        bridge.startWatchLoginPoller("passive");
         if (self._initStarted) {
           self._initStarted = false;
           return;
@@ -1810,6 +1811,9 @@ module.exports = function (toviRequire) {
       },
       fetchUnread: function () {
         var self = this;
+        var nowTs = Date.now();
+        if (self._lastUnreadAt && (nowTs - self._lastUnreadAt) < 20000) return;
+        self._lastUnreadAt = nowTs;
         api.getNotifications(5, function (ok, res) {
           if (ok && res) {
             self.unreadCount = Number(res.unreadCount || 0);

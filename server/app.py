@@ -69,25 +69,25 @@ CATALOG_PATH = os.path.join(STORAGE_DIR, "catalog.json")
 DIY_INDEX_PATH = os.path.join(STORAGE_DIR, "diy_index.json")
 DIAG_LOG_PATH = os.path.join(STORAGE_DIR, "diag.log")
 RPK_DIR = os.path.join(STORAGE_DIR, "rpk")
-STORE_VERSION = "5.8.4"
-STORE_VERSION_CODE = 584
+STORE_VERSION = "5.8.5"
+STORE_VERSION_CODE = 585
 STORE_FORCE_UPDATE = (os.environ.get("TOVI_FORCE_UPDATE", "1") == "1")
 STORE_CHANGELOG = (
-    "1. 【彻底修复手表下载卡死与 16 秒假死】实机日志定位到小天才 C++ 底层 downloadThemeRes 拒连非 443 端口（导致每次先白等 16 秒报 st=0），全面回归标准 443 端口直连 + 签名高速备源；\n"
-    "2. 【移除下载期高频 getTheme 轮询干扰】恢复旧版下载期间零系统 IPC 干扰的纯净等待机制，避免单线程 RTOS ThemeManager 抢锁卡死，保留真实计时显示；\n"
-    "3. 【升级下载队列诊断与清理】完整抓取系统 downloadingResList 原始字段并扩展多键名解析，彻底定位并清理顽固积压队列。"
+    "1. 【标准 443 端口高速 S3 签名下载链路 4x-15x 提速】主题/字体/表盘主源升级为标准 443 端口 S3 签名高速源（TLS 1.2 RSA，16KB 手表窗口实测 442KB/s），并内置旧固件自动降级记忆零损耗切回直连；\n"
+    "2. 【对照官方 XTC 包深度省电优化】彻底根治设置/我的/绑定页 4.5 秒后台轮询泄漏，升级为分级退避轮询 + 官方同款引用计数唤醒锁（下载期不再常亮唤醒）+ 20% 低电量自适应省电 + 离线快速熔断；\n"
+    "3. 【修复 7 项核心 Bug + 预留 Tovi Chat（掌上QQRT）生态接口】修复详情页重复 onDestroy 导致永久限流、下载取消竞态、文件引擎唤醒锁泄漏、安装方式 2/4 异常、API 误重试及 ZIP 解压边界问题，并新增 Tovi Chat 一键免密 SSO 票据接口。"
 )
-RPK_COS_URL = f"{COS_PUBLIC_BASE}/rpk/tovi_play_5.8.4.rpk"
+RPK_COS_URL = f"{COS_PUBLIC_BASE}/rpk/tovi_play_5.8.5.rpk"
 
-# Targeted beta rollout (aligned with v5.8.4 stable global rollout)
-BETA_VERSION = os.environ.get("TOVI_BETA_VERSION", "5.8.4").strip()
-BETA_VERSION_CODE = int(os.environ.get("TOVI_BETA_VERSION_CODE", "584") or 584)
+# Targeted beta rollout (aligned with v5.8.5 stable global rollout)
+BETA_VERSION = os.environ.get("TOVI_BETA_VERSION", "5.8.5").strip()
+BETA_VERSION_CODE = int(os.environ.get("TOVI_BETA_VERSION_CODE", "585") or 585)
 BETA_TARGET_TOKENS = {
     watch_store.normalize_token(t)
     for t in os.environ.get("TOVI_BETA_TARGETS", "").split(",")
     if watch_store.normalize_token(t)
 }
-BETA_RPK_FILENAME = os.environ.get("TOVI_BETA_RPK_FILE", "tovi_play_5.8.4.rpk").strip()
+BETA_RPK_FILENAME = os.environ.get("TOVI_BETA_RPK_FILE", "tovi_play_5.8.5.rpk").strip()
 
 
 def _resolve_latest_rpk_path():
@@ -465,7 +465,18 @@ def resolve_url_pair(u):
                 return s3_pub, hk_u
         if s_key.startswith(("p/", "img/")):
             return relay_u, (hk_u if hk_u != relay_u else "")
-        if s_key.startswith(("z/", "rpk/")):
+        if s_key.startswith("z/"):
+            # Standard port-443 S3 Presigned V2 (<=160B, TLSv1.2 RSA-2048, benchmarked at 442.7 KB/s on 16KB
+            # RTOS watch window — 4x-15x faster than cross-border origin), with query-free port-443 origin fallback.
+            if cos_sync.s3_enabled():
+                try:
+                    cand = cos_sync.sign_s3_get_url(s_key, expires=86400, quantize_sec=0)
+                    if cand and len(cand) < 250:
+                        return cand, hk_u
+                except Exception:
+                    pass
+            return hk_u, ""
+        if s_key.startswith("rpk/"):
             s3_fb = ""
             if cos_sync.s3_enabled():
                 try:
@@ -7860,6 +7871,8 @@ def create_app():
     app.router.add_get("/api/v1/legal/documents", handle_legal_index)
     app.router.add_get("/api/v1/legal/documents/{doc_id}", handle_legal_detail)
     app.router.add_get("/api/v1/legal/all", handle_legal_all)
+    app.router.add_get("/api/v1/ecosystem/tovi-chat", handle_ecosystem_tovi_chat)
+    app.router.add_post("/api/v1/watch/sso-ticket", handle_watch_sso_ticket)
     app.router.add_get("/z/icon-compat/{item_id}.zip", handle_icon_compat_zip)
 
     app.router.add_get("/z/{cat}/{filename}", lambda r: handle_static_asset(r, "z"))
@@ -7867,6 +7880,55 @@ def create_app():
     app.router.add_get("/p/{cat}/{filename}", lambda r: handle_static_asset(r, "p"))
     app.router.add_get("/img/{cat}/{filename}", handle_album_image)
     return app
+
+
+async def handle_ecosystem_tovi_chat(request):
+    """Discovery & readiness metadata for Tovi Chat (掌上QQRT) companion watch app."""
+    return web.json_response({
+        "ok": True,
+        "app": {
+            "id": "tovi-chat",
+            "brandName": "Tovi Chat（掌上QQRT）",
+            "targetPackage": "com.tovi.chat",
+            "legacyPackage": "com.qqbot.watch",
+            "status": "preparing",
+            "ssoSupported": True,
+            "ssoEndpoint": "/api/v1/watch/sso-ticket",
+            "recommendedClient": "QQRT 4.0+ (deflate ~241KB)",
+            "minToviPlayVersion": "5.8.5",
+        },
+    })
+
+
+async def handle_watch_sso_ticket(request):
+    """Issue a short-lived HMAC-signed SSO ticket so Tovi Chat (掌上QQRT) can reuse Tovi Play watch login."""
+    tok, wrec, err_resp = _check_actor_auth(request)
+    if err_resp:
+        return err_resp
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    target_app = str((body or {}).get("targetApp") or "tovi-chat").strip()[:32]
+    now_ts = int(time.time())
+    exp_ts = now_ts + 300
+    nonce = secrets.token_hex(12)
+    secret_key = (os.environ.get("TOVI_SSO_SECRET") or os.environ.get("TOVI_ADMIN_SECRET") or "tovi_chat_sso_dev_key").encode("utf-8")
+    payload_str = f"{target_app}|{tok}|{exp_ts}|{nonce}"
+    sig = hmac.new(secret_key, payload_str.encode("utf-8"), hashlib.sha256).hexdigest()
+    nick = str(((wrec or {}).get("profile") or {}).get("nickname") or (wrec or {}).get("nickname") or "Tovi 用户").strip()
+    return web.json_response({
+        "ok": True,
+        "ticket": {
+            "targetApp": target_app,
+            "watchToken": tok,
+            "nickname": nick,
+            "issuedAt": now_ts,
+            "expiresAt": exp_ts,
+            "nonce": nonce,
+            "sig": sig,
+        },
+    })
 
 
 async def handle_creator_analytics(request):

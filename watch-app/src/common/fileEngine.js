@@ -294,8 +294,17 @@ function hasCachedDir(dirPath, paneKey) {
 }
 
 function _setKeepAlive(on) {
+  try {
+    var pg = toviRequire("perfGuard");
+    if (pg && pg.acquireWakeLock && pg.releaseWakeLock) {
+      if (on) pg.acquireWakeLock("fileEngine", 150000);
+      else pg.releaseWakeLock("fileEngine");
+      return;
+    }
+  } catch (ePg) {}
   if (xtcMod && xtcMod.setAliveWhenScreenOff) {
-    try { xtcMod.setAliveWhenScreenOff({ isAlive: !!on, success: function () {}, fail: function () {} }); } catch (e) {}
+    var flag = !!on;
+    try { xtcMod.setAliveWhenScreenOff({ aliveWhenScreenOff: flag, isAlive: flag, success: function () {}, fail: function () {} }); } catch (e) {}
   }
 }
 
@@ -641,7 +650,6 @@ function loadDirectoryIndex(dirPath, sortMode, force, cb, onScanProgress, paneKe
       }
       if (fileMod.get) {
         try {
-          checkedGet = true;
           fileMod.get({
             uri: target,
             success: function (r) {
@@ -653,8 +661,11 @@ function loadDirectoryIndex(dirPath, sortMode, force, cb, onScanProgress, paneKe
             },
             fail: function () { afterGet(false, 0, false); }
           });
+          checkedGet = true;
           return;
-        } catch (eGet) {}
+        } catch (eGet) {
+          checkedGet = false;
+        }
       }
       if (!checkedGet) afterGet(false, 0, false);
       return;
@@ -1732,7 +1743,10 @@ function uploadEphemeral(srcUri, isDir, onProg, cb) {
   var cancelled = false;
   var tempZip = "";
   var handle = {
-    cancel: function () { cancelled = true; }
+    cancel: function () {
+      cancelled = true;
+      cleanupTemp();
+    }
   };
 
   function cleanupTemp() {

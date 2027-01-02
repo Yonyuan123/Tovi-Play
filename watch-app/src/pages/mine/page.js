@@ -597,9 +597,11 @@ module.exports = function (toviRequire) {
       },
       onHide: function () {
         if (this._perf) this._perf.pause();
+        if (bridge.stopWatchLoginPoller) bridge.stopWatchLoginPoller();
       },
       onDestroy: function () {
         if (this._perf) this._perf.destroy();
+        if (bridge.stopWatchLoginPoller) bridge.stopWatchLoginPoller();
       },
       _fetchLocalSlice: function (pg, ps, done) {
         var full = this._fullRows || [];
@@ -668,7 +670,7 @@ module.exports = function (toviRequire) {
       },
       onShow: function () {
         var self = this;
-        if (bridge.startWatchLoginPoller) bridge.startWatchLoginPoller(4500);
+        if (bridge.startWatchLoginPoller) bridge.startWatchLoginPoller("passive");
         self.syncFont();
         TS.syncMqPrefs(self, cache);
         var def = self.$app && self.$app.$def && self.$app.$def.data;

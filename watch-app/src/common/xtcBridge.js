@@ -20,10 +20,13 @@ var fetchMod = nativeMod("system.fetch");
 var TS_REF = toviRequire("themeStyles");
 var cache = toviRequire("cache");
 var api = toviRequire("api");
+var perf = toviRequire("perfGuard");
 var rpkInst = toviRequire("rpkInstaller");
 
 var _themeListenerAdded = false;
 var _bootDiagSent = false;
+var _watchRegSynced = false;
+var _s3NativeRejected = false;
 var _activeDlCount = 0;
 var _cachedCaps = null;
 var _runtimeUnsupportedTypes = {};
@@ -48,12 +51,19 @@ function isDownloading() {
   return _activeDlCount > 0;
 }
 
-function setKeepAlive(on) {
+function setKeepAlive(on, tag) {
+  var k = String(tag || "bridge");
+  if (perf && perf.acquireWakeLock && perf.releaseWakeLock) {
+    if (on) perf.acquireWakeLock(k, 150000);
+    else perf.releaseWakeLock(k);
+    return;
+  }
   if (!xtcMod) return;
   var flag = !!on;
   if (xtcMod.setAliveWhenScreenOff) {
     try {
       xtcMod.setAliveWhenScreenOff({
+        aliveWhenScreenOff: flag,
         isAlive: flag,
         success: function () {},
         fail: function () {}
@@ -65,14 +75,14 @@ function setKeepAlive(on) {
 function acquireDlLock() {
   if (_activeDlCount > 0) return false;
   _activeDlCount = 1;
-  setKeepAlive(true);
+  // Official com.xtc.theme parity: native C++ downloadThemeRes runs independently when screen turns off;
+  // do NOT hold JS screen-off wake-lock during native theme download (saves substantial battery!).
   return true;
 }
 
 function releaseDlLock() {
   if (_activeDlCount > 0) {
     _activeDlCount = 0;
-    setKeepAlive(false);
   }
 }
 
@@ -542,6 +552,12 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
   var activeUrl = url;
   var fallbackUrl = String(item.resUrlFallback || "");
   if (fallbackUrl.length >= 256) fallbackUrl = "";
+  var startedOnS3 = (activeUrl.indexOf("bitiful.net") >= 0 && activeUrl.indexOf("?") >= 0);
+  if (_s3NativeRejected && startedOnS3 && fallbackUrl) {
+    activeUrl = fallbackUrl;
+    fallbackUrl = "";
+    startedOnS3 = false;
+  }
   var retriedHttp80 = false;
   var retriedFallback = false;
   var key = String(item.resKey || item.id || "").slice(0, 32);
@@ -700,7 +716,7 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
   }
 
   ensureThemeListener((_cachedCaps && _cachedCaps.model) || "");
-  api.reportDiag("dl_start", { rt: rtype, rk: key, url: activeUrl, ver: 584, hasDl: !!(xtcMod && xtcMod.downloadThemeRes) });
+  api.reportDiag("dl_start", { rt: rtype, rk: key, url: activeUrl, ver: 585, hasDl: !!(xtcMod && xtcMod.downloadThemeRes) });
 
   function startNativeDownload() {
     if (cancelled || settled || switchedToAlbum) return;
@@ -727,7 +743,7 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
             activeUrl = fallbackUrl;
             stageLabel = "备用源下载中";
             api.reportDiag("dl_retry_fb", { rt: rtype, rk: key, url: activeUrl, st: st });
-            notifyProg(-1, "切换备用双证书源...");
+            notifyProg(-1, "切换备用高速源...");
             startNativeDownload();
             return;
           }
@@ -748,6 +764,9 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
           if (progTimer) { clearTimeout(progTimer); progTimer = null; }
           api.reportDiag("dl_ok", { rt: rtype, rk: key, st: st, raw: res, ms: elapsed });
           if (st === 1) {
+            if (startedOnS3 && retriedFallback) {
+              _s3NativeRejected = true;
+            }
             cache.markLocalInst(rtype, key, 0, rname);
             if (!autoApply || !xtcMod.setTheme) {
               notifyProg(100, "下载完成");
@@ -865,10 +884,8 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
           var qk0 = String(q0.resKey || q0.resourceId || q0.id || "");
           if (qk0 && qk0 === key) {
             alreadyInDlQueue = true;
-            stageLabel = "队列中继续等待";
-            notifyProg(-1, "任务已在系统下载队列中，等待完成...");
-            resetDlTimeout();
-            return;
+            stageLabel = "队列恢复下载中";
+            break;
           }
         }
       }
@@ -935,7 +952,7 @@ function _downloadToAlbumCore(item, onProgress, cb, dlOpts) {
   }
   // Route PNG/preview/rpk-media URLs through /api/v1/album-jpg so W317 SaveToAlbumImpl ALWAYS
   // gets a strict 240x240 MCU-aligned Baseline YUV 4:2:0 Annex-K JPEG (fixes top-left squish & black tap!)
-  var apiOrigin = (cache && cache.DEFAULT_API_BASE) ? cache.DEFAULT_API_BASE : "https://play.example.com";
+  var apiOrigin = (cache && cache.DEFAULT_API_BASE) ? cache.DEFAULT_API_BASE : "https://play.tovistudio.top";
   var imgUrl = rawImgUrl;
   var lowU = rawImgUrl.toLowerCase();
   if (lowU.indexOf("/api/v1/album-jpg") < 0 && (lowU.indexOf(".png") >= 0 || lowU.indexOf("/p/") >= 0 || lowU.indexOf("/rpk-media/") >= 0)) {
@@ -2027,11 +2044,14 @@ function ensureWatchBinding(forceRefresh, cb) {
         cache.setPref("tovi_device_id", wid);
         if (cachedTok && !forceRefresh) {
           if (cb) cb(true, { token: cachedTok, model: info.model, firmware: info.firmware, watch: { token: cachedTok, model: info.model, firmware: info.firmware, inboxCount: 0 } }, "");
-          api.registerWatch({ watchId: wid, model: info.model, firmware: info.firmware }, function (rok, rres) {
-            if (rok && rres && rres.watch && rres.watch.token) {
-              cache.setPref("tovi_watch_token", rres.watch.token);
-            }
-          });
+          if (!_watchRegSynced) {
+            _watchRegSynced = true;
+            api.registerWatch({ watchId: wid, model: info.model, firmware: info.firmware }, function (rok, rres) {
+              if (rok && rres && rres.watch && rres.watch.token) {
+                cache.setPref("tovi_watch_token", rres.watch.token);
+              }
+            });
+          }
           return;
         }
         api.registerWatch({ watchId: wid, model: info.model, firmware: info.firmware }, function (ok, res, err) {
@@ -2052,12 +2072,21 @@ function ensureWatchBinding(forceRefresh, cb) {
 function bootDiagOnce() {
   if (_bootDiagSent) return;
   _bootDiagSent = true;
+  if (perf && perf.refreshBatteryStatus) perf.refreshBatteryStatus(true);
   var keys = collectXtcKeys();
   getWatchAndDeviceInfo(function (info) {
     getThemeState(function (tok0, st0) {
       cleanupLegacyProbes(st0 && st0.raw, function () {
-        getRawThemeSummary(function (tok, tsum) {
-          probeCapabilities(false, function (caps) {
+        var parts = [];
+        var rawD = (st0 && st0.raw) || {};
+        for (var pk in rawD) {
+          if (Object.prototype.hasOwnProperty.call(rawD, pk)) {
+            var pv = rawD[pk];
+            if (pv && typeof pv.length === "number") parts.push(pk + ":" + pv.length);
+          }
+        }
+        var tsum = tok0 ? (parts.length > 0 ? parts.join(" ") : ("空列表(flat=" + ((st0 && st0.flat && st0.flat.length) || 0) + ")")) : "getTheme接口失败";
+        probeCapabilities(false, function (caps) {
             var qItems = [];
             var qRaw = [];
             try {
@@ -2096,8 +2125,7 @@ function bootDiagOnce() {
         });
       });
     });
-  });
-}
+  }
 
 function runFullDiag(onStep, cb) {
   if (typeof onStep === "function" && cb === undefined) {
@@ -2958,7 +2986,8 @@ function restorePersonalCenterBg(cb) {
 }
 
 var _wlPollTimer = null;
-var _wlPollMs = 0;
+var _wlPollMode = "";
+var _wlPollStep = 0;
 var _wlLastReqId = "";
 var _wlInFlight = false;
 var _wlLastCheckAt = 0;
@@ -2976,7 +3005,7 @@ function checkWatchLoginPending(forceNow) {
   if (_wlInFlight || isDownloading() || !api || !api.getPendingWatchLogin) return;
   if (g && g.__toviWlOpen) return;
   var nowTs = Date.now();
-  if (!forceNow && _wlLastCheckAt > 0 && (nowTs - _wlLastCheckAt) < 2500) return;
+  if (!forceNow && _wlLastCheckAt > 0 && (nowTs - _wlLastCheckAt) < 3500) return;
   _wlLastCheckAt = nowTs;
   _wlInFlight = true;
   api.getPendingWatchLogin(function (ok, res) {
@@ -2999,19 +3028,60 @@ function checkWatchLoginPending(forceNow) {
   });
 }
 
-function startWatchLoginPoller() {
-  checkWatchLoginPending(true);
-  if (_wlPollTimer) return;
-  _wlPollTimer = setInterval(function () {
-    checkWatchLoginPending(false);
-  }, 4500);
+// Battery-optimized exponential-backoff watch-login poller (official XTC radio hygiene):
+// - "fast" (bind page): 4.5s for up to 24 ticks (~108s), then stops automatically
+// - "passive" (home/mine/settings): single check on foreground + 20s -> 40s -> 60s backoff, disabled in low-power mode
+function startWatchLoginPoller(modeOrMs) {
+  stopWatchLoginPoller();
+  var isFast = (modeOrMs === "fast" || (typeof modeOrMs === "number" && modeOrMs <= 4000));
+  _wlPollMode = isFast ? "fast" : "passive";
+  _wlPollStep = 0;
+  checkWatchLoginPending(isFast);
+  function scheduleNext() {
+    if (!_wlPollMode) return;
+    if (!isFast && perf && perf.isLowPower && perf.isLowPower()) return;
+    if (isFast && _wlPollStep >= 24) {
+      _wlPollMode = "";
+      return;
+    }
+    if (!isFast && _wlPollStep >= 4) {
+      _wlPollMode = "";
+      return;
+    }
+    var delay = isFast ? 4500 : (_wlPollStep === 0 ? 20000 : (_wlPollStep === 1 ? 40000 : 60000));
+    _wlPollStep += 1;
+    _wlPollTimer = setTimeout(function () {
+      _wlPollTimer = null;
+      if (!_wlPollMode) return;
+      checkWatchLoginPending(false);
+      scheduleNext();
+    }, delay);
+  }
+  scheduleNext();
 }
 
 function stopWatchLoginPoller() {
+  _wlPollMode = "";
   if (_wlPollTimer) {
-    clearInterval(_wlPollTimer);
+    clearTimeout(_wlPollTimer);
     _wlPollTimer = null;
   }
+}
+
+function launchToviChat(cb) {
+  hasInstalledApp("com.tovi.chat", function (hasNew) {
+    if (hasNew) {
+      launchApp("com.tovi.chat", function (ok, msg) { if (cb) cb(ok, msg || "已打开 Tovi Chat"); });
+      return;
+    }
+    hasInstalledApp("com.qqbot.watch", function (hasLegacy) {
+      if (hasLegacy) {
+        launchApp("com.qqbot.watch", function (ok, msg) { if (cb) cb(ok, msg || "已打开 掌上QQRT"); });
+      } else {
+        if (cb) cb(false, "未安装 Tovi Chat（掌上QQRT）");
+      }
+    });
+  });
 }
 
 var _B64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -3369,16 +3439,10 @@ function cleanDownloadQueue(cb) {
   });
 }
 
-function stopWatchLoginPoller() {
-  if (_wlPollTimer) {
-    clearInterval(_wlPollTimer);
-    _wlPollTimer = null;
-  }
-}
-
 module.exports = {
   toast: toast,
   launchApp: launchApp,
+  launchToviChat: launchToviChat,
   hasInstalledApp: hasInstalledApp,
   navPush: navPush,
   navReplace: navReplace,
@@ -3422,7 +3486,6 @@ module.exports = {
   restorePersonalCenterBg: restorePersonalCenterBg,
   checkWatchLoginPending: checkWatchLoginPending,
   startWatchLoginPoller: startWatchLoginPoller,
-  stopWatchLoginPoller: stopWatchLoginPoller,
   stopWatchLoginPoller: stopWatchLoginPoller,
   readFileBase64: readFileBase64,
   syncOfficialAvatarFrame: syncOfficialAvatarFrame,
