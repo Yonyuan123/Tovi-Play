@@ -57,6 +57,82 @@ def s3_is_private() -> bool:
     return (os.environ.get("TOVI_S3_PRIVATE") or "").strip() == "1"
 
 
+def s3_public_url_for_key(object_key: str) -> str:
+    if not s3_enabled():
+        return ""
+    sb, _, _, _, se, st, _ = _get_s3_config()
+    return _s3_public_url(se, sb, str(object_key or "").lstrip("/"), st)
+
+
+_S3_PUB_LOCK = threading.Lock()
+_S3_PUB_STATE = {"ready": False, "checkedAt": 0.0, "status": 0, "err": ""}
+_S3_PUB_INFLIGHT = False
+
+
+def is_s3_public_ready(force: bool = False) -> bool:
+    """Probe whether S3 public-read prefix rules are active for query-free watch/CDN downloads."""
+    if not s3_enabled():
+        return False
+    if not s3_is_private():
+        return True
+    now = time.time()
+    with _S3_PUB_LOCK:
+        ttl = 120.0 if _S3_PUB_STATE["ready"] else 20.0
+        if not force and _S3_PUB_STATE["checkedAt"] > 0 and (now - _S3_PUB_STATE["checkedAt"]) < ttl:
+            return bool(_S3_PUB_STATE["ready"])
+    probe_key = (os.environ.get("TOVI_S3_PUBLIC_PROBE_KEY") or "z/font/9382.zip").lstrip("/")
+    url = s3_public_url_for_key(probe_key)
+    ready = False
+    status = 0
+    err = ""
+    try:
+        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "ToviStorageProbe/1.0"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            status = int(resp.status)
+            ready = (200 <= status < 300)
+    except urllib.error.HTTPError as e:
+        status = int(e.code)
+        err = f"HTTP {status}"
+        ready = False
+    except Exception as e:
+        err = str(e)[:120]
+        ready = False
+    with _S3_PUB_LOCK:
+        _S3_PUB_STATE["ready"] = ready
+        _S3_PUB_STATE["checkedAt"] = time.time()
+        _S3_PUB_STATE["status"] = status
+        _S3_PUB_STATE["err"] = err
+    return ready
+
+
+def is_s3_public_ready_nonblocking() -> bool:
+    """Non-blocking hot-path check for S3 public-read CDN; refreshes stale probe in background."""
+    global _S3_PUB_INFLIGHT
+    if not s3_enabled():
+        return False
+    if not s3_is_private():
+        return True
+    now = time.time()
+    should_spawn = False
+    with _S3_PUB_LOCK:
+        ttl = 120.0 if _S3_PUB_STATE["ready"] else 20.0
+        cached_ok = bool(_S3_PUB_STATE["ready"])
+        stale = (_S3_PUB_STATE["checkedAt"] <= 0 or (now - _S3_PUB_STATE["checkedAt"]) >= ttl)
+        if stale and not _S3_PUB_INFLIGHT:
+            _S3_PUB_INFLIGHT = True
+            should_spawn = True
+    if should_spawn:
+        def _bg_s3_probe():
+            global _S3_PUB_INFLIGHT
+            try:
+                is_s3_public_ready(force=False)
+            finally:
+                with _S3_PUB_LOCK:
+                    _S3_PUB_INFLIGHT = False
+        threading.Thread(target=_bg_s3_probe, daemon=True).start()
+    return cached_ok
+
+
 def _cos_creds_present() -> bool:
     bucket, region, secret_id, secret_key, _ = _get_cos_config()
     return bool(bucket and region and secret_id and secret_key)
@@ -194,7 +270,10 @@ def get_static_cdn_urls(asset_rel_path: str, shanghai_cdn_base: str = "") -> lis
 
     if use_cos_static and s3_enabled():
         try:
-            if s3_is_private():
+            if is_s3_public_ready_nonblocking():
+                sb, _, _, _, se, st, _ = _get_s3_config()
+                urls.insert(0, _s3_public_url(se, sb, obj_key, st) + qs_suffix)
+            elif s3_is_private():
                 urls.append(sign_s3_get_url(obj_key, expires=7 * 86400, quantize_sec=43200))
             else:
                 sb, _, _, _, se, st, _ = _get_s3_config()
@@ -220,6 +299,7 @@ def get_storage_status() -> dict:
         "cosHealthy": cos_ok,
         "s3Configured": s3_enabled(),
         "s3Private": s3_is_private(),
+        "s3PublicReady": is_s3_public_ready_nonblocking(),
         "primarySource": ("cos" if (prov == "cos" or (prov == "dual" and cos_ok)) else "bitiful"),
         "fallbackSource": ("bitiful" if (prov == "dual" and cos_ok and s3_enabled()) else ""),
     }
@@ -496,6 +576,13 @@ def extract_storage_key(url_or_key: str) -> str:
                 if not rel.startswith("z/"):
                     rel = "z/" + rel
             return rel
+    origin_base = (os.environ.get("TOVI_PUBLIC_BASE") or "https://play.example.com").rstrip("/")
+    origin_http = ("http://" + origin_base[len("https://"):]) if origin_base.startswith("https://") else ""
+    for opref in (origin_base + "/", (origin_http + "/") if origin_http else ""):
+        if opref and raw_no_qs.startswith(opref):
+            rel = urllib.parse.unquote(raw_no_qs[len(opref):].lstrip("/"))
+            if rel.startswith(("z/", "p/", "img/", "rpk/")) and not rel.startswith(("z/icon-compat/", "p/thumb/")):
+                return rel
     return ""
 
 
@@ -515,7 +602,10 @@ def build_dual_urls(url_or_key: str) -> tuple[str, str]:
 
     s3_url = ""
     if s3_enabled():
-        if s3_is_private():
+        if is_s3_public_ready_nonblocking():
+            sb, _, _, _, se, st, _ = _get_s3_config()
+            s3_url = _s3_public_url(se, sb, key, st)
+        elif s3_is_private():
             s3_url = sign_s3_get_url(key)
         else:
             sb, _, _, _, se, st, _ = _get_s3_config()
