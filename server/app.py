@@ -423,7 +423,7 @@ def build_album_img_pair(x):
         rt = 0
     if not x.get("isCombo") and rt in (9, 15):
         cat = x.get("category") or ("wallpaper" if rt == 15 else "dial")
-        return f"{PUBLIC_BASE}/img/{cat}/{x['resKey']}.jpg", ""
+        return resolve_url_pair(f"{PUBLIC_BASE}/img/{cat}/{x['resKey']}.jpg")
     return "", ""
 
 
@@ -449,22 +449,24 @@ def resolve_url_pair(u):
         if s.startswith(prefix):
             s = f"{DL_BASE}/{s[len(prefix):]}"
             break
-    # Watch-safe canonical query-free short URLs via Dual-Cert Primary (play.example.com, RSA+ECDSA + HTTP-80 fallback)
-    # with Shanghai Relay (api.example.com) as fallback.
-    # XTC Watch native C++ downloadThemeRes & <image> reject private S3 Object Storage presigned query URLs (?AWSAccessKeyId=...)
-    # with st=0/403, and legacy ND02 firmware fails TLS handshake on ECDSA-only :8452 certs.
-    # HK /z/, /p/, /rpk/ handlers automatically self-heal/backfill from S3 Object Storage on any local miss.
+    # Watch-safe canonical query-free short URLs:
+    # 1. If S3 public-read prefix rules are active, serve direct query-free S3 CDN URL with origin fallback.
+    # 2. Otherwise (private S3 presigned ?AWSAccessKeyId rejected by XTC native C++ downloadThemeRes),
+    #    serve Dual-Cert Primary (play.example.com) with Edge Relay (api.example.com) as fallback.
     s_key = cos_sync.extract_storage_key(s)
-    if s_key and s_key.startswith(("p/", "img/")):
+    if s_key and s_key.startswith(("z/", "rpk/", "p/", "img/")):
         hk_u = f"{PUBLIC_BASE}/{s_key}"
         relay_u = f"{WATCH_RELAY_BASE}/{s_key}"
-        return hk_u, (relay_u if relay_u != hk_u else "")
-    if s_key and s_key.startswith(("z/", "rpk/")) and cos_sync.s3_enabled() and cos_sync.s3_is_private():
-        cb, cr, _, _, _ = cos_sync._get_cos_config()
-        if not (cb and cr and cos_sync.is_cos_healthy_nonblocking()):
-            hk_u = f"{PUBLIC_BASE}/{s_key}"
-            relay_u = f"{WATCH_RELAY_BASE}/{s_key}"
+        if cos_sync.s3_enabled() and cos_sync.is_s3_public_ready_nonblocking():
+            s3_pub = cos_sync.s3_public_url_for_key(s_key)
+            if s3_pub:
+                return s3_pub, hk_u
+        if s_key.startswith(("p/", "img/")):
             return hk_u, (relay_u if relay_u != hk_u else "")
+        if cos_sync.s3_enabled() and cos_sync.s3_is_private():
+            cb, cr, _, _, _ = cos_sync._get_cos_config()
+            if not (cb and cr and cos_sync.is_cos_healthy_nonblocking()):
+                return hk_u, (relay_u if relay_u != hk_u else "")
     p, fb = cos_sync.build_dual_urls(s)
     return (p or s), fb
 
@@ -5671,9 +5673,10 @@ async def handle_app_update(request):
         sz_b = os.path.getsize(beta_path)
         beta_s3 = ""
         if cos_sync.s3_enabled():
-            beta_s3 = cos_sync.sign_s3_get_url(f"rpk/{BETA_RPK_FILENAME}") if cos_sync.s3_is_private() else cos_sync._s3_public_url(
-                cos_sync._get_s3_config()[4], cos_sync._get_s3_config()[0], f"rpk/{BETA_RPK_FILENAME}", cos_sync._get_s3_config()[5]
-            )
+            if cos_sync.is_s3_public_ready_nonblocking():
+                beta_s3 = cos_sync.s3_public_url_for_key(f"rpk/{BETA_RPK_FILENAME}")
+            elif not cos_sync.s3_is_private():
+                beta_s3 = cos_sync.s3_public_url_for_key(f"rpk/{BETA_RPK_FILENAME}")
         direct_u = f"{PUBLIC_BASE}/rpk/{BETA_RPK_FILENAME}"
         rm_beta = _release_meta_fields(BETA_VERSION, sz_b, force_beta=False)
         return web.json_response({

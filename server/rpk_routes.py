@@ -74,10 +74,13 @@ def _refresh_rpk_pkg_pair(rpk_url, fallback_url="", public_base=""):
             quoted = "/".join(urllib.parse.quote(seg, safe="-_.~") for seg in key.split("/") if seg)
             fn = key[len("rpk_apps/"):].lstrip("/")
             return f"https://{cb}.cos.{cr}.myqcloud.com/{quoted}", (f"{pub_base}/rpk-media/pkgs/{fn}" if fn else fb)
-    # Private S3 Object Storage presigned URLs (?AWSAccessKeyId=...) fail in Watch native installer/downloaders;
-    # serve Dual-Cert Primary (play.example.com, RSA+ECDSA + HTTP-80 fallback) with Relay fallback.
+    # Serve high-speed query-free S3 public CDN when public-read rules are active;
+    # otherwise fall back to Dual-Cert Primary (play.example.com) + Edge Relay (api.example.com).
     if cos_sync.s3_enabled() and key and key.startswith("rpk_apps/"):
         fn = key[len("rpk_apps/"):].lstrip("/")
+        if cos_sync.is_s3_public_ready_nonblocking():
+            pub_s3 = cos_sync.s3_public_url_for_key(key)
+            return pub_s3, (f"{pub_base}/rpk-media/pkgs/{fn}" if fn else fb)
         if cos_sync.s3_is_private() and fn:
             hk_u = f"{pub_base}/rpk-media/pkgs/{fn}"
             relay_u = f"{relay_base}/rpk-media/pkgs/{fn}"
