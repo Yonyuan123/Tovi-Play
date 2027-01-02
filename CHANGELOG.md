@@ -3,12 +3,13 @@
 All notable changes to **Tovi Play** are documented in this file.
 本文档记录 **Tovi Play** 的全部重要版本演进与修复历史。
 
-## [Unreleased]
+## [5.8.2] - 2027-01-02
 
-### Added & Changed / 新增与变更
-- **Dedicated V2 Flagship Login Page (`#/login`) / V2 官网全新独立登录页**: Replaced the legacy popup sheet with a full-bleed Apple Gallery × Linear-style two-column login page featuring an interactive 240×240 OLED watch hardware preview (live clock + mode-reactive screen), sliding-thumb segmented switcher (`手表令牌` / `账号密码` / `扫码绑定`), monospace auto-formatted token input (`XXXX-XXXX`), password visibility toggle, reticle QR scanner viewfinder, and inline MFA verification — with full dark mode, 4-accent, and `prefers-reduced-motion` support.
-- **Web V2 General Availability & Default Routing / 新版 V2 官网全量开放并设为默认入口**: Opened Tovi Play 2.0 to 100% of users (`rolloutPct=100`, `reason=ga_all`) and switched the default `/` route to serve Web V2 directly while preserving one-click lossless rollback to Classic V1 (`/?ui=v1`, persistent `tovi_ui_ver=v1` cookie) in Settings, Avatar Drawer, and Login footer, as well as `/diy` and legacy-browser fallback.
-- **Classic V1 Guest-Mode Rendering & Dual-Channel Fix / 经典旧版 V1 访客模式渲染与双频道切换修复**: Fixed `ensureV1GuestBanner()` inserting into `#app-shell` (`<mdui-layout>`) instead of `.main-container` (breaking page layout), and unlocked guest preview across `loadLobby()`, `loadRpkCatalog()`, `openItemDetail()`, `openRpkDetail()`, `openAuthorProfile()`, and topbar Theme↔RPK channel switching.
+### Fixed / 关键修复
+- **Eliminated Simulated Download Progress Bar (`xtcBridge.js` & `detail/page.js`) / 彻底移除虚假下载进度条**: Removed the fake 8%–86% timer simulator completely; watch downloads now display truthful real-time elapsed wait seconds (`手表系统下载中 · Xs`) and ONLY advance to `85% 解压注册中` / `95% 正在应用` / `100% 已启用` after the watch firmware genuinely completes cloud download.
+- **Watch Download Timeout & Stuck Firmware Queue Guard / 下载超时与系统队列积压修复**: Added live 6 s `getThemeState` completion polling, automatic HTTPS -> HTTP-80 direct retry on timeout (before `:8452` fallback, avoiding legacy ND02 ECDSA TLS stalls), realistic 70–90 s timeout for >1.5–3 MB font packs, and live detection of clogged firmware `downloadingResList` queues (`>= 3` stuck zombie tasks) with explicit reboot recovery guidance.
+- **Full-Text Unclipped Marquee across Watch Pages / 跑马灯完整内容不截断修复**: Eliminated premature `trimText`/`clipText` ellipsis truncation before `<marquee>` across Home, Detail, RPK Detail, Rank, Author, Messages, Beta, RPK History, and File Manager, removed the hidden `perf.getLevel() < 2` marquee blocker, and tuned visual-width trigger thresholds (`app.js 191.08 KB`, 37/37 pages VM smoke passed).
+- **Dedicated V2 Flagship Login Page (`#/login`), V2 GA Default Routing & V1 Guest Fix / V2 全新独立登录页、全量开放与 V1 访客修复**: Shipped the two-column V2 Login Page with interactive 240×240 OLED watch hardware preview, sliding-thumb tabs, inline MFA, opened V2 to 100% of users as default `/` route with one-click rollback to Classic V1 (`/?ui=v1`), and fixed Classic V1 guest-mode layout container & Theme↔RPK dual-channel rendering.
 
 ## [5.8.1] - 2027-01-02
 

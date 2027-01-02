@@ -1757,8 +1757,10 @@ module.exports = function (toviRequire) {
                 nickname: ru.nickname || "创作者",
                 thumb: safeAvatar(ru, ru.token),
                 title: trimText(ru.nickname || "创作者", 8),
+                fullTitle: String(ru.nickname || "创作者"),
                 badgeIcon: TS.badgeIconSrc(ru.badge),
                 sub: "粉丝 " + Number(ru.followersCount || 0) + (ru.bio ? (" · " + trimText(ru.bio, 9)) : ""),
+                fullSub: "粉丝 " + Number(ru.followersCount || 0) + (ru.bio ? (" · " + String(ru.bio)) : ""),
                 rawUser: ru
               });
             }
@@ -1900,6 +1902,7 @@ module.exports = function (toviRequire) {
             kind: "work",
             isRpk: isRpk,
             id: w.id,
+            fullTitle: String(w.name || w.id),
             title: trimText(w.name || w.id, 13),
             thumb: this._lowData ? "/common/img/icon.png" : (w.iconWatchUrl || w.thumbUrl || w.previewUrl || "/common/img/icon.png"),
             sub: tLabel + " · 下载" + Number(w.downloads || 0) + " 赞" + Number(w.likes || 0),

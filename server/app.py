@@ -69,25 +69,25 @@ CATALOG_PATH = os.path.join(STORAGE_DIR, "catalog.json")
 DIY_INDEX_PATH = os.path.join(STORAGE_DIR, "diy_index.json")
 DIAG_LOG_PATH = os.path.join(STORAGE_DIR, "diag.log")
 RPK_DIR = os.path.join(STORAGE_DIR, "rpk")
-STORE_VERSION = "5.8.1"
-STORE_VERSION_CODE = 581
+STORE_VERSION = "5.8.2"
+STORE_VERSION_CODE = 582
 STORE_FORCE_UPDATE = (os.environ.get("TOVI_FORCE_UPDATE", "1") == "1")
 STORE_CHANGELOG = (
-    "1. 【全端跑马灯大扩展】默认开启智能视觉宽度跑马灯，全面覆盖文件管理器（单栏/双栏分屏/路径/操作弹窗）、文件预览、压缩包目录、我的资源、创作者主页、消息公告、历史版本、应用上传、积分活动、空间清理、内测通道等 17 个核心页面；\n"
-    "2. 【官网 V2 全面升级】新增独立活动中心与 2027 新年活动绑定修复、消息中心一键全部已读、签到日历按月翻阅、内测通道与设备兼容自检全面移植；\n"
-    "3. 【稳定性延续】保留 v5.8.0 零加载卡死与服务端字体进程隔离优化，仍可在设置中自由切换跑马灯速度或恢复截断模式。"
+    "1. 【彻底取消虚假进度条】移除模拟下载百分比，改为真实阶段与实时耗时显示，仅在手表系统真正下载完成后才进入「解压/应用」阶段；\n"
+    "2. 【下载超时与系统队列防卡死】新增 HTTPS 超时自动切换 HTTP 直连重试、大字体放宽至 70–90 秒超时、每 6 秒实时检测后台完成状态，以及手表系统下载队列积压自检提示；\n"
+    "3. 【跑马灯完整内容不截断】全面修复首页/作者页/消息/榜单/内测/历史版本/详情页在跑马灯前被提前截断成省略号（…）的问题，解除低内存阈值隐藏封印，滚动展示完整内容。"
 )
-RPK_COS_URL = f"{COS_PUBLIC_BASE}/rpk/tovi_play_5.8.1.rpk"
+RPK_COS_URL = f"{COS_PUBLIC_BASE}/rpk/tovi_play_5.8.2.rpk"
 
-# Targeted beta rollout (aligned with v5.8.1 stable global rollout)
-BETA_VERSION = os.environ.get("TOVI_BETA_VERSION", "5.8.1").strip()
-BETA_VERSION_CODE = int(os.environ.get("TOVI_BETA_VERSION_CODE", "581") or 581)
+# Targeted beta rollout (aligned with v5.8.2 stable global rollout)
+BETA_VERSION = os.environ.get("TOVI_BETA_VERSION", "5.8.2").strip()
+BETA_VERSION_CODE = int(os.environ.get("TOVI_BETA_VERSION_CODE", "582") or 582)
 BETA_TARGET_TOKENS = {
     watch_store.normalize_token(t)
     for t in os.environ.get("TOVI_BETA_TARGETS", "").split(",")
     if watch_store.normalize_token(t)
 }
-BETA_RPK_FILENAME = os.environ.get("TOVI_BETA_RPK_FILE", "tovi_play_5.8.1.rpk").strip()
+BETA_RPK_FILENAME = os.environ.get("TOVI_BETA_RPK_FILE", "tovi_play_5.8.2.rpk").strip()
 
 
 def _resolve_latest_rpk_path():

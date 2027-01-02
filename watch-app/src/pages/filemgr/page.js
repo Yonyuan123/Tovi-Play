@@ -146,13 +146,13 @@ module.exports = function (toviRequire) {
                 {
                   type: "text",
                   attr: { value: function () { return this.curPathShort; } },
-                  shown: function () { return !TS.shouldUseMarquee(this.curPath || this.curPathShort, 10, this.mqOn); },
+                  shown: function () { return !TS.shouldUseMarquee(this.curPath || this.curPathShort, 8, this.mqOn); },
                   classList: ["pathTxt"]
                 },
                 {
                   type: "marquee",
                   attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.curPath || this.curPathShort; } },
-                  shown: function () { return TS.shouldUseMarquee(this.curPath || this.curPathShort, 10, this.mqOn); },
+                  shown: function () { return TS.shouldUseMarquee(this.curPath || this.curPathShort, 8, this.mqOn); },
                   classList: ["pathTxtMq"]
                 }
               ]
@@ -206,25 +206,25 @@ module.exports = function (toviRequire) {
                             {
                               type: "text",
                               attr: { value: function () { return this.f.shortName; } },
-                              shown: function () { return !TS.shouldUseMarquee(this.f.name || this.f.shortName, 10, this.mqOn); },
+                              shown: function () { return !TS.shouldUseMarquee(this.f.name || this.f.shortName, 8, this.mqOn); },
                               classList: function () { return ["fName", this.f.isDir ? "fNameDir" : "fNameFile"]; }
                             },
                             {
                               type: "marquee",
                               attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.f.name || this.f.shortName; } },
-                              shown: function () { return TS.shouldUseMarquee(this.f.name || this.f.shortName, 10, this.mqOn); },
+                              shown: function () { return TS.shouldUseMarquee(this.f.name || this.f.shortName, 8, this.mqOn); },
                               classList: function () { return ["fNameMq", this.f.isDir ? "fNameDir" : "fNameFile"]; }
                             },
                             {
                               type: "text",
                               attr: { value: function () { return this.f.sub; } },
-                              shown: function () { return !TS.shouldUseMarquee(this.f.sub, 14, this.mqOn); },
+                              shown: function () { return !TS.shouldUseMarquee(this.f.sub, 11, this.mqOn); },
                               classList: function () { return ["fSub", this.f.isProt ? "fSubWarn" : "fSubNorm"]; }
                             },
                             {
                               type: "marquee",
                               attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.f.sub; } },
-                              shown: function () { return TS.shouldUseMarquee(this.f.sub, 14, this.mqOn); },
+                              shown: function () { return TS.shouldUseMarquee(this.f.sub, 11, this.mqOn); },
                               classList: function () { return ["fSubMq", this.f.isProt ? "fSubWarn" : "fSubNorm"]; }
                             }
                           ]
@@ -301,13 +301,13 @@ module.exports = function (toviRequire) {
                         {
                           type: "text",
                           attr: { value: function () { return this.sp.aName; } },
-                          shown: function () { return this.sp.hasA && !TS.shouldUseMarquee(this.sp.aFullName || this.sp.aName, 6, this.mqOn); },
+                          shown: function () { return this.sp.hasA && !TS.shouldUseMarquee(this.sp.aFullName || this.sp.aName, 5, this.mqOn); },
                           classList: function () { return ["spName", this.sp.aDir ? "fNameDir" : "fNameFile"]; }
                         },
                         {
                           type: "marquee",
                           attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.sp.aFullName || this.sp.aName; } },
-                          shown: function () { return this.sp.hasA && TS.shouldUseMarquee(this.sp.aFullName || this.sp.aName, 6, this.mqOn); },
+                          shown: function () { return this.sp.hasA && TS.shouldUseMarquee(this.sp.aFullName || this.sp.aName, 5, this.mqOn); },
                           classList: function () { return ["spNameMq", this.sp.aDir ? "fNameDir" : "fNameFile"]; }
                         }
                       ]
@@ -325,13 +325,13 @@ module.exports = function (toviRequire) {
                         {
                           type: "text",
                           attr: { value: function () { return this.sp.bName; } },
-                          shown: function () { return this.sp.hasB && !TS.shouldUseMarquee(this.sp.bFullName || this.sp.bName, 6, this.mqOn); },
+                          shown: function () { return this.sp.hasB && !TS.shouldUseMarquee(this.sp.bFullName || this.sp.bName, 5, this.mqOn); },
                           classList: function () { return ["spName", this.sp.bDir ? "fNameDir" : "fNameFile"]; }
                         },
                         {
                           type: "marquee",
                           attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.sp.bFullName || this.sp.bName; } },
-                          shown: function () { return this.sp.hasB && TS.shouldUseMarquee(this.sp.bFullName || this.sp.bName, 6, this.mqOn); },
+                          shown: function () { return this.sp.hasB && TS.shouldUseMarquee(this.sp.bFullName || this.sp.bName, 5, this.mqOn); },
                           classList: function () { return ["spNameMq", this.sp.bDir ? "fNameDir" : "fNameFile"]; }
                         }
                       ]

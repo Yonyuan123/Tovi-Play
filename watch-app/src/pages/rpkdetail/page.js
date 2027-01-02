@@ -136,7 +136,14 @@ module.exports = function (toviRequire) {
                             {
                               type: "text",
                               attr: { value: function () { return this.metaLine; } },
+                              shown: function () { return !TS.shouldUseMarquee(this.metaLine, 12, this.mqOn); },
                               classList: ["heroMeta"]
+                            },
+                            {
+                              type: "marquee",
+                              attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.metaLine; } },
+                              shown: function () { return TS.shouldUseMarquee(this.metaLine, 12, this.mqOn); },
+                              classList: ["heroMetaMq"]
                             },
                             {
                               type: "text",
@@ -165,7 +172,18 @@ module.exports = function (toviRequire) {
                           attr: {},
                           classList: ["heroAuthorLeft"],
                           children: [
-                            { type: "text", attr: { value: function () { return "发布者: " + this.authorNameShort; } }, classList: ["heroAuthorTxt"] },
+                            {
+                              type: "text",
+                              attr: { value: function () { return "发布者: " + this.authorNameShort; } },
+                              shown: function () { return !TS.shouldUseMarquee("发布者: " + (this.authorName || this.authorNameShort), 10, this.mqOn); },
+                              classList: ["heroAuthorTxt"]
+                            },
+                            {
+                              type: "marquee",
+                              attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return "发布者: " + (this.authorName || this.authorNameShort); } },
+                              shown: function () { return TS.shouldUseMarquee("发布者: " + (this.authorName || this.authorNameShort), 10, this.mqOn); },
+                              classList: ["heroAuthorMq"]
+                            },
                             {
                               type: "image",
                               attr: { src: function () { return this.authorBadgeIcon; } },
@@ -632,11 +650,13 @@ module.exports = function (toviRequire) {
       ".heroAuthorLeft": { flexDirection: "row", alignItems: "center", width: "146px" },
       ".heroAuthorRight": { flexDirection: "row", alignItems: "center" },
       ".heroAuthorTxt": { fontSize: "13px", color: TS.COLORS.teal, textOverflow: "ellipsis", lines: 1 },
+      ".heroAuthorMq": { width: "126px", height: "19px", fontSize: "13px", color: TS.COLORS.teal },
       ".heroAuthorLink": { fontSize: "12px", fontWeight: "bold", color: TS.COLORS.primary },
       ".ic12Arr": { width: "12px", height: "12px", marginLeft: "2px" },
       ".badgeIc13": { width: "14px", height: "14px", marginLeft: "3px" },
       ".badgeIc12": { width: "13px", height: "13px", marginLeft: "3px" },
       ".heroMeta": { width: "132px", fontSize: "12px", color: TS.COLORS.onSurfaceVariant, textAlign: "left", marginTop: "3px", lines: 2, textOverflow: "ellipsis" },
+      ".heroMetaMq": { width: "132px", height: "18px", fontSize: "12px", color: TS.COLORS.onSurfaceVariant, marginTop: "3px" },
       ".heroState": { width: "132px", fontSize: "12px", fontWeight: "bold", textAlign: "left", marginTop: "3px", lines: 1, textOverflow: "ellipsis" },
       ".stateHot": { color: TS.COLORS.primary },
       ".stateTeal": { color: TS.COLORS.teal },

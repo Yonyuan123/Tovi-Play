@@ -124,25 +124,25 @@ module.exports = function (toviRequire) {
                         {
                           type: "text",
                           attr: { value: function () { return this.bw.title; } },
-                          shown: function () { return !TS.shouldUseMarquee(this.bw.title, 11, this.mqOn); },
+                          shown: function () { return !TS.shouldUseMarquee(this.bw.fullTitle || this.bw.title, 10, this.mqOn); },
                           classList: ["workTitle"]
                         },
                         {
                           type: "marquee",
-                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.bw.title; } },
-                          shown: function () { return TS.shouldUseMarquee(this.bw.title, 11, this.mqOn); },
+                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.bw.fullTitle || this.bw.title; } },
+                          shown: function () { return TS.shouldUseMarquee(this.bw.fullTitle || this.bw.title, 10, this.mqOn); },
                           classList: ["workTitleMq"]
                         },
                         {
                           type: "text",
                           attr: { value: function () { return this.bw.sub; } },
-                          shown: function () { return !TS.shouldUseMarquee(this.bw.sub, 15, this.mqOn); },
+                          shown: function () { return !TS.shouldUseMarquee(this.bw.fullSub || this.bw.sub, 13, this.mqOn); },
                           classList: ["workSub"]
                         },
                         {
                           type: "marquee",
-                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.bw.sub; } },
-                          shown: function () { return TS.shouldUseMarquee(this.bw.sub, 15, this.mqOn); },
+                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.bw.fullSub || this.bw.sub; } },
+                          shown: function () { return TS.shouldUseMarquee(this.bw.fullSub || this.bw.sub, 13, this.mqOn); },
                           classList: ["workSubMq"]
                         },
                         {
@@ -312,7 +312,9 @@ module.exports = function (toviRequire) {
                 itemId: String(w.itemId || ""),
                 itemKind: String(w.itemKind || "theme"),
                 isOwned: true,
+                fullTitle: String(w.name || w.itemId),
                 title: clipText(w.name || w.itemId, 11),
+                fullSub: "邀请码 " + String(w.inviteCode || "-") + " · " + Number(w.testerCount || 0) + "人",
                 sub: "邀请码 " + String(w.inviteCode || "-") + " · " + Number(w.testerCount || 0) + "人",
                 badge: "我发起的内测 · 点进查看",
                 thumb: normThumb(w.thumbUrl, apiBase)
@@ -324,7 +326,9 @@ module.exports = function (toviRequire) {
                 itemId: String(w.itemId || ""),
                 itemKind: String(w.itemKind || "theme"),
                 isOwned: false,
+                fullTitle: String(w.name || w.itemId),
                 title: clipText(w.name || w.itemId, 11),
+                fullSub: (w.itemKind === "rpk" ? "RPK 应用" : "个性主题") + " · " + String(w.author || "创作者"),
                 sub: (w.itemKind === "rpk" ? "RPK 应用" : "个性主题") + " · " + clipText(w.author || "创作者", 7),
                 badge: "已加入内测 · 立即体验 >",
                 thumb: normThumb(w.thumbUrl, apiBase)

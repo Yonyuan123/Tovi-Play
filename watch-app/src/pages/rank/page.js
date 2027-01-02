@@ -177,7 +177,8 @@ module.exports = function (toviRequire) {
                       children: [
                         { type: "text", attr: { value: function () { return this.r.name; } }, shown: function () { return !this.r.useMq; }, classList: function () { return ["rowName", this.fsCls]; } },
                         { type: "marquee", attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.r.fullName || this.r.name; } }, shown: function () { return !!this.r.useMq; }, classList: function () { return ["rowNameMqSm", this.fsCls]; } },
-                        { type: "text", attr: { value: function () { return this.r.sub; } }, classList: ["rowSub"] }
+                        { type: "text", attr: { value: function () { return this.r.sub; } }, shown: function () { return !this.r.useSubMq; }, classList: ["rowSub"] },
+                        { type: "marquee", attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.r.fullSub || this.r.sub; } }, shown: function () { return !!this.r.useSubMq; }, classList: ["rowSubMq"] }
                       ]
                     },
                     {
@@ -297,6 +298,7 @@ module.exports = function (toviRequire) {
       ".rowThumb": { width: "34px", height: "34px", borderRadius: "9px", backgroundColor: TS.COLORS.surfaceHigh, marginRight: "6px" },
       ".rowMetaSm": { flexDirection: "column", width: "78px", marginRight: "4px" },
       ".rowSub": { fontSize: "11px", color: TS.COLORS.onSurfaceVariant, lines: 1, textOverflow: "ellipsis", marginTop: "2px" },
+      ".rowSubMq": { width: "78px", height: "16px", fontSize: "11px", color: TS.COLORS.onSurfaceVariant, marginTop: "2px" },
       ".heatPill": { flexDirection: "row", justifyContent: "center", alignItems: "center", width: "62px", height: "24px", paddingLeft: "4px", paddingRight: "4px", borderRadius: "12px", backgroundColor: "#2D1A15" },
       ".heatPillTxt": { fontSize: "11px", fontWeight: "bold", color: "#FF8A65", marginLeft: "2px", lines: 1, textOverflow: "ellipsis" },
       ".pagerWrap": { flexDirection: "row", justifyContent: "space-between", alignItems: "center", width: "240px", paddingLeft: "12px", paddingRight: "12px", marginTop: "6px", marginBottom: "14px" },
@@ -408,13 +410,14 @@ module.exports = function (toviRequire) {
       },
       _mapRankItems: function (arr, pg, ps) {
         var isRpk = this.store === "rpk";
-        var useMqG = !!this.mqOn && perf.getLevel() < 2;
+        var useMqG = !!this.mqOn;
         var rOut = [];
         for (var j = 0; j < arr.length; j++) {
           var r = arr[j];
           var rnk = Number(r.rank || ((pg - 1) * ps + j + 1));
           var hVal = Number(r.displayHotScore !== undefined ? r.displayHotScore : (r.hotScore || 0));
           var fullN = String(r.name || r.id);
+          var fullSubStr = String(r.author || "创作者");
           rOut.push({
             rank: rnk,
             numCls: rnk === 1 ? "numTop1" : (rnk === 2 ? "numTop2" : (rnk === 3 ? "numTop3" : "numNorm")),
@@ -422,8 +425,10 @@ module.exports = function (toviRequire) {
             thumb: this._lowData ? "/common/img/icon.png" : (isRpk ? (r.iconWatchUrl || r.iconUrl || "/common/img/icon.png") : (r.thumbUrl || r.previewUrl || "/common/img/icon.png")),
             fullName: fullN,
             name: TS.formatSubtitle(fullN, 6, this.subMode),
-            useMq: useMqG && TS.shouldUseMarquee(fullN, 7, true),
-            sub: trimText(String(r.author || "创作者"), 6),
+            useMq: useMqG && TS.shouldUseMarquee(fullN, 6, true),
+            fullSub: fullSubStr,
+            useSubMq: useMqG && TS.shouldUseMarquee(fullSubStr, 6, true),
+            sub: trimText(fullSubStr, 6),
             heat: hVal,
             heatText: fmtHeat(hVal),
             raw: r

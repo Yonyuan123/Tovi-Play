@@ -1,6 +1,6 @@
 # Historical Build Provenance & SHA-256 Ledger / 历史构建溯源与完整性清单
 
-> **Transparency Note / 透明说明**: Local filesystem creation/modification timestamps (`+08:00`) are self-attested provenance from the original development workstation rather than third-party RFC 3161 TSA timestamps. To let reviewers directly inspect the genuine multi-week evolution from the `52.93 KB` Day-1 prototype (`v1.0.0`, 7 pages) to the `420.04 KB` 37-page client (`v5.8.1`), the 4 earliest clean development tools are committed verbatim in `tools/` and all 19 key milestone `.rpk` archives (`v1.0.0` → `v5.8.1`) are published under [GitHub Releases](https://github.com/Yonyuan123/Tovi-Play/releases).
+> **Transparency Note / 透明说明**: Local filesystem creation/modification timestamps (`+08:00`) are self-attested provenance from the original development workstation rather than third-party RFC 3161 TSA timestamps. To let reviewers directly inspect the genuine multi-week evolution from the `52.93 KB` Day-1 prototype (`v1.0.0`, 7 pages) to the `420.71 KB` 37-page client (`v5.8.2`), the 4 earliest clean development tools are committed verbatim in `tools/` and all 20 key milestone `.rpk` archives (`v1.0.0` → `v5.8.2`) are published under [GitHub Releases](https://github.com/Yonyuan123/Tovi-Play/releases).
 
 ---
 
@@ -17,9 +17,9 @@ Verify locally after cloning with `sha256sum tools/<filename>` (all 4 files are 
 
 ---
 
-## 2. Historical `.rpk` Release Milestones (89 Total Builds: `2026-12-10` → `2027-01-02`)
+## 2. Historical `.rpk` Release Milestones (90 Total Builds: `2026-12-10` → `2027-01-02`)
 
-Across private pre-open-source development and public releases, **89 sequential `.rpk` builds** were produced from `v1.0.0` (`52.93 KB`) to `v5.8.1` (`420.04 KB`). Key milestones and their full SHA-256 digests:
+Across private pre-open-source development and public releases, **90 sequential `.rpk` builds** were produced from `v1.0.0` (`52.93 KB`) to `v5.8.2` (`420.71 KB`). Key milestones and their full SHA-256 digests:
 
 | Version / 版本 | Build Timestamp (`mtime`) | Package Size / 体积 | Full SHA-256 Digest |
 | :--- | :--- | :---: | :--- |
@@ -42,3 +42,4 @@ Across private pre-open-source development and public releases, **89 sequential 
 | [`v5.7.9`](https://github.com/Yonyuan123/Tovi-Play/releases/tag/v5.7.9) | `2026-12-31 17:43:42 +08:00` | `429,087 B` (419.03 KB) | `65aac4d18e4c887b961f939ff66ebdf0e023ee0e7b9c2bce2f0540b99f5966ae` |
 | [`v5.8.0`](https://github.com/Yonyuan123/Tovi-Play/releases/tag/v5.8.0) | `2027-01-02 10:42:57 +08:00` | `427,803 B` (417.78 KB) | `68e04bf979bcff07ecbc610b0fa2c796742630209e3c4f66725842688168a1c8` |
 | [`v5.8.1`](https://github.com/Yonyuan123/Tovi-Play/releases/tag/v5.8.1) | `2027-01-02 12:15:27 +08:00` | `430,121 B` (420.04 KB) | `5eddad8b392ea613e9c4d10ee3f5d4efd04658e10ebbca9f043b8ab1813a64d3` |
+| [`v5.8.2`](https://github.com/Yonyuan123/Tovi-Play/releases/tag/v5.8.2) | `2027-01-02 16:01:11 +08:00` | `430,803 B` (420.71 KB) | `9720d1f5112f8eb39fea2fdefb99a982ab1d72bdf443ded5168f1bd396751d59` |

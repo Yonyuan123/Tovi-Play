@@ -1,7 +1,7 @@
 // NovaBili 1.0.3 x Google Material Design 3 Dark Design Tokens (240x240 OLED-first)
 module.exports = {
-  APP_VERSION_NAME: "5.8.1",
-  APP_VERSION_CODE: 581,
+  APP_VERSION_NAME: "5.8.2",
+  APP_VERSION_CODE: 582,
   APP_CHANNEL_LABEL: "正式版",
   APP_BRAND_NAME: "Tovi Play",
   // Only enable marquee when visual width actually overflows the slot (CJK=1.0, ASCII=0.62)
@@ -9,7 +9,7 @@ module.exports = {
     if (!isMarquee) return false;
     var s = String(raw || "").replace(/\s+/g, " ");
     if (!s) return false;
-    var lim = Math.max(4, Number(maxLen || 9)) * 0.88;
+    var lim = Math.max(3, Number(maxLen || 8)) * 0.80;
     var w = 0;
     for (var i = 0; i < s.length; i++) {
       w += (s.charCodeAt(i) > 127 ? 1 : 0.62);

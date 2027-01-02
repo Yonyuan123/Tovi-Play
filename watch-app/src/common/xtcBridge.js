@@ -613,64 +613,99 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
   }
 
   var startTs = Date.now();
-  var estMs = Math.min(12000, Math.max(1800, Number(item.sizeKb || 120) * 5));
-  var curPct = 8;
-  notifyProg(curPct, "连接云端下载...");
-  function tickProg() {
-    if (cancelled || settled || switchedToAlbum) return;
-    var el = Date.now() - startTs;
-    var target = Math.min(86, Math.floor(8 + (el / estMs) * 78));
-    if (target > curPct) {
-      curPct = target;
-      notifyProg(curPct, "下载中 " + curPct + "%");
-    }
-    progTimer = setTimeout(tickProg, 600);
+  var stageStartTs = startTs;
+  var stageLabel = "主源下载中";
+  var stuckQueueCnt = 0;
+  var curPct = -1;
+  var lastStatePollTs = 0;
+  notifyProg(-1, "连接云端主源...");
+
+  function checkLiveInstalled(onNotDone) {
+    getThemeState(function (tokCheck, stCheck) {
+      if (cancelled || settled || switchedToAlbum) return;
+      if (tokCheck && stCheck && stCheck.raw && stCheck.raw.downloadingResList && typeof stCheck.raw.downloadingResList.length === "number") {
+        stuckQueueCnt = stCheck.raw.downloadingResList.length;
+      }
+      var stNow = (tokCheck && stCheck) ? lookupStateForItem(stCheck, item) : -1;
+      if (stNow === 0 || stNow === 1) {
+        cache.markLocalInst(rtype, key, stNow, rname);
+        if (autoApply && xtcMod && xtcMod.setTheme && stNow === 0) {
+          notifyProg(92, "系统已下完,正在启用...");
+          xtcMod.setTheme({
+            type: rtype,
+            use: 1,
+            resourceId: key,
+            success: function () {
+              cache.markLocalInst(rtype, key, 1, rname);
+              notifyProg(100, "已安装并启用");
+              finishOnce(true, 1, "已安装并启用");
+            },
+            fail: function () {
+              notifyProg(100, "已下载(请点启用)");
+              finishOnce(true, 1, "已下载完成,请点启用");
+            }
+          });
+          return;
+        }
+        notifyProg(100, "已下载完成");
+        finishOnce(true, 1, "已下载完成");
+        return;
+      }
+      if (typeof onNotDone === "function") onNotDone();
+    });
   }
-  progTimer = setTimeout(tickProg, 600);
-  var dlTimeoutMs = Number(item.sizeKb || 0) > 1500 ? 48000 : 26000;
+
+  // Honest real-time elapsed clock (ZERO fake percentages; polls real firmware state every 6s)
+  function tickRealWait() {
+    if (cancelled || settled || switchedToAlbum) return;
+    var sec = Math.max(1, Math.floor((Date.now() - stageStartTs) / 1000));
+    var qHint = stuckQueueCnt >= 3 ? ("(队列积压" + stuckQueueCnt + "项) ") : "";
+    notifyProg(-1, qHint + stageLabel + " " + sec + "s");
+    if (Date.now() - lastStatePollTs >= 6000) {
+      lastStatePollTs = Date.now();
+      checkLiveInstalled(null);
+    }
+    progTimer = setTimeout(tickRealWait, 1000);
+  }
+  progTimer = setTimeout(tickRealWait, 1000);
+
+  var szKbNum = Number(item.sizeKb || 0);
+  var dlTimeoutMs = szKbNum > 3000 ? 90000 : (szKbNum > 1500 ? 70000 : 35000);
   function resetDlTimeout() {
     if (timeoutTimer) { clearTimeout(timeoutTimer); timeoutTimer = null; }
+    stageStartTs = Date.now();
     timeoutTimer = setTimeout(function () {
       if (cancelled || settled || switchedToAlbum) return;
-      api.reportDiag("dl_timeout", { rt: rtype, rk: key, url: activeUrl, ms: Date.now() - startTs, fbTried: retriedFallback });
-      getThemeState(function (tokCheck, stCheck) {
-        if (cancelled || settled || switchedToAlbum) return;
-        var stNow = (tokCheck && stCheck) ? lookupStateForItem(stCheck, item) : -1;
-        if (stNow === 0 || stNow === 1) {
-          cache.markLocalInst(rtype, key, stNow, rname);
-          if (autoApply && xtcMod && xtcMod.setTheme && stNow === 0) {
-            notifyProg(94, "后台已下完,正在应用...");
-            xtcMod.setTheme({
-              type: rtype,
-              use: 1,
-              resourceId: key,
-              success: function () {
-                cache.markLocalInst(rtype, key, 1, rname);
-                notifyProg(100, "已安装并启用");
-                finishOnce(true, 1, "已安装并启用(后台完成)");
-              },
-              fail: function () {
-                notifyProg(100, "已下载(请点启用)");
-                finishOnce(true, 1, "后台已下载完成,请点启用");
-              }
-            });
-            return;
-          }
-          notifyProg(100, "已下载完成");
-          finishOnce(true, 1, "已在后台下载完成");
+      api.reportDiag("dl_timeout", { rt: rtype, rk: key, url: activeUrl, ms: Date.now() - startTs, fbTried: retriedFallback, http80Tried: retriedHttp80, qCnt: stuckQueueCnt });
+      checkLiveInstalled(function () {
+        var canHttp80 = (activeUrl.indexOf("https://") === 0) &&
+          (activeUrl.indexOf("?") < 0) &&
+          (activeUrl.indexOf(":8452/") < 0) &&
+          (activeUrl.indexOf(":8445/") < 0) &&
+          (activeUrl.indexOf(":443/") < 0);
+        if (!retriedHttp80 && canHttp80) {
+          retriedHttp80 = true;
+          activeUrl = "http://" + activeUrl.slice(8);
+          stageLabel = "HTTP直连重试中";
+          api.reportDiag("dl_timeout_http80", { rt: rtype, rk: key, url: activeUrl });
+          notifyProg(-1, "HTTPS超时,切HTTP直连...");
+          startNativeDownload();
           return;
         }
         if (fallbackUrl && !retriedFallback) {
           retriedFallback = true;
           retriedHttp80 = false;
           activeUrl = fallbackUrl;
+          stageLabel = "备用源下载中";
           api.reportDiag("dl_timeout_fb", { rt: rtype, rk: key, url: activeUrl });
-          notifyProg(Math.max(curPct, 25), "主源超时,切备用源重试...");
+          notifyProg(-1, "主源超时,切备用源重试...");
           startNativeDownload();
           return;
         }
         if (switchToAlbumFallback("timeout")) return;
-        var toMsg = item.albumImgUrl ? "原生通道超时,请点相册直装" : "下载超时,请检查网络或重启手表后重试";
+        var toMsg = stuckQueueCnt >= 3
+          ? ("系统下载队列卡死(积压" + stuckQueueCnt + "项),请长按电源键重启手表清空队列")
+          : (item.albumImgUrl ? "原生通道超时,请点相册直装" : "云端下载超时,请检查网络或重启手表后重试");
         finishOnce(false, -95, toMsg);
       });
     }, dlTimeoutMs);
@@ -678,7 +713,9 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
   resetDlTimeout();
 
   ensureThemeListener((_cachedCaps && _cachedCaps.model) || "");
-  api.reportDiag("dl_start", { rt: rtype, rk: key, url: activeUrl, ver: 380, hasDl: !!(xtcMod && xtcMod.downloadThemeRes) });
+  api.reportDiag("dl_start", { rt: rtype, rk: key, url: activeUrl, ver: 582, hasDl: !!(xtcMod && xtcMod.downloadThemeRes) });
+  // Initial non-blocking queue check so user immediately sees if firmware queue is clogged
+  checkLiveInstalled(null);
 
   function startNativeDownload() {
     if (cancelled || settled || switchedToAlbum) return;
@@ -706,8 +743,9 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
           if (st === 0 && !retriedHttp80 && canDowngradeHttp) {
             retriedHttp80 = true;
             activeUrl = "http://" + activeUrl.slice(8);
+            stageLabel = "HTTP直连重试中";
             api.reportDiag("dl_retry_http80", { rt: rtype, rk: key, url: activeUrl, st: st });
-            notifyProg(Math.max(curPct, 18), "切换HTTP高速重试...");
+            notifyProg(-1, "切换HTTP直连重试...");
             startNativeDownload();
             return;
           }
@@ -715,8 +753,9 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
             retriedFallback = true;
             retriedHttp80 = false;
             activeUrl = fallbackUrl;
+            stageLabel = "备用源下载中";
             api.reportDiag("dl_retry_fb", { rt: rtype, rk: key, url: activeUrl, st: st });
-            notifyProg(Math.max(curPct, 22), "切换备用存储源下载...");
+            notifyProg(-1, "切换备用存储源下载...");
             startNativeDownload();
             return;
           }
@@ -731,10 +770,10 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
             }
             // Wait for firmware background thread XTC_TS_RESUNZIP_T to finish unzipping
             var unzipDelay = rtype === 19 ? 2200 : (rtype === 10 ? 2800 : 1800);
-            notifyProg(90, "解压注册中...");
+            notifyProg(85, "下载成功 · 解压注册中...");
             unzipTimer = setTimeout(function () {
               if (cancelled) return;
-              notifyProg(96, "正在应用...");
+              notifyProg(95, "正在应用到手表...");
               xtcMod.setTheme({
                 type: rtype,
                 use: 1,
@@ -796,8 +835,9 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
           if (!retriedHttp80 && canDowngradeHttpF) {
             retriedHttp80 = true;
             activeUrl = "http://" + activeUrl.slice(8);
+            stageLabel = "HTTP直连重试中";
             api.reportDiag("dl_retry_http80", { rt: rtype, rk: key, url: activeUrl, code: code });
-            notifyProg(Math.max(curPct, 18), "切换HTTP高速重试...");
+            notifyProg(-1, "切换HTTP直连重试...");
             startNativeDownload();
             return;
           }
@@ -805,8 +845,9 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
             retriedFallback = true;
             retriedHttp80 = false;
             activeUrl = fallbackUrl;
+            stageLabel = "备用源下载中";
             api.reportDiag("dl_retry_fb", { rt: rtype, rk: key, url: activeUrl, code: code });
-            notifyProg(Math.max(curPct, 22), "切换备用存储源下载...");
+            notifyProg(-1, "切换备用存储源下载...");
             startNativeDownload();
             return;
           }

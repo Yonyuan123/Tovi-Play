@@ -22,7 +22,7 @@ try {
 
 module.exports = {
   data: {
-    versionName: "5.8.1",
+    versionName: "5.8.2",
     loadingImgs: LOADING_IMGS,
     albumPickResult: null,
     _composerDone: null,

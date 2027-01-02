@@ -101,13 +101,13 @@ module.exports = function (toviRequire) {
                             {
                               type: "text",
                               attr: { value: function () { return this.lh.title; } },
-                              shown: function () { return !TS.shouldUseMarquee(this.lh.title, 10, this.mqOn); },
+                              shown: function () { return !TS.shouldUseMarquee(this.lh.fullTitle || this.lh.title, 9, this.mqOn); },
                               classList: ["heroTitle"]
                             },
                             {
                               type: "marquee",
-                              attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.lh.title; } },
-                              shown: function () { return TS.shouldUseMarquee(this.lh.title, 10, this.mqOn); },
+                              attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.lh.fullTitle || this.lh.title; } },
+                              shown: function () { return TS.shouldUseMarquee(this.lh.fullTitle || this.lh.title, 9, this.mqOn); },
                               classList: ["heroTitleMq"]
                             },
                             { type: "text", attr: { value: function () { return this.lh.verLine; } }, classList: ["heroVer"] }
@@ -461,6 +461,7 @@ module.exports = function (toviRequire) {
         this.detailRows = [];
         var canEnter = !!(this.allowHistoryDownload || (this.appObj && this.appObj.canDownloadHistory) || this.isOwner);
         this.listHeadRows = [{
+          fullTitle: String(this.appName || "历史版本"),
           title: clipText(this.appName, 11),
           verLine: "当前最新 v" + this.latestVerName + " · 共 " + this.histRows.length + " 个历史版",
           sub: canEnter ? "点选任意历史版本查看独立详情、版本检测与安装" : "作者已关闭历史版本下载（仅展示版本清单）"

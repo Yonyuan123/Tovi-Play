@@ -177,13 +177,13 @@ module.exports = function (toviRequire) {
                         {
                           type: "text",
                           attr: { value: function () { return this.row.sub; } },
-                          shown: function () { return !TS.shouldUseMarquee(this.row.sub, 11, this.mqOn); },
+                          shown: function () { return !TS.shouldUseMarquee(this.row.fullSub || this.row.sub, 10, this.mqOn); },
                           classList: ["msgSub"]
                         },
                         {
                           type: "marquee",
-                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.row.sub; } },
-                          shown: function () { return TS.shouldUseMarquee(this.row.sub, 11, this.mqOn); },
+                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.row.fullSub || this.row.sub; } },
+                          shown: function () { return TS.shouldUseMarquee(this.row.fullSub || this.row.sub, 10, this.mqOn); },
                           classList: ["msgSubMq"]
                         }
                       ]
@@ -237,7 +237,7 @@ module.exports = function (toviRequire) {
                         {
                           type: "div",
                           attr: {},
-                          shown: function () { return (this.row && this.row.hasEm) || !TS.shouldUseMarquee((this.row && this.row.sub) || "", 11, this.mqOn); },
+                          shown: function () { return (this.row && this.row.hasEm) || !TS.shouldUseMarquee((this.row && (this.row.fullSub || this.row.sub)) || "", 10, this.mqOn); },
                           children: [
                             emoji.makeRichBox(
                               function () { return !!(this.row && this.row.hasEm); },
@@ -251,8 +251,8 @@ module.exports = function (toviRequire) {
                         },
                         {
                           type: "marquee",
-                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return (this.row && this.row.sub) || ""; } },
-                          shown: function () { return !(this.row && this.row.hasEm) && TS.shouldUseMarquee((this.row && this.row.sub) || "", 11, this.mqOn); },
+                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return (this.row && (this.row.fullSub || this.row.sub)) || ""; } },
+                          shown: function () { return !(this.row && this.row.hasEm) && TS.shouldUseMarquee((this.row && (this.row.fullSub || this.row.sub)) || "", 10, this.mqOn); },
                           classList: function () { return ["msgSubMq", this.fsBodyCls]; }
                         }
                       ]
@@ -642,6 +642,7 @@ module.exports = function (toviRequire) {
                 actorShort: trimText(ug.actorName || "表友", 6),
                 badgeIcon: "",
                 tagStr: "·催更",
+                fullSub: String(ug.snippet || ("催更 " + (ug.itemName || ""))).replace(/\s+/g, " "),
                 sub: trimText(ug.snippet || ("催更 " + (ug.itemName || "")), 18),
                 title: ug.itemName || "催更通知",
                 snippet: ug.snippet || "",
@@ -673,6 +674,7 @@ module.exports = function (toviRequire) {
                 actorShort: trimText(an.actorName || "Tovi工作室", 6),
                 badgeIcon: TS.badgeIconSrc(an.actorBadge),
                 tagStr: an.version ? ("·" + trimText(an.version, 6)) : "·公告",
+                fullSub: String(an.title || an.snippet || "更新公告").replace(/\s+/g, " "),
                 sub: trimText(an.title || an.snippet || "更新公告", 16),
                 title: an.title || "更新公告",
                 snippet: an.snippet || "",
@@ -698,6 +700,7 @@ module.exports = function (toviRequire) {
               folderType: "ann",
               unread: uCnt,
               title: uCnt > 0 ? ("更新公告(" + uCnt + ")") : "更新公告",
+              fullSub: String((meta.latestTitle || "Tovi工作室全部公告") + " · 共" + Number(meta.total || 0) + "篇").replace(/\s+/g, " "),
               sub: trimText((meta.latestTitle || "Tovi工作室全部公告") + " · 共" + Number(meta.total || 0) + "篇", 17)
             });
           }
@@ -709,6 +712,7 @@ module.exports = function (toviRequire) {
               folderType: "urge",
               unread: uuCnt,
               title: uuCnt > 0 ? ("催更通知(" + uuCnt + ")") : "催更通知",
+              fullSub: String((uMeta.latestSnippet || "表友催更记录") + " · 共" + Number(uMeta.totalCount || 0) + "条").replace(/\s+/g, " "),
               sub: trimText((uMeta.latestSnippet || "表友催更记录") + " · 共" + Number(uMeta.totalCount || 0) + "条", 17)
             });
           }
@@ -719,7 +723,8 @@ module.exports = function (toviRequire) {
               var cTone = "";
               if (mg.type === "safety_warn") cTone = "msgSafetyWarn";
               else if (mg.type === "safety_mute") cTone = "msgSafetyMute";
-              var mSub = trimText(mg.itemName && mg.hasBody ? (mg.itemName + " " + (mg.snippet || "")) : (mg.snippet || ""), 18);
+              var mSubRaw = String(mg.itemName && mg.hasBody ? (mg.itemName + " " + (mg.snippet || "")) : (mg.snippet || "")).replace(/\s+/g, " ");
+              var mSub = trimText(mSubRaw, 18);
               var mHasEm = emoji.hasEmoji(mSub);
               out.push({
                 kind: "msg",
@@ -732,6 +737,7 @@ module.exports = function (toviRequire) {
                 actorShort: trimText(mg.actorName || "表友", 6),
                 badgeIcon: TS.badgeIconSrc(mg.actorBadge),
                 tagStr: "·" + typeLabel(mg.type),
+                fullSub: mSubRaw,
                 sub: mSub,
                 hasEm: mHasEm,
                 emRows: mHasEm ? emoji.packVisualRows(mSub, 18, 2) : [],

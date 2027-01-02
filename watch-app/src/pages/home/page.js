@@ -75,10 +75,12 @@ module.exports = function (toviRequire) {
         fullName: rawTitle,
         name: TS.formatSubtitle(rawTitle, 10, subMode || "head"),
         thumb: lowData ? "/common/img/icon.png" : (a.iconWatchUrl || a.iconUrl || "/common/img/icon.png"),
+        authorFull: String(a.author || "创作者") + "·" + String(a.rpkCategoryLabel || "应用"),
         authorShort: trimText(String(a.author || "创作者"), 6),
         badgeIcon: TS.badgeIconSrc(a.authorBadge),
         typeShort: "·" + String(a.rpkCategoryLabel || "应用").slice(0, 2),
         sub: trimText(subRpk, 17),
+        fullBadge: bTxt,
         badgeText: trimText(bTxt, 17),
         badgeCls: "badgeTeal",
         instState: -1,
@@ -286,10 +288,12 @@ module.exports = function (toviRequire) {
         fullName: rawTitle2,
         name: TS.formatSubtitle(rawTitle2, 10, subMode || "head"),
         thumb: lowData ? "/common/img/icon.png" : (it.thumbUrl || it.previewUrl || "/common/img/icon.png"),
+        authorFull: authRaw + (it.isCombo ? ("·套装" + (it.parts ? it.parts.length : 0)) : ("·" + tLabelSub)),
         authorShort: trimText(authRaw, 6),
         badgeIcon: TS.badgeIconSrc(it.authorBadge),
         typeShort: it.isCombo ? ("·套装" + (it.parts ? it.parts.length : 0)) : ("·" + tLabelSub),
         sub: trimText(formatSub(it), 18),
+        fullBadge: statStr,
         badgeText: trimText(statStr, 17),
         badgeCls: bCls,
         instState: st,
@@ -580,6 +584,7 @@ module.exports = function (toviRequire) {
                             {
                               type: "div",
                               attr: {},
+                              shown: function () { return !this.it.useSubMq; },
                               classList: ["cardSubRow"],
                               children: [
                                 { type: "text", attr: { value: function () { return this.it.authorShort || this.it.sub; } }, classList: ["cardSubTxt"] },
@@ -591,6 +596,12 @@ module.exports = function (toviRequire) {
                                 },
                                 { type: "text", attr: { value: function () { return this.it.typeShort || ""; } }, classList: ["cardTypeTxt"] }
                               ]
+                            },
+                            {
+                              type: "marquee",
+                              attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.it.authorFull || this.it.sub; } },
+                              shown: function () { return !!this.it.useSubMq; },
+                              classList: ["cardSubMq"]
                             },
                             { type: "text", attr: { value: function () { return this.it.badgeText; } }, classList: function () { return ["stateBadge", this.it.badgeCls]; } }
                           ]
@@ -1091,6 +1102,7 @@ module.exports = function (toviRequire) {
       ".cardTitleClip": { lines: 1, textOverflow: "ellipsis" },
       ".cardTitleWrap": { lines: 2, textOverflow: "ellipsis" },
       ".cardTitleMq": { width: "130px", height: "22px", fontWeight: "bold", color: TS.COLORS.onSurface },
+      ".cardSubMq": { width: "130px", height: "18px", fontSize: "12px", color: TS.COLORS.onSurfaceVariant, marginTop: "2px" },
       ".thumb": {
         width: "54px",
         height: "54px",
@@ -2198,10 +2210,11 @@ module.exports = function (toviRequire) {
         } else {
           decorated = decorateItems(this.rawItems, this.watchState, emptyInfo, this.caps, this.activeCat, this.lowData, this.page, this.subMode);
         }
-        var useMqGlobal = !!this.mqOn && perf.getLevel() < 2;
+        var useMqGlobal = !!this.mqOn;
         for (var i = 0; i < decorated.length; i++) {
           var d = decorated[i];
-          d.useMq = useMqGlobal && !d.isEmpty && TS.shouldUseMarquee(d.fullName || d.name, 9, true);
+          d.useMq = useMqGlobal && !d.isEmpty && TS.shouldUseMarquee(d.fullName || d.name, 8, true);
+          d.useSubMq = useMqGlobal && !d.isEmpty && TS.shouldUseMarquee(d.authorFull || "", 10, true);
         }
         this.items = decorated;
       },
