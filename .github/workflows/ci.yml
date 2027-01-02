@@ -112,4 +112,4 @@ jobs:
       - name: Build Watch RPK & run 37-page VM integrity check
         run: |
           node tools/build_rpk.cjs
-          node tools/check_rpk.cjs dist/com.tovi.themestore.release.5.7.9.rpk
+          node tools/check_rpk.cjs dist/com.tovi.themestore.release.*.rpk
