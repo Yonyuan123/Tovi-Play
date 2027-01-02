@@ -550,6 +550,50 @@ module.exports = function (toviRequire) {
                 SP.makeTopLoaderItem(),
                 {
                   type: "list-item",
+                  attr: { type: "ahdr" },
+                  repeat: { exp: function () { return this.authorHitHdr; }, value: "_ah" },
+                  classList: ["rowWrap"],
+                  children: [
+                    { type: "text", attr: { value: function () { return "相似创作者 (" + this.authorHits.length + ") · 点进主页/私信"; } }, classList: ["ahdrTxt"] }
+                  ]
+                },
+                {
+                  type: "list-item",
+                  attr: { type: "ahit" },
+                  repeat: { exp: function () { return this.authorHits; }, value: "au" },
+                  classList: ["rowWrap"],
+                  children: [
+                    {
+                      type: "div",
+                      attr: {},
+                      classList: ["auCard"],
+                      events: { click: function () { this.openSearchedAuthor(this.au); } },
+                      children: [
+                        { type: "image", attr: { src: function () { return this.au.avatar; } }, classList: ["auAv"] },
+                        {
+                          type: "div",
+                          attr: {},
+                          classList: ["auCol"],
+                          children: [
+                            {
+                              type: "div",
+                              attr: {},
+                              classList: ["auNameRow"],
+                              children: [
+                                { type: "text", attr: { value: function () { return this.au.name; } }, classList: ["auName"] },
+                                { type: "image", attr: { src: function () { return this.au.badgeIcon; } }, shown: function () { return !!this.au.badgeIcon; }, classList: ["auBadge"] }
+                              ]
+                            },
+                            { type: "text", attr: { value: function () { return this.au.sub; } }, classList: ["auSub"] }
+                          ]
+                        },
+                        { type: "image", attr: { src: "/common/img/ic/arrow_r.png" }, classList: ["auArr"] }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  type: "list-item",
                   attr: { type: "card" },
                   repeat: { exp: function () { return this.items; }, value: "it" },
                   classList: ["rowWrap"],
@@ -1050,6 +1094,15 @@ module.exports = function (toviRequire) {
       ".dynTxt": { fontSize: "12px", color: "#9A9AA2" },
       ".dynEndItem": { flexDirection: "row", justifyContent: "center", alignItems: "center", width: "240px", height: "28px", marginBottom: "6px" },
       ".dynEndTxt": { fontSize: "11px", color: "#6E707A", textAlign: "center" },
+      ".ahdrTxt": { width: "224px", fontSize: "12px", fontWeight: "bold", color: TS.COLORS.teal, paddingLeft: "4px", marginBottom: "2px" },
+      ".auCard": { flexDirection: "row", alignItems: "center", justifyContent: "space-between", width: "226px", height: "54px", borderRadius: "15px", backgroundColor: "#14202E", borderWidth: "1px", borderColor: "#263B54", paddingLeft: "8px", paddingRight: "8px", "opacity:active": "0.7" },
+      ".auAv": { width: "36px", height: "36px", borderRadius: "18px", objectFit: "cover", backgroundColor: TS.COLORS.surfaceHigh },
+      ".auCol": { flexDirection: "column", justifyContent: "center", width: "148px", paddingLeft: "8px" },
+      ".auNameRow": { flexDirection: "row", alignItems: "center", width: "140px", height: "20px" },
+      ".auName": { fontSize: "14px", fontWeight: "bold", color: "#FFFFFF", lines: 1, textOverflow: "ellipsis" },
+      ".auBadge": { width: "13px", height: "13px", marginLeft: "4px" },
+      ".auSub": { width: "140px", fontSize: "11px", color: "#93C5FD", marginTop: "2px", lines: 1, textOverflow: "ellipsis" },
+      ".auArr": { width: "14px", height: "14px" },
       ".rowWrap": {
         justifyContent: "center",
         alignItems: "center",
@@ -1487,6 +1540,8 @@ module.exports = function (toviRequire) {
           priceFilter: "all",
           priceLabel: "全部",
           searchQuery: "",
+          authorHits: [],
+          authorHitHdr: [],
           page: 1,
           totalPages: 1,
           hasMore: false,
@@ -2155,8 +2210,45 @@ module.exports = function (toviRequire) {
       },
       clearSearch: function () {
         this.searchQuery = "";
+        this.authorHits = [];
+        this.authorHitHdr = [];
         this.page = 1;
         this.loadCatalog(true);
+      },
+      openSearchedAuthor: function (au) {
+        if (!au || !au.token) return;
+        bridge.navPush("author", { token: String(au.token), name: String(au.fullName || au.name || "创作者") });
+      },
+      _loadCreatorSearchHits: function (kw, seq) {
+        var self = this;
+        var q = String(kw || "").replace(/^\s+|\s+$/g, "");
+        if (!q) {
+          self.authorHits = [];
+          self.authorHitHdr = [];
+          return;
+        }
+        api.searchAuthors(q, 5, function (ok, res) {
+          if (seq !== self._reqSeq) return;
+          var list = (ok && res && res.authors) ? res.authors : [];
+          var out = [];
+          for (var i = 0; i < list.length && i < 5; i++) {
+            var a = list[i];
+            if (!a) continue;
+            var av = String(a.watchAvatarUrl || a.avatarUrl || "");
+            if (!av || av.indexOf(".svg") >= 0 || (av.indexOf("/") === 0 && av.indexOf("/common/") !== 0)) av = "/common/img/ic/person.png";
+            var nm = String(a.nickname || "创作者");
+            out.push({
+              token: String(a.publicId || a.token || ""),
+              fullName: nm,
+              name: nm.length > 8 ? (nm.slice(0, 7) + "..") : nm,
+              avatar: av,
+              badgeIcon: TS.badgeIconSrc(a.badge),
+              sub: "粉丝 " + Number(a.followersCount || 0) + " · 作品 " + Number(a.worksCount || 0)
+            });
+          }
+          self.authorHits = out;
+          self.authorHitHdr = out.length > 0 ? [1] : [];
+        });
       },
       openSearchIme: function () {
         var self = this;
@@ -2313,6 +2405,12 @@ module.exports = function (toviRequire) {
         self.loading = true;
         self.errText = "";
         self.offlineMode = false;
+        if (self.searchQuery) {
+          self._loadCreatorSearchHits(self.searchQuery, mySeq);
+        } else {
+          self.authorHits = [];
+          self.authorHitHdr = [];
+        }
         self.dynTopRows = [];
         self.dynBotRows = [];
         self.dynEndRows = [];

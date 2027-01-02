@@ -73,8 +73,8 @@
   </script>
   <link rel="stylesheet" href="/v2/assets/css/tokens.css?v=215" />
   <link rel="stylesheet" href="/v2/assets/css/layout.css?v=215" />
-  <link rel="stylesheet" href="/v2/assets/css/views.css?v=223" />
-  <link rel="stylesheet" href="/assets/pm_ui.css?v=640" />
+  <link rel="stylesheet" href="/v2/assets/css/views.css?v=228" />
+  <link rel="stylesheet" href="/assets/pm_ui.css?v=650" />
   <script src="/assets/relay_accel.js?v=630"></script>
   <script src="/assets/i18n.js?v=632"></script>
   <script src="/assets/ai_markdown.js?v=610" defer></script>
@@ -97,6 +97,7 @@
           <a href="#/themes" class="v2-top-tab" data-nav="themes">主题</a>
           <a href="#/ranks" class="v2-top-tab" data-nav="ranks">排行榜</a>
           <a href="#/events" class="v2-top-tab" data-nav="events">活动中心</a>
+          <a href="#/pm" class="v2-top-tab" data-nav="pm" style="display:inline-flex;align-items:center;gap:5px;">私信<span class="tpm-badge-unread hidden" data-pm-unread-badge></span></a>
         </nav>
 
         <!-- Search trigger capsule (expands inline / opens search view / Cmd+K) -->
@@ -114,6 +115,10 @@
           </button>
           <button type="button" class="v2-icon-btn" id="v2-btn-ai" title="Tovi AI 智能助手" aria-label="Tovi AI 助手">
             <span class="v2-ic" data-ic="sparkles"></span>
+          </button>
+          <button type="button" class="v2-icon-btn v2-rel" id="v2-btn-pm" title="私信与协作组" aria-label="私信与协作组">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span class="tpm-badge-unread hidden" data-pm-unread-badge style="position:absolute;top:2px;right:2px;min-width:15px;height:15px;font-size:9.5px;padding:0 3px;"></span>
           </button>
           <button type="button" class="v2-icon-btn v2-rel" id="v2-btn-bell" title="消息与公告" aria-label="消息与公告">
             <span class="v2-ic" data-ic="bell"></span>
@@ -145,6 +150,10 @@
       <a href="#/ranks" class="v2-rail-item" data-nav="ranks">
         <span class="v2-rail-pill"><span class="v2-ic" data-ic="trophy"></span></span>
         <span class="v2-rail-lbl">排行</span>
+      </a>
+      <a href="#/pm" class="v2-rail-item" data-nav="pm">
+        <span class="v2-rail-pill" style="position:relative;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="tpm-badge-unread hidden" data-pm-unread-badge style="position:absolute;top:-4px;right:-4px;min-width:14px;height:14px;font-size:9px;padding:0 3px;"></span></span>
+        <span class="v2-rail-lbl">私信</span>
       </a>
       <div class="v2-rail-sep"></div>
       <a href="#/console" class="v2-rail-item" data-nav="console">
@@ -190,6 +199,10 @@
         <span class="v2-bnav-pill"><span class="v2-ic" data-ic="trophy"></span></span>
         <span class="v2-bnav-lbl">排行</span>
       </a>
+      <a href="#/pm" class="v2-bnav-item" data-nav="pm">
+        <span class="v2-bnav-pill" style="position:relative;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="tpm-badge-unread hidden" data-pm-unread-badge style="position:absolute;top:-4px;right:-4px;min-width:14px;height:14px;font-size:9px;padding:0 3px;"></span></span>
+        <span class="v2-bnav-lbl">私信</span>
+      </a>
       <a href="#/console" class="v2-bnav-item" data-nav="console">
         <span class="v2-bnav-pill"><span class="v2-ic" data-ic="studio"></span></span>
         <span class="v2-bnav-lbl">创作</span>
@@ -233,13 +246,14 @@
     </div>
   </div>
 
-  <script src="/v2/assets/js/core.js?v=223"></script>
-  <script src="/v2/assets/js/store.js?v=222"></script>
+  <script src="/v2/assets/js/core.js?v=228"></script>
+  <script src="/v2/assets/js/store.js?v=228"></script>
   <script src="/v2/assets/js/detail.js?v=218"></script>
   <script src="/v2/assets/js/console.js?v=222"></script>
-  <script src="/assets/pm_ui.js?v=641"></script>
-  <script src="/v2/assets/js/social.js?v=224"></script>
-  <script src="/v2/assets/js/app.js?v=223"></script>
+  <script src="/assets/emoji_picker.js?v=620"></script>
+  <script src="/assets/pm_ui.js?v=650"></script>
+  <script src="/v2/assets/js/social.js?v=228"></script>
+  <script src="/v2/assets/js/app.js?v=228"></script>
   <script src="/assets/newyear_2027.js?v=634" defer></script>
 </body>
 </html>

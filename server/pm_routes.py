@@ -8,6 +8,7 @@ pre-delivery dictionary + AI safety gates, 1+1 non-mutual anti-harassment,
 forward, certified developer (Tier 1/2/3) 5-member groups, strict-audited group
 exclusive RPKs, and zero-snooping admin intelligence metadata.
 """
+import difflib
 import hashlib
 import io
 import json
@@ -451,9 +452,10 @@ def register_pm_routes(app, ctx):
         if err:
             return err
         # Check mute status
-        muted, rem_sec, m_reason = safety_engine.get_mute_status(sd, tok)
-        if muted:
-            return web.json_response({"ok": False, "error": f"您当前处于社区禁言期（剩余 {safety_engine.format_remaining(rem_sec)}），暂不可发送私信"}, status=403)
+        ms = safety_engine.get_mute_status(sd, tok) or {}
+        if ms.get("muted"):
+            rem_txt = ms.get("remainingText") or safety_engine.format_remaining(ms.get("remainingSec") or 0)
+            return web.json_response({"ok": False, "error": f"您当前处于社区禁言期（剩余 {rem_txt}），暂不可发送私信"}, status=403)
         tid = str(request.match_info.get("tid") or "").strip()
         meta, merr = _build_thread_meta(tid, tok)
         if merr:
@@ -592,9 +594,10 @@ def register_pm_routes(app, ctx):
         tok, _, err = check_auth(request)
         if err:
             return err
-        muted, rem_sec, _ = safety_engine.get_mute_status(sd, tok)
-        if muted:
-            return web.json_response({"ok": False, "error": f"禁言期不可转发（剩余 {safety_engine.format_remaining(rem_sec)}）"}, status=403)
+        ms = safety_engine.get_mute_status(sd, tok) or {}
+        if ms.get("muted"):
+            rem_txt = ms.get("remainingText") or safety_engine.format_remaining(ms.get("remainingSec") or 0)
+            return web.json_response({"ok": False, "error": f"禁言期不可转发（剩余 {rem_txt}）"}, status=403)
         try:
             body = await request.json()
         except Exception:
@@ -1044,7 +1047,192 @@ def register_pm_routes(app, ctx):
             return web.json_response({"ok": ok, "message": "已记录安全处置结果" if ok else "事件不存在"})
         return web.json_response({"ok": False, "error": "未知操作"}, status=400)
 
+    async def handle_search_authors(request):
+        """Fuzzy creator search (Bilibili / Douyin style) for Web V2/V1 & Watch."""
+        q_raw = str(request.query.get("q") or "").strip()
+        try:
+            limit = max(1, min(40, int(request.query.get("limit") or 24)))
+        except Exception:
+            limit = 24
+        if not q_raw:
+            return web.json_response({"ok": True, "query": "", "total": 0, "authors": [], "items": []})
+
+        # Optional viewer identity for live follow/mutual/block button states
+        viewer_tok = ""
+        try:
+            vtok, _, verr = check_auth(request)
+            if not verr and vtok:
+                viewer_tok = vtok
+        except Exception:
+            pass
+
+        q_low = q_raw.lower()
+        q_compact = re.sub(r"\s+", "", q_low)
+
+        def _fuzzy_score(name: str, bio: str, pub_id: str) -> float:
+            n_low = str(name or "").lower()
+            n_comp = re.sub(r"\s+", "", n_low)
+            b_low = str(bio or "").lower()
+            p_low = str(pub_id or "").lower()
+            if not n_comp:
+                return 0.0
+            if n_comp == q_compact or p_low == q_compact:
+                return 120.0
+            if n_comp.startswith(q_compact):
+                return 100.0 - min(12.0, (len(n_comp) - len(q_compact)) * 0.6)
+            if q_compact in n_comp:
+                return 84.0 - min(10.0, n_comp.find(q_compact) * 0.8)
+            # Ordered subsequence match (e.g. "张丰" -> "张三丰")
+            if len(q_compact) >= 2:
+                qi = 0
+                for ch in n_comp:
+                    if qi < len(q_compact) and ch == q_compact[qi]:
+                        qi += 1
+                if qi == len(q_compact):
+                    return 68.0
+            # Character overlap + difflib ratio for typo / partial similarity
+            ratio = difflib.SequenceMatcher(None, q_compact, n_comp).ratio()
+            shared = sum(1 for ch in set(q_compact) if ch in n_comp)
+            if ratio >= 0.42:
+                return 42.0 + ratio * 30.0 + min(8.0, shared * 2.0)
+            # Single CJK character hit inside nickname
+            cjk_hits = sum(1 for ch in set(q_compact) if "\u4e00" <= ch <= "\u9fff" and ch in n_comp)
+            if cjk_hits >= 1:
+                return 44.0 + min(18.0, cjk_hits * 9.0)
+            if q_compact in b_low and len(q_compact) >= 2:
+                return 34.0
+            if p_low.startswith(q_compact) and len(q_compact) >= 3:
+                return 55.0
+            return 0.0
+
+        # Build work counts & up to 3 representative sample works per owner
+        import account_sanctions
+        works_by_owner = {}
+        try:
+            rpk_items = rpk_engine.list_public_rpks(sd) or []
+        except Exception:
+            rpk_items = []
+        for r in rpk_items:
+            ot = watch_store.normalize_token(r.get("ownerToken") or "") or ("OFFICIAL" if str(r.get("author") or "").strip() in ("Tovi工作室", "Tovi官方", "官方") else "")
+            if not ot:
+                continue
+            ent = works_by_owner.setdefault(ot, {"rpk": 0, "theme": 0, "likes": 0, "samples": []})
+            ent["rpk"] += 1
+            ent["likes"] += int(r.get("likes") or 0)
+            if len(ent["samples"]) < 3:
+                ent["samples"].append({
+                    "id": str(r.get("id") or ""),
+                    "store": "rpk",
+                    "name": str(r.get("name") or ""),
+                    "previewUrl": str(r.get("iconUrl") or r.get("previewUrl") or ""),
+                })
+        for pool in (catalog_pool_fn() or [], diy_pool_fn() or []):
+            for it in pool:
+                if not isinstance(it, dict) or it.get("hidden") or it.get("isBeta"):
+                    continue
+                ot = watch_store.normalize_token(it.get("ownerToken") or "") or "OFFICIAL"
+                ent = works_by_owner.setdefault(ot, {"rpk": 0, "theme": 0, "likes": 0, "samples": []})
+                ent["theme"] += 1
+                ent["likes"] += int(it.get("likes") or 0)
+                if len(ent["samples"]) < 3:
+                    ent["samples"].append({
+                        "id": str(it.get("id") or ""),
+                        "store": "theme",
+                        "name": str(it.get("name") or ""),
+                        "previewUrl": str(it.get("thumbUrl") or it.get("previewUrl") or ""),
+                    })
+
+        wmap = watch_store.load_watches_map(sd) or {}
+        candidates = []
+
+        # Built-in OFFICIAL & SAFETY_BOT accounts
+        builtin_accounts = [
+            ("OFFICIAL", "Tovi工作室", "Tovi Play 官方团队 · 智能手表应用与主题商店", f"{public_base}/assets/logo_128.png", {"tier": 1, "label": "官方认证"}),
+            ("SAFETY_BOT", "Tovi安全护航", "AI 安全审查与社区风控官方助手", f"{public_base}/assets/safety_bot_128.png", {"tier": 1, "label": "官方认证"}),
+        ]
+        for btok, bnick, bbio, bav, bbadge in builtin_accounts:
+            sc = _fuzzy_score(bnick, bbio, btok)
+            if sc > 0:
+                wstat = works_by_owner.get(btok, {"rpk": 0, "theme": 0, "likes": 0, "samples": []})
+                rel = watch_store.get_relation_state(sd, viewer_tok, btok) if viewer_tok else {"isFollowing": False, "isMutual": False, "isBlockedByMe": False}
+                candidates.append((sc + 25.0, {
+                    "token": btok,
+                    "publicId": btok,
+                    "nickname": bnick,
+                    "bio": bbio,
+                    "avatarUrl": bav,
+                    "watchAvatarUrl": "/common/img/icon.png" if btok == "OFFICIAL" else "/common/img/ic/spark.png",
+                    "headframeUrl": "",
+                    "badge": bbadge,
+                    "level": {"lv": 6, "title": "官方"},
+                    "followersCount": watch_store.get_followers_count(sd, btok) if hasattr(watch_store, "get_followers_count") else 0,
+                    "worksCount": wstat["rpk"] + wstat["theme"],
+                    "rpkCount": wstat["rpk"],
+                    "themeCount": wstat["theme"],
+                    "totalLikes": wstat["likes"],
+                    "isSelf": False,
+                    "isFollowing": bool(rel.get("isFollowing")),
+                    "isMutual": bool(rel.get("isMutual")),
+                    "isBlockedByMe": bool(rel.get("isBlockedByMe")),
+                    "sampleWorks": wstat["samples"],
+                }))
+
+        # Community watch creators
+        follow_counts = watch_store.get_all_follower_counts(sd) if hasattr(watch_store, "get_all_follower_counts") else {}
+        for tok, w in wmap.items():
+            if not isinstance(w, dict):
+                continue
+            prof = watch_store._public_profile_view(w)
+            nick = str(prof.get("nickname") or "").strip()
+            bio = str(prof.get("bio") or "").strip()
+            pub_id = watch_store.public_id_for_token(sd, tok)
+            sc = _fuzzy_score(nick, bio, pub_id)
+            if sc <= 0:
+                continue
+            if account_sanctions.check_account_suspended(STORAGE_DIR := sd, watch_token=tok):
+                continue
+            badge = watch_store.get_badge_info(sd, tok)
+            wstat = works_by_owner.get(tok, {"rpk": 0, "theme": 0, "likes": 0, "samples": []})
+            flw = int(follow_counts.get(tok) or len(w.get("followers") or []))
+            if not flw and hasattr(watch_store, "get_followers_count"):
+                flw = int(watch_store.get_followers_count(sd, tok) or 0)
+            rel = watch_store.get_relation_state(sd, viewer_tok, tok) if (viewer_tok and viewer_tok != tok) else {"isFollowing": False, "isMutual": False, "isBlockedByMe": False}
+            av = str(prof.get("avatarUrl") or "")
+            if av.startswith("/"):
+                av = f"{public_base}{av}"
+            hf = str(prof.get("headframeUrl") or "")
+            if hf.startswith("/"):
+                hf = f"{public_base}{hf}"
+            tier_bonus = (5 - int(badge.get("tier") or 5)) * 4.0 if isinstance(badge, dict) and badge.get("tier") else 0.0
+            pop_bonus = min(15.0, flw * 0.4 + (wstat["rpk"] + wstat["theme"]) * 0.8)
+            candidates.append((sc + tier_bonus + pop_bonus, {
+                "token": pub_id,
+                "publicId": pub_id,
+                "nickname": nick or "Tovi 创作者",
+                "bio": bio,
+                "avatarUrl": av,
+                "watchAvatarUrl": f"{public_base}/api/v1/avatar/{pub_id}.png",
+                "headframeUrl": hf,
+                "badge": badge,
+                "level": watch_store.compute_level_info(int(w.get("xp") or 0)),
+                "followersCount": flw,
+                "worksCount": wstat["rpk"] + wstat["theme"],
+                "rpkCount": wstat["rpk"],
+                "themeCount": wstat["theme"],
+                "totalLikes": wstat["likes"],
+                "isSelf": bool(viewer_tok and viewer_tok == tok),
+                "isFollowing": bool(rel.get("isFollowing")),
+                "isMutual": bool(rel.get("isMutual")),
+                "isBlockedByMe": bool(rel.get("isBlockedByMe")),
+                "sampleWorks": wstat["samples"],
+            }))
+
+        candidates.sort(key=lambda pair: pair[0], reverse=True)
+        out = [c[1] for c in candidates[:limit]]
+        return web.json_response({"ok": True, "query": q_raw, "total": len(candidates), "authors": out, "items": out})
+
     # Register all routes
+    app.router.add_get("/api/v1/authors/search", handle_search_authors)
     app.router.add_post("/api/v1/authors/{token}/unfollow", handle_explicit_unfollow)
     app.router.add_post("/api/v1/authors/{token}/block", handle_block_user)
     app.router.add_delete("/api/v1/blacklist/{token}", handle_unblock_user)

@@ -57,6 +57,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STORAGE_DIR = os.environ.get("TOVI_STORAGE_DIR", os.path.join(os.path.dirname(BASE_DIR), "storage"))
 PUBLIC_BASE = os.environ.get("TOVI_PUBLIC_BASE", "https://play.tovistudio.top").rstrip("/")
 WATCH_RELAY_BASE = os.environ.get("TOVI_WATCH_RELAY_BASE", "https://static.tovistudio.top:8445").rstrip("/")
+SH_HTTP_DL_BASE = os.environ.get("TOVI_SH_HTTP_DL_BASE", "").rstrip("/")
 STATIC_CDN_BASE = os.environ.get("TOVI_STATIC_CDN_BASE", "").rstrip("/")
 MEDIA_CDN_BASE = os.environ.get("TOVI_MEDIA_CDN_BASE", "").rstrip("/")
 API_RELAY_BASE = (
@@ -71,19 +72,19 @@ CATALOG_PATH = os.path.join(STORAGE_DIR, "catalog.json")
 DIY_INDEX_PATH = os.path.join(STORAGE_DIR, "diy_index.json")
 DIAG_LOG_PATH = os.path.join(STORAGE_DIR, "diag.log")
 RPK_DIR = os.path.join(STORAGE_DIR, "rpk")
-STORE_VERSION = "5.8.6"
-STORE_VERSION_CODE = 586
+STORE_VERSION = "5.8.7"
+STORE_VERSION_CODE = 587
 STORE_FORCE_UPDATE = (os.environ.get("TOVI_FORCE_UPDATE", "1") == "1")
 STORE_CHANGELOG = (
-    "1. 【全面回退至 v5.7.8 经典极速下载链路与进度条】彻底移除导致小天才 C++ 底层拒连超时（st=0/45s假死）的带参 S3 与非 443 端口主源，全面恢复标准 443 纯净短链直连 + 经典平滑进度条，实测恢复 1-7 秒秒下；\n"
-    "2. 【全端上线「私信与协作组」加密系统 + 新增合规专项协议】支持互相关注、双图标取消关注/拉黑弹窗、未互关 1+1 防骚扰、互关 30 条/分纯文本+表情先审后发、长按撤回/引用/多选转发/举报、绿色认证开发者 5 人协作组（@提及/公告/头像/严审 RPK/一键内测码分享）、AES-256-GCM 全量加密落盘（含评论区）；\n"
-    "3. 【修复相册多选图片偏移渲染 Bug】重写相册网格为原生 stack 叠层与等宽边框，彻底消除多选时的图片偏移错位。"
+    "1. 【双管齐下彻底救活手表极速下载】新增上海边缘 80 端口免跳转极速直连下载通道（25ms 国内低延迟，实测 400KB 资源 0.67 秒下完）+ 香港 443 纯净无参短链秒切兜底，同时将手表超时放宽至 90-180 秒，彻底终结 28 秒提前超时冤杀；\n"
+    "2. 【独立微信/B站风全屏私信工作台 + 手表端私信重写】官网抽离独立「私信」顶级页面（零原生 Emoji、全高清 Noto PNG 富文本输入、零浏览器原生控件、5 分钟时间胶囊、右键/悬停菜单、右侧详情抽屉、输入 @ 弹成员）；手表端彻底重写并复用评论区原生输入器（100 枚高清表情），修复发送报服务器繁忙 Bug；\n"
+    "3. 【全端上线 B站/抖音式创作者模糊搜索】官网搜索框实时联想 + 搜索页「综合/创作者/应用/主题」大卡片展示（头像框/认证徽章/粉丝/代表作/直接关注与私信），手表首页搜索同步置顶展示相似创作者！"
 )
-RPK_COS_URL = f"{COS_PUBLIC_BASE}/rpk/tovi_play_5.8.6.rpk"
+RPK_COS_URL = f"{COS_PUBLIC_BASE}/rpk/tovi_play_5.8.7.rpk"
 
-# Targeted beta rollout (aligned with v5.8.6 stable global rollout)
-BETA_VERSION = os.environ.get("TOVI_BETA_VERSION", "5.8.6").strip()
-BETA_VERSION_CODE = int(os.environ.get("TOVI_BETA_VERSION_CODE", "586") or 586)
+# Targeted beta rollout (aligned with v5.8.7 stable global rollout)
+BETA_VERSION = os.environ.get("TOVI_BETA_VERSION", "5.8.7").strip()
+BETA_VERSION_CODE = int(os.environ.get("TOVI_BETA_VERSION_CODE", "587") or 587)
 BETA_TARGET_TOKENS = {
     watch_store.normalize_token(t)
     for t in os.environ.get("TOVI_BETA_TARGETS", "FB36QNQD").split(",")
@@ -469,11 +470,18 @@ def resolve_url_pair(u):
                 return s3_pub, hk_u
         if s_key.startswith(("p/", "img/")):
             return relay_u, (hk_u if hk_u != relay_u else "")
-        if s_key.startswith(("z/", "rpk/")):
-            # Battle-tested v5.7.8 policy (100% proven by live ND02/ND06A logs):
-            # XTC native C++ downloadThemeRes rejects BOTH non-443 ports (:8452/:8445) AND S3 presigned
-            # query strings (?AWSAccessKeyId=...) with st=0 / 45s stalls, whereas clean query-free port-443
-            # Dual-Cert origin (https://play.tovistudio.top/z/...) succeeds in 1-7 seconds consistently!
+        if s_key.startswith("z/"):
+            # Dual-path fast watch download:
+            # Primary: Shanghai domestic port-80 zero-TLS SSD-cached relay (25ms RTT, ~0.67s for 400KB)
+            # Fallback: HK standard port-443 clean query-free Dual-Cert origin (auto-switched on HTTP-80 block)
+            if SH_HTTP_DL_BASE and SH_HTTP_DL_BASE.startswith("http"):
+                sh_u = f"{SH_HTTP_DL_BASE}/tovi-z/{s_key[2:]}"
+                return sh_u, hk_u
+            return hk_u, ""
+        if s_key.startswith("rpk/"):
+            if SH_HTTP_DL_BASE and SH_HTTP_DL_BASE.startswith("http"):
+                sh_r = f"{SH_HTTP_DL_BASE}/tovi-rpk/{s_key[4:]}"
+                return hk_u, sh_r
             return hk_u, ""
     p, fb = cos_sync.build_dual_urls(s)
     return (p or s), fb
@@ -7672,7 +7680,7 @@ def create_app():
     app.router.add_get("/api/v1/pbg/tmp/{pid}.png", handle_pbg_tmp_png)
     app.router.add_post("/api/v1/profile/cover", handle_profile_cover)
     app.router.add_post("/api/v1/profile/web-bg", handle_profile_web_bg)
-    app.router.add_get("/api/v1/authors/search", handle_author_search)
+    # /api/v1/authors/search is registered by pm_routes.register_pm_routes (fuzzy creator search + sample works)
     app.router.add_get("/api/v1/authors/{token}", handle_author_detail)
     app.router.add_post("/api/v1/authors/{token}/follow", handle_author_follow)
     app.router.add_get("/api/v1/authors/{token}/following", lambda r: handle_author_list_rel(r, "following"))

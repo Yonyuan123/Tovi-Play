@@ -3,6 +3,14 @@
 All notable changes to **Tovi Play** are documented in this file.
 本文档记录 **Tovi Play** 的全部重要版本演进与修复历史。
 
+## [5.8.7] - 2027-01-02
+
+### UX Overhaul, Standalone Private Messages, Creator Fuzzy Search & Dual-Path Fast Watch Downloads / 独立微信风私信、创作者模糊搜索、手表私信重写与双通道极速下载
+- **Dual-Path Fast Watch Download (`90s/180s` Anti-Premature-Timeout + Port-80 Edge + Port-443 Fallback)**: Fixed live `ND02` 28 s premature timeout on 400 KB evening-peak downloads (`90s` regular / `180s` large font), added optional `TOVI_SH_HTTP_DL_BASE` domestic port-80 zero-TLS relay (~0.67 s for 400 KB) with instant automatic session-remembered fallback to clean port-443 HTTPS origin.
+- **Standalone Fullscreen WeChat / Bilibili-Style Private Messages (`#/pm`, V2 & V1)**: Extracted Private Messages & Collaboration Groups into a standalone top-level page with zero native browser controls (custom spring switches, dialogs, multi-select checks, dropzone) and zero native Unicode emojis (100% HD Google Noto PNG `/assets/emoji/e00..e99` + rich `contenteditable` inline PNG composer, `@mention` keyboard autocomplete, 5-min time dividers, hover/right-click menus, local pinning, and right slide-out detail drawer).
+- **Watch Private Messages Rewrite & Server 500 Fix**: Fixed `safety_engine.get_mute_status()` dict unpack 500 in `pm_routes.py`; rewrote `watch-app/src/pages/pmroom/page.js` in clean WeChat-Watch style reusing the proven `composer` (100 HD Noto PNG emojis + bidirectional native IME) and native `picker` menus.
+- **Bilibili / Douyin-Style Creator Fuzzy Search (`GET /api/v1/authors/search`, Web V2/V1 & Watch)**: Implemented multi-tier fuzzy scoring (exact/prefix/substring/subsequence/`SequenceMatcher`) returning rich creator cards with headframes, badges, stats, 3 sample works, live follow/PM buttons, live search suggestions on Web, and top creator cards inside Watch Home search.
+
 ## [5.8.6] - 2027-01-02
 
 ### Security, Encrypted Private Messages (私信), 5-Member Collaboration Groups (协作组) & Download Rollback / 端云加密私信与 5 人协作组、评论区密文落盘及下载链路回退

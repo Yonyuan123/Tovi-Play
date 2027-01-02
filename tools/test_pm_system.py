@@ -162,12 +162,16 @@ def run_all() -> None:
         assert_true("聊天" not in doc_blob, "FORBIDDEN WORD '聊天' found in pm_protocol!")
         print("[PASS] 10. Legal pm_protocol verified & zero forbidden '聊天' wording")
 
-        # 11. Check download rollback in server/app.py & watch-app/src/common/xtcBridge.js
+        # 11. Check dual-path download (SH HTTP-80 + HK 443 fallback + 90s/180s timeout) & Zero native controls/emoji in pm_ui.js
         app_src = (ROOT / "server" / "app.py").read_text(encoding="utf-8")
-        assert_true('return hk_u, ""' in app_src, "server/app.py resolve_url_pair must return pure port-443 hk_u")
+        assert_true("SH_HTTP_DL_BASE" in app_src and 'return hk_u, ""' in app_src, "server/app.py must support SH HTTP-80 primary + HK 443 fallback")
         bridge_src = (ROOT / "watch-app" / "src" / "common" / "xtcBridge.js").read_text(encoding="utf-8")
-        assert_true("var curPct = 8;" in bridge_src and "Math.min(86," in bridge_src, "xtcBridge.js must use rolled-back v5.7.8 smooth progress bar")
-        print("[PASS] 11. v5.7.8 download backend & watch progress bar rollback verified")
+        assert_true("var curPct = 8;" in bridge_src and "180000 : 90000" in bridge_src, "xtcBridge.js must use 90s/180s timeout & smooth progress bar")
+        pm_ui_src = (ROOT / "server" / "web" / "assets" / "pm_ui.js").read_text(encoding="utf-8")
+        assert_true("confirm(" not in pm_ui_src and "prompt(" not in pm_ui_src, "pm_ui.js MUST NOT use native confirm()/prompt()!")
+        assert_true('type="checkbox"' not in pm_ui_src, "pm_ui.js MUST NOT use native checkbox!")
+        assert_true("/assets/emoji/e" in pm_ui_src, "pm_ui.js must render HD Noto PNG emojis")
+        print("[PASS] 11. Dual-path download (90s/180s), zero native controls & HD PNG emojis verified")
 
     print("\nALL 11/11 v5.8.6 AUTOMATED CHECKS PASSED!")
 

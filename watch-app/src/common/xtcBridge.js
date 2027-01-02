@@ -531,6 +531,8 @@ function getRawThemeSummary(cb) {
   });
 }
 
+var _shHttp80Blocked = false;
+
 function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
   if (typeof onProgress === "function" && cb === undefined) {
     cb = onProgress;
@@ -546,12 +548,13 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
     return { cancel: function () {} };
   }
   var url = String(item.resUrl || "");
-  if (url.indexOf("http://127.0.0.1/tovi-z/") === 0) {
-    url = cache.DEFAULT_DL_BASE + "/" + url.slice("http://127.0.0.1/tovi-z/".length);
-  }
-  var activeUrl = url;
   var fallbackUrl = String(item.resUrlFallback || "");
   if (fallbackUrl.length >= 256) fallbackUrl = "";
+  if (_shHttp80Blocked && url.indexOf("http://") === 0 && fallbackUrl) {
+    url = fallbackUrl;
+    fallbackUrl = "";
+  }
+  var activeUrl = url;
   var retriedHttp80 = false;
   var retriedFallback = false;
   var key = String(item.resKey || item.id || "").slice(0, 32);
@@ -639,7 +642,7 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
   }
   progTimer = setTimeout(tickProg, 600);
 
-  var dlTimeoutMs = Number(item.sizeKb || 0) > 1500 ? 60000 : 28000;
+  var dlTimeoutMs = Number(item.sizeKb || 0) > 1500 ? 180000 : 90000;
   function resetDlTimeout() {
     if (timeoutTimer) { clearTimeout(timeoutTimer); timeoutTimer = null; }
     timeoutTimer = setTimeout(function () {
@@ -690,7 +693,7 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
   resetDlTimeout();
 
   ensureThemeListener((_cachedCaps && _cachedCaps.model) || "");
-  api.reportDiag("dl_start", { rt: rtype, rk: key, url: activeUrl, ver: 586, hasDl: !!(xtcMod && xtcMod.downloadThemeRes) });
+  api.reportDiag("dl_start", { rt: rtype, rk: key, url: activeUrl, ver: 587, hasDl: !!(xtcMod && xtcMod.downloadThemeRes) });
 
   function startNativeDownload() {
     if (cancelled || settled || switchedToAlbum) return;
@@ -724,11 +727,12 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
             return;
           }
           if (st !== 1 && st !== -8 && fallbackUrl && !retriedFallback) {
+            if (st === 0 && activeUrl.indexOf("http://") === 0) _shHttp80Blocked = true;
             retriedFallback = true;
             retriedHttp80 = false;
             activeUrl = fallbackUrl;
             api.reportDiag("dl_retry_fb", { rt: rtype, rk: key, url: activeUrl, st: st });
-            notifyProg(Math.max(curPct, 22), "切换备用存储源下载...");
+            notifyProg(Math.max(curPct, 22), "切换备用443高速源...");
             startNativeDownload();
             return;
           }

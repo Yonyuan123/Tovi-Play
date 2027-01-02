@@ -1522,23 +1522,53 @@
     };
   }
 
+  // ==================== 5.9 STANDALONE FULLSCREEN PRIVATE MESSAGES & COLLABORATION GROUPS (#/pm) ====================
+  async function renderPmPage(stage, qs, seq) {
+    V2.hideStickyBar();
+    const reqTid = (qs && qs.get("tid")) || "";
+    if (!V2.isAuthed()) {
+      stage.innerHTML = `
+        <div class="v2-card v2-empty" style="max-width:520px;margin:48px auto;padding:42px 24px;">
+          <div class="v2-empty-title">登录并绑定手表后使用私信与协作组</div>
+          <div style="font-size:13px;color:var(--ink-secondary);margin:6px 0 16px;">全量 AES-256-GCM 密文落盘 · 与手表端私信实时同步</div>
+          <button type="button" class="v2-btn v2-btn-primary" id="v2-pm-standalone-login">立即登录</button>
+        </div>
+      `;
+      const lb = stage.querySelector("#v2-pm-standalone-login");
+      if (lb) lb.onclick = openLoginSheet;
+      return;
+    }
+    stage.innerHTML = `<div id="v2-pm-standalone-root"></div>`;
+    const host = stage.querySelector("#v2-pm-standalone-root");
+    if (window.ToviPM && host) {
+      window.ToviPM.mountWorkspace(host, {
+        initialTid: reqTid,
+        onExit: () => V2.goBack("#/discover"),
+      });
+    }
+  }
+
   // ==================== 6. MESSAGES, URGE & ANNOUNCEMENTS (Full One-Click Mark-All-Read + Per-Tab Sync!) ====================
   async function renderMessages(stage, seq) {
     V2.hideStickyBar();
     const hq = new URLSearchParams((window.location.hash.split("?")[1] || ""));
     const reqTab = hq.get("tab") || "";
     const reqTid = hq.get("tid") || "";
-    let tab = ["pm", "noti", "ann", "urge"].includes(reqTab) ? reqTab : ((V2.isAuthed() && V2.state.unreadCount > 0) ? "noti" : "pm");
+    if (reqTab === "pm") {
+      V2.navigate(reqTid ? `#/pm?tid=${encodeURIComponent(reqTid)}` : "#/pm");
+      return;
+    }
+    let tab = ["noti", "ann", "urge"].includes(reqTab) ? reqTab : (V2.isAuthed() ? "noti" : "ann");
     let notiCat = "all";
 
     stage.innerHTML = `
       <div class="v2-sec-head" style="margin-bottom:14px;flex-wrap:wrap;gap:10px;">
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-          <h1 class="v2-sec-title" style="font-size:24px;">消息与私信中心</h1>
+          <h1 class="v2-sec-title" style="font-size:24px;">消息通知中心</h1>
           ${V2.isAuthed() ? `<button type="button" class="v2-btn v2-btn-tonal v2-btn-sm" id="v2-msg-readall-global">${V2.icon("check", 15)}<span>一键全部已读</span></button>` : ""}
+          <button type="button" class="v2-btn v2-btn-primary v2-btn-sm" id="v2-msg-go-pm">进入独立私信与协作组 →</button>
         </div>
         <div class="v2-seg">
-          <button type="button" class="v2-seg-btn ${tab === "pm" ? "active" : ""}" data-mtab="pm">私信与协作组</button>
           <button type="button" class="v2-seg-btn ${tab === "noti" ? "active" : ""}" data-mtab="noti">个人消息</button>
           <button type="button" class="v2-seg-btn ${tab === "ann" ? "active" : ""}" data-mtab="ann">官方公告</button>
           <button type="button" class="v2-seg-btn ${tab === "urge" ? "active" : ""}" data-mtab="urge">催更提醒</button>
@@ -1546,6 +1576,8 @@
       </div>
       <div id="v2-msg-body"><div class="v2-skel" style="height:180px;"></div></div>
     `;
+    const goPmBtn = stage.querySelector("#v2-msg-go-pm");
+    if (goPmBtn) goPmBtn.onclick = () => V2.navigate("#/pm");
 
     const globalReadBtn = stage.querySelector("#v2-msg-readall-global");
     if (globalReadBtn) {
@@ -3171,6 +3203,7 @@
     openAiDrawer,
     renderAuthorOrProfile,
     renderSuspendedView,
+    renderPmPage,
     renderMessages,
     renderEventsCenter,
     renderCredits,

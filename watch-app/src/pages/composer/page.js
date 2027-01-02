@@ -286,6 +286,9 @@ module.exports = function (toviRequire) {
           mode: "",
           itemId: "",
           itemName: "",
+          pmTid: "",
+          pmQuoteSeq: 0,
+          pmMentions: [],
           replyToId: "",
           replyToAuthor: "",
           replyToToken: "",
@@ -355,13 +358,22 @@ module.exports = function (toviRequire) {
           if (stashed.mode) rp.mode = stashed.mode;
           if (stashed.itemId) rp.itemId = stashed.itemId;
           if (stashed.itemName) rp.itemName = stashed.itemName;
+          if (stashed.pmTid) this.pmTid = String(stashed.pmTid);
+          if (stashed.pmQuoteSeq) this.pmQuoteSeq = Number(stashed.pmQuoteSeq || 0);
+          if (stashed.pmMentions && stashed.pmMentions.length) this.pmMentions = stashed.pmMentions.slice(0);
           if (stashed.replyToId) rp.replyToId = stashed.replyToId;
           if (stashed.replyToAuthor) rp.replyToAuthor = stashed.replyToAuthor;
           if (stashed.replyToToken) rp.replyToToken = stashed.replyToToken;
           if (stashed.cur !== undefined) rp.cur = stashed.cur;
         }
         this.mode = String(rp.mode || "comment");
-        if (this.mode === "bio") {
+        if (this.mode === "pm") {
+          this.maxLen = 80;
+          this.pageTitle = String(rp.itemName || "发送私信");
+          this.sendLabel = "发送";
+          this.targetTip = rp.replyToAuthor ? ("引用 @" + rp.replyToAuthor + " · 限80字") : "端云加密 · 限80字 · 支持100表情";
+          this.draftText = String(rp.cur || "").slice(0, 80);
+        } else if (this.mode === "bio") {
           this.maxLen = 80;
           this.pageTitle = "编辑简介";
           this.sendLabel = "保存";
@@ -419,6 +431,37 @@ module.exports = function (toviRequire) {
         var self = this;
         if (self.submitting) return;
         var clean = String(self.draftText || "").replace(/^\s+|\s+$/g, "").slice(0, self.maxLen || 80);
+        if (self.mode === "pm") {
+          if (!clean) {
+            bridge.toast("请输入私信内容或表情");
+            return;
+          }
+          if (!self.pmTid) {
+            bridge.toast("缺少会话标识，请返回重试");
+            return;
+          }
+          self.submitting = true;
+          api.sendPmMessage(self.pmTid, {
+            msgType: "text",
+            text: clean,
+            quoteSeq: self.pmQuoteSeq || 0,
+            mentions: self.pmMentions || []
+          }, function (ok, res, err) {
+            self.submitting = false;
+            if (ok && res && res.ok) {
+              try {
+                if (self.$app && self.$app.$def && self.$app.$def.data) {
+                  self.$app.$def.data._composerDone = { mode: "pm", tid: self.pmTid, message: res.message || null, ts: Date.now() };
+                }
+              } catch (ep) {}
+              bridge.toast("私信已发送");
+              bridge.navBack();
+            } else {
+              bridge.toast(api.humanError(res, err, "发送私信失败"));
+            }
+          });
+          return;
+        }
         if (self.mode !== "bio" && !clean && !self.cmtImages.length) {
           bridge.toast("请输入内容、表情或晒图");
           return;
