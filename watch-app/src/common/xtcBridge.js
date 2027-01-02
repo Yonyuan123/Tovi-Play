@@ -614,13 +614,12 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
 
   var startTs = Date.now();
   var stageStartTs = startTs;
-  var stageLabel = "国内高速源下载中";
+  var stageLabel = "高速源下载中";
   var stuckQueueCnt = 0;
   var alreadyInDlQueue = false;
   var fontListCnt = 0;
   var curPct = -1;
-  var lastStatePollTs = 0;
-  notifyProg(-1, "检查系统下载队列...");
+  notifyProg(-1, "准备下载中...");
 
   function checkLiveInstalled(onNotDone) {
     getThemeState(function (tokCheck, stCheck) {
@@ -668,19 +667,16 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
     });
   }
 
-  // Honest real-time elapsed clock (ZERO fake percentages; polls real firmware state every 3s)
+  // Pure lightweight local timer (ZERO xtcMod.getTheme() IPC polling during active downloadThemeRes,
+  // avoiding RTOS ThemeManager contention; honest elapsed seconds with zero fake percentages)
   function tickRealWait() {
     if (cancelled || settled || switchedToAlbum) return;
     var sec = Math.max(1, Math.floor((Date.now() - stageStartTs) / 1000));
     var qHint = stuckQueueCnt >= 3 ? ("(队列" + stuckQueueCnt + "项) ") : "";
     notifyProg(-1, qHint + stageLabel + " " + sec + "s");
-    if (Date.now() - lastStatePollTs >= 3000) {
-      lastStatePollTs = Date.now();
-      checkLiveInstalled(null);
-    }
-    progTimer = setTimeout(tickRealWait, 1000);
+    progTimer = setTimeout(tickRealWait, 2000);
   }
-  progTimer = setTimeout(tickRealWait, 1000);
+  progTimer = setTimeout(tickRealWait, 2000);
 
   // Single clean wait window (NEVER re-call downloadThemeRes on timeout so we NEVER leak zombies into downloadingResList!)
   var szKbNum = Number(item.sizeKb || 0);
@@ -704,7 +700,7 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
   }
 
   ensureThemeListener((_cachedCaps && _cachedCaps.model) || "");
-  api.reportDiag("dl_start", { rt: rtype, rk: key, url: activeUrl, ver: 583, hasDl: !!(xtcMod && xtcMod.downloadThemeRes) });
+  api.reportDiag("dl_start", { rt: rtype, rk: key, url: activeUrl, ver: 584, hasDl: !!(xtcMod && xtcMod.downloadThemeRes) });
 
   function startNativeDownload() {
     if (cancelled || settled || switchedToAlbum) return;
@@ -2063,12 +2059,15 @@ function bootDiagOnce() {
         getRawThemeSummary(function (tok, tsum) {
           probeCapabilities(false, function (caps) {
             var qItems = [];
+            var qRaw = [];
             try {
               var rawDl = st0 && st0.raw && st0.raw.downloadingResList;
               if (rawDl && typeof rawDl.length === "number") {
-                for (var qi = 0; qi < Math.min(rawDl.length, 10); qi++) {
-                  var q0 = rawDl[qi] || {};
-                  qItems.push({ rt: q0.resType || q0.type || 0, rk: String(q0.resKey || q0.resourceId || q0.id || ""), nm: String(q0.resName || q0.name || "").slice(0, 16) });
+                for (var qi = 0; qi < Math.min(rawDl.length, 6); qi++) {
+                  var q0 = rawDl[qi];
+                  try { qRaw.push(String(typeof q0 === "string" ? q0 : JSON.stringify(q0)).slice(0, 140)); } catch (eQr) {}
+                  var parsedQ = _parseDownloadingEntry(q0);
+                  qItems.push({ rt: parsedQ.rt, rk: parsedQ.rk, nm: parsedQ.nm.slice(0, 16) });
                 }
               }
             } catch (eQ) {}
@@ -2090,7 +2089,8 @@ function bootDiagOnce() {
               hasMedia: !!(mediaMod && mediaMod.saveToAlbum),
               hasFile: !!(fileMod && fileMod.writeArrayBuffer),
               themeSum: tsum,
-              dlQueueItems: qItems
+              dlQueueItems: qItems,
+              dlQueueRaw: qRaw
             });
           });
         });
@@ -3228,6 +3228,36 @@ function hasInstalledApp(pkgNames, cb) {
   checkNext();
 }
 
+function _parseDownloadingEntry(raw) {
+  if (!raw) return { rt: 0, rk: "", nm: "" };
+  if (typeof raw === "string" || typeof raw === "number") {
+    var s0 = String(raw);
+    var m0 = s0.match(/(\d{2,12})/);
+    return { rt: 19, rk: m0 ? m0[1] : s0, nm: s0.slice(0, 24) };
+  }
+  var rt = Number(raw.resType || raw.type || raw.resourceType || raw.themeType || 0) || 0;
+  var rk = String(
+    raw.resKey || raw.resourceId || raw.sourceId || raw.resGlobalId ||
+    raw.themeId || raw.themeKey || raw.key || raw.id || raw.downloadId || ""
+  );
+  var nm = String(raw.resName || raw.name || raw.title || "");
+  var u = String(raw.resUrl || raw.url || raw.downloadUrl || raw.path || "");
+  if (!rk && u) {
+    var mu = u.match(/\/(\d+)\.zip/i);
+    if (mu) rk = mu[1];
+  }
+  if (!rt && u) {
+    var ul = u.toLowerCase();
+    if (ul.indexOf("/font/") >= 0) rt = 19;
+    else if (ul.indexOf("/dial/") >= 0) rt = 9;
+    else if (ul.indexOf("/icon") >= 0) rt = 10;
+    else if (ul.indexOf("/headframe/") >= 0) rt = 8;
+    else if (ul.indexOf("/wallpaper/") >= 0) rt = 15;
+    else if (ul.indexOf("/bubble/") >= 0) rt = 7;
+  }
+  return { rt: rt, rk: rk, nm: nm };
+}
+
 function cleanDownloadQueue(cb) {
   getThemeState(function (ok, st) {
     var list = (ok && st && st.raw && st.raw.downloadingResList && typeof st.raw.downloadingResList.length === "number")
@@ -3235,12 +3265,15 @@ function cleanDownloadQueue(cb) {
       : [];
     var beforeCnt = list.length;
     var items = [];
+    var rawDump = [];
     for (var i = 0; i < list.length; i++) {
-      var it = list[i] || {};
+      var it = list[i];
+      try { rawDump.push(String(typeof it === "string" ? it : JSON.stringify(it)).slice(0, 140)); } catch (eRd) {}
+      var p = _parseDownloadingEntry(it);
       items.push({
-        rt: Number(it.resType || it.type || 19),
-        rk: String(it.resKey || it.resourceId || it.id || ""),
-        nm: String(it.resName || it.name || "")
+        rt: p.rt || 19,
+        rk: p.rk,
+        nm: p.nm
       });
     }
     var tsRootFiles = [];
@@ -3249,7 +3282,7 @@ function cleanDownloadQueue(cb) {
         var afterCnt = (ok2 && st2 && st2.raw && st2.raw.downloadingResList && typeof st2.raw.downloadingResList.length === "number")
           ? st2.raw.downloadingResList.length
           : beforeCnt;
-        api.reportDiag("queue_clean_done", { before: beforeCnt, after: afterCnt, items: items.slice(0, 10), tsRoot: tsRootFiles.slice(0, 20) });
+        api.reportDiag("queue_clean_done", { before: beforeCnt, after: afterCnt, items: items.slice(0, 10), rawDump: rawDump.slice(0, 6), tsRoot: tsRootFiles.slice(0, 20) });
         if (cb) {
           var msg = beforeCnt === 0
             ? "系统下载队列已清空(0项)"

@@ -69,25 +69,25 @@ CATALOG_PATH = os.path.join(STORAGE_DIR, "catalog.json")
 DIY_INDEX_PATH = os.path.join(STORAGE_DIR, "diy_index.json")
 DIAG_LOG_PATH = os.path.join(STORAGE_DIR, "diag.log")
 RPK_DIR = os.path.join(STORAGE_DIR, "rpk")
-STORE_VERSION = "5.8.3"
-STORE_VERSION_CODE = 583
+STORE_VERSION = "5.8.4"
+STORE_VERSION_CODE = 584
 STORE_FORCE_UPDATE = (os.environ.get("TOVI_FORCE_UPDATE", "1") == "1")
 STORE_CHANGELOG = (
-    "1. 【彻底重构手表下载加速链路】主题/字体/表盘主源切换至国内低延迟边缘节点（解决跨境小窗口丢包导致假死），RPK 软件及自更新（方式2/3）支持高速对象存储直连加速；\n"
-    "2. 【彻底杜绝下载队列积压泄露 + 一键清队列】重写 downloadThemeRes 调度逻辑，不再在超时时重复提交导致系统 downloadingResList 不断膨胀，并在「设置 → 存储与清理」新增「深度清理下载队列」按钮；\n"
-    "3. 【修复 RPK 软件安装 403 网络错误】修复服务端 /rpk-media/pkgs/ 静态路径重定向异常，全面恢复软件安装与应用自更新。"
+    "1. 【彻底修复手表下载卡死与 16 秒假死】实机日志定位到小天才 C++ 底层 downloadThemeRes 拒连非 443 端口（导致每次先白等 16 秒报 st=0），全面回归标准 443 端口直连 + 签名高速备源；\n"
+    "2. 【移除下载期高频 getTheme 轮询干扰】恢复旧版下载期间零系统 IPC 干扰的纯净等待机制，避免单线程 RTOS ThemeManager 抢锁卡死，保留真实计时显示；\n"
+    "3. 【升级下载队列诊断与清理】完整抓取系统 downloadingResList 原始字段并扩展多键名解析，彻底定位并清理顽固积压队列。"
 )
-RPK_COS_URL = f"{COS_PUBLIC_BASE}/rpk/tovi_play_5.8.3.rpk"
+RPK_COS_URL = f"{COS_PUBLIC_BASE}/rpk/tovi_play_5.8.4.rpk"
 
-# Targeted beta rollout (aligned with v5.8.3 stable global rollout)
-BETA_VERSION = os.environ.get("TOVI_BETA_VERSION", "5.8.3").strip()
-BETA_VERSION_CODE = int(os.environ.get("TOVI_BETA_VERSION_CODE", "583") or 583)
+# Targeted beta rollout (aligned with v5.8.4 stable global rollout)
+BETA_VERSION = os.environ.get("TOVI_BETA_VERSION", "5.8.4").strip()
+BETA_VERSION_CODE = int(os.environ.get("TOVI_BETA_VERSION_CODE", "584") or 584)
 BETA_TARGET_TOKENS = {
     watch_store.normalize_token(t)
     for t in os.environ.get("TOVI_BETA_TARGETS", "").split(",")
     if watch_store.normalize_token(t)
 }
-BETA_RPK_FILENAME = os.environ.get("TOVI_BETA_RPK_FILE", "tovi_play_5.8.3.rpk").strip()
+BETA_RPK_FILENAME = os.environ.get("TOVI_BETA_RPK_FILE", "tovi_play_5.8.4.rpk").strip()
 
 
 def _resolve_latest_rpk_path():
@@ -449,10 +449,12 @@ def resolve_url_pair(u):
         if s.startswith(prefix):
             s = f"{DL_BASE}/{s[len(prefix):]}"
             break
-    # Watch-safe canonical query-free short URLs:
-    # 1. If S3 public-read prefix rules are active, serve direct query-free S3 CDN URL with Edge Relay fallback.
-    # 2. Otherwise (private S3 presigned ?AWSAccessKeyId rejected by XTC native C++ downloadThemeRes),
-    #    serve Low-RTT Edge Relay (api.example.com) PRIMARY with Dual-Cert Primary (play.example.com) FALLBACK.
+    # Watch-safe canonical URLs (verified on real ND02 firmware 3.3.4 logs):
+    # 1. If S3 public-read prefix rules are active (port 443 RSA TLS1.2), serve direct query-free S3 CDN URL.
+    # 2. Preview images (/p/, /img/) are fetched by JS/image loader which supports low-RTT edge relay ports.
+    # 3. Native C++ downloaders (downloadThemeRes for /z/, installApp for /rpk/) REJECT non-443 ports
+    #    (0 edge hits, st=0 after 16s), while standard port 443 succeeds directly.
+    #    Always serve port-443 Dual-Cert Primary for /z/ & /rpk/, with compact S3 port-443 Presigned V2 fallback.
     s_key = cos_sync.extract_storage_key(s)
     if s_key and s_key.startswith(("z/", "rpk/", "p/", "img/")):
         hk_u = f"{PUBLIC_BASE}/{s_key}"
@@ -460,13 +462,19 @@ def resolve_url_pair(u):
         if cos_sync.s3_enabled() and cos_sync.is_s3_public_ready_nonblocking():
             s3_pub = cos_sync.s3_public_url_for_key(s_key)
             if s3_pub:
-                return s3_pub, relay_u
+                return s3_pub, hk_u
         if s_key.startswith(("p/", "img/")):
             return relay_u, (hk_u if hk_u != relay_u else "")
-        if cos_sync.s3_enabled() and cos_sync.s3_is_private():
-            cb, cr, _, _, _ = cos_sync._get_cos_config()
-            if not (cb and cr and cos_sync.is_cos_healthy_nonblocking()):
-                return relay_u, (hk_u if hk_u != relay_u else "")
+        if s_key.startswith(("z/", "rpk/")):
+            s3_fb = ""
+            if cos_sync.s3_enabled():
+                try:
+                    cand = cos_sync.sign_s3_get_url(s_key, expires=86400, quantize_sec=0)
+                    if cand and len(cand) < 250:
+                        s3_fb = cand
+                except Exception:
+                    s3_fb = ""
+            return hk_u, s3_fb
     p, fb = cos_sync.build_dual_urls(s)
     return (p or s), fb
 
