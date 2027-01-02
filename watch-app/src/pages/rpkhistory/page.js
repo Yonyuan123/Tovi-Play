@@ -3,6 +3,7 @@
 module.exports = function (toviRequire) {
   var TS = toviRequire("themeStyles");
   var api = toviRequire("api");
+  var cache = toviRequire("cache");
   var bridge = toviRequire("xtcBridge");
   var rpkInst = toviRequire("rpkInstaller");
 
@@ -97,7 +98,18 @@ module.exports = function (toviRequire) {
                           attr: {},
                           classList: ["heroMeta"],
                           children: [
-                            { type: "text", attr: { value: function () { return this.lh.title; } }, classList: ["heroTitle"] },
+                            {
+                              type: "text",
+                              attr: { value: function () { return this.lh.title; } },
+                              shown: function () { return !TS.shouldUseMarquee(this.lh.title, 10, this.mqOn); },
+                              classList: ["heroTitle"]
+                            },
+                            {
+                              type: "marquee",
+                              attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.lh.title; } },
+                              shown: function () { return TS.shouldUseMarquee(this.lh.title, 10, this.mqOn); },
+                              classList: ["heroTitleMq"]
+                            },
                             { type: "text", attr: { value: function () { return this.lh.verLine; } }, classList: ["heroVer"] }
                           ]
                         }
@@ -187,7 +199,18 @@ module.exports = function (toviRequire) {
                           attr: {},
                           classList: ["detHeroCol"],
                           children: [
-                            { type: "text", attr: { value: function () { return clipText(this.appName, 11); } }, classList: ["detTitle"] },
+                            {
+                              type: "text",
+                              attr: { value: function () { return clipText(this.appName, 11); } },
+                              shown: function () { return !TS.shouldUseMarquee(this.appName, 10, this.mqOn); },
+                              classList: ["detTitle"]
+                            },
+                            {
+                              type: "marquee",
+                              attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.appName; } },
+                              shown: function () { return TS.shouldUseMarquee(this.appName, 10, this.mqOn); },
+                              classList: ["detTitleMq"]
+                            },
                             { type: "text", attr: { value: function () { return "历史版 v" + this.selVerName + " · code " + this.selVerCode; } }, classList: ["detVerLine"] },
                             { type: "text", attr: { value: function () { return this.selMetaLine; } }, classList: ["detMeta"] }
                           ]
@@ -275,6 +298,7 @@ module.exports = function (toviRequire) {
       ".heroIc": { width: "38px", height: "38px", borderRadius: "10px", marginRight: "10px", backgroundColor: TS.COLORS.surfaceHigh },
       ".heroMeta": { width: "150px", flexDirection: "column" },
       ".heroTitle": { width: "150px", fontSize: "14px", fontWeight: "bold", color: TS.COLORS.onSurface, lines: 1, textOverflow: "ellipsis" },
+      ".heroTitleMq": { width: "150px", height: "20px", fontSize: "14px", fontWeight: "bold", color: TS.COLORS.onSurface },
       ".heroVer": { width: "150px", fontSize: "11px", color: TS.COLORS.primary, marginTop: "2px", lines: 1, textOverflow: "ellipsis" },
       ".heroSub": { width: "198px", fontSize: "11px", color: TS.COLORS.onSurfaceVariant, marginTop: "7px" },
       ".verCard": { width: "224px", flexDirection: "column", padding: "11px", borderRadius: "16px", backgroundColor: TS.COLORS.card, borderWidth: "1px", borderColor: TS.COLORS.outline, "opacity:active": "0.75" },
@@ -294,6 +318,7 @@ module.exports = function (toviRequire) {
       ".detIc": { width: "44px", height: "44px", borderRadius: "12px", marginRight: "10px", backgroundColor: TS.COLORS.surfaceHigh },
       ".detHeroCol": { width: "144px", flexDirection: "column" },
       ".detTitle": { width: "144px", fontSize: "15px", fontWeight: "bold", color: TS.COLORS.onSurface, lines: 1, textOverflow: "ellipsis" },
+      ".detTitleMq": { width: "144px", height: "21px", fontSize: "15px", fontWeight: "bold", color: TS.COLORS.onSurface },
       ".detVerLine": { width: "144px", fontSize: "11px", fontWeight: "bold", color: TS.COLORS.primary, marginTop: "2px", lines: 1, textOverflow: "ellipsis" },
       ".detMeta": { width: "144px", fontSize: "10px", color: TS.COLORS.onSurfaceVariant, marginTop: "2px" },
       ".chkBox": { width: "198px", flexDirection: "column", marginTop: "10px", padding: "9px", borderRadius: "12px", backgroundColor: TS.COLORS.surfaceHigh, borderWidth: "1px", borderColor: TS.COLORS.tealContainer },
@@ -339,11 +364,15 @@ module.exports = function (toviRequire) {
           selDescText: "",
           selChangelog: "",
           selPkgPermLine: "",
-          verCheckLine: "正在检测本机版本..."
+          verCheckLine: "正在检测本机版本...",
+          subMode: "marquee",
+          mqOn: true,
+          mqScrollAmount: "25"
         };
       },
       onInit: function (params) {
         bridge.enableSwipeBack();
+        TS.syncMqPrefs(this, cache);
         var p = bridge.readRouteParams(this, params, "rpkhistory", ["appId"]);
         if (p && p.appId) this.appId = String(p.appId);
         var def = this.$app && this.$app.$def && this.$app.$def.data;

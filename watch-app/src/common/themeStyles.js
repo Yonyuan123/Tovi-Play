@@ -1,21 +1,36 @@
 // NovaBili 1.0.3 x Google Material Design 3 Dark Design Tokens (240x240 OLED-first)
 module.exports = {
-  APP_VERSION_NAME: "5.8.0",
-  APP_VERSION_CODE: 580,
+  APP_VERSION_NAME: "5.8.1",
+  APP_VERSION_CODE: 581,
   APP_CHANNEL_LABEL: "正式版",
   APP_BRAND_NAME: "Tovi Play",
-  // Only enable marquee when the string actually overflows the slot width (prevents chaotic scrolling everywhere)
+  // Only enable marquee when visual width actually overflows the slot (CJK=1.0, ASCII=0.62)
   shouldUseMarquee: function (raw, maxLen, isMarquee) {
     if (!isMarquee) return false;
     var s = String(raw || "").replace(/\s+/g, " ");
-    var lim = Math.max(5, Number(maxLen || 10));
-    return s.length > lim;
+    if (!s) return false;
+    var lim = Math.max(4, Number(maxLen || 9)) * 0.88;
+    var w = 0;
+    for (var i = 0; i < s.length; i++) {
+      w += (s.charCodeAt(i) > 127 ? 1 : 0.62);
+    }
+    return w > lim;
+  },
+  syncMqPrefs: function (vm, cacheMod, cb) {
+    this.getSubtitlePrefs(cacheMod, function (p) {
+      if (vm) {
+        vm.subMode = p.mode;
+        vm.mqOn = p.isMarquee;
+        vm.mqScrollAmount = p.scrollamount;
+      }
+      if (typeof cb === "function") cb(p);
+    });
   },
   SUBTITLE_MODES: [
-    { id: "head", label: "只显示前(默认)", desc: "关闭跑马灯，超长标题保留前半段并末尾省略", tag: "默认" },
+    { id: "marquee", label: "跑马灯滚动(默认)", desc: "全端超长文件名/标题/路径自动横向平滑滚动", tag: "默认" },
+    { id: "head", label: "只显示前", desc: "关闭跑马灯，超长标题保留前半段并末尾省略" },
     { id: "tail", label: "只显示后", desc: "关闭跑马灯，保留后半段内容（适合长前缀/包名）" },
     { id: "middle", label: "首尾保留", desc: "关闭跑马灯，同时保留开头与结尾、中间省略" },
-    { id: "marquee", label: "跑马灯滚动", desc: "启用手表原生 <marquee> 横向平滑滚动字幕", tag: "可调速" },
     { id: "wrap", label: "多行完整显示", desc: "关闭跑马灯，长标题自动换行展示（最多2行）" }
   ],
   MARQUEE_SPEEDS: [
@@ -26,14 +41,14 @@ module.exports = {
   ],
   getSubtitlePrefs: function (cacheMod, cb) {
     var self = this;
-    cacheMod.getPref("tovi_sub_mode", "head", function (m) {
-      var mode = String(m || "head");
-      if (mode !== "head" && mode !== "tail" && mode !== "middle" && mode !== "marquee" && mode !== "wrap") mode = "head";
+    cacheMod.getPref("tovi_sub_mode", "marquee", function (m) {
+      var mode = String(m || "marquee");
+      if (mode !== "head" && mode !== "tail" && mode !== "middle" && mode !== "marquee" && mode !== "wrap") mode = "marquee";
       cacheMod.getPref("tovi_mq_speed", "normal", function (sp) {
         var speedId = String(sp || "normal");
         var amount = "25";
         var speedLabel = "适中(25)";
-        var modeLabel = "只显示前(默认)";
+        var modeLabel = "跑马灯滚动(默认)";
         var i;
         for (i = 0; i < self.MARQUEE_SPEEDS.length; i++) {
           if (self.MARQUEE_SPEEDS[i].id === speedId) {

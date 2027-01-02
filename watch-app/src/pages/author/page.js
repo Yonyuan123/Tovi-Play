@@ -67,7 +67,14 @@ module.exports = function (toviRequire) {
             {
               type: "text",
               attr: { value: function () { return trimText((this.author && this.author.nickname) || this.fallbackName || "作者主页", 10); } },
+              shown: function () { return !TS.shouldUseMarquee((this.author && this.author.nickname) || this.fallbackName || "作者主页", 9, this.mqOn); },
               classList: ["hTitle"]
+            },
+            {
+              type: "marquee",
+              attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return (this.author && this.author.nickname) || this.fallbackName || "作者主页"; } },
+              shown: function () { return TS.shouldUseMarquee((this.author && this.author.nickname) || this.fallbackName || "作者主页", 9, this.mqOn); },
+              classList: ["hTitleMq"]
             },
             {
               type: "div",
@@ -151,7 +158,14 @@ module.exports = function (toviRequire) {
                     {
                       type: "text",
                       attr: { value: function () { return (this.author && this.author.nickname) || (this.loading ? "加载中..." : (this.fallbackName || "创作者")); } },
+                      shown: function () { return !TS.shouldUseMarquee((this.author && this.author.nickname) || this.fallbackName || "", 11, this.mqOn); },
                       classList: ["heroName"]
+                    },
+                    {
+                      type: "marquee",
+                      attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return (this.author && this.author.nickname) || this.fallbackName || "创作者"; } },
+                      shown: function () { return TS.shouldUseMarquee((this.author && this.author.nickname) || this.fallbackName || "", 11, this.mqOn); },
+                      classList: ["heroNameMq"]
                     },
                     {
                       type: "div",
@@ -473,8 +487,30 @@ module.exports = function (toviRequire) {
                       attr: {},
                       classList: ["metaCol"],
                       children: [
-                        { type: "text", attr: { value: function () { return this.row.title; } }, classList: function () { return ["rowTitle", this.fsTitleCls]; } },
-                        { type: "text", attr: { value: function () { return this.row.sub; } }, classList: ["rowSub"] }
+                        {
+                          type: "text",
+                          attr: { value: function () { return this.row.title; } },
+                          shown: function () { return !TS.shouldUseMarquee(this.row.fullTitle || this.row.title, 9, this.mqOn); },
+                          classList: function () { return ["rowTitle", this.fsTitleCls]; }
+                        },
+                        {
+                          type: "marquee",
+                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.row.fullTitle || this.row.title; } },
+                          shown: function () { return TS.shouldUseMarquee(this.row.fullTitle || this.row.title, 9, this.mqOn); },
+                          classList: function () { return ["rowTitleMq", this.fsTitleCls]; }
+                        },
+                        {
+                          type: "text",
+                          attr: { value: function () { return this.row.sub; } },
+                          shown: function () { return !TS.shouldUseMarquee(this.row.sub, 12, this.mqOn); },
+                          classList: ["rowSub"]
+                        },
+                        {
+                          type: "marquee",
+                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.row.sub; } },
+                          shown: function () { return TS.shouldUseMarquee(this.row.sub, 12, this.mqOn); },
+                          classList: ["rowSubMq"]
+                        }
                       ]
                     },
                     { type: "image", attr: { src: "/common/img/ic/arrow_r.png" }, classList: ["ic16r"] }
@@ -771,6 +807,20 @@ module.exports = function (toviRequire) {
         textOverflow: "ellipsis",
         lines: 1
       },
+      ".heroNameMq": {
+        width: "204px",
+        height: "26px",
+        fontSize: "18px",
+        fontWeight: "bold",
+        color: TS.COLORS.onSurface
+      },
+      ".hTitleMq": {
+        width: "136px",
+        height: "24px",
+        fontSize: "16px",
+        fontWeight: "bold",
+        color: TS.COLORS.onSurface
+      },
       ".badgePill": {
         flexDirection: "row",
         justifyContent: "center",
@@ -978,10 +1028,24 @@ module.exports = function (toviRequire) {
         lines: 1,
         textOverflow: "ellipsis"
       },
+      ".rowTitleMq": {
+        width: "138px",
+        height: "24px",
+        fontSize: "15px",
+        fontWeight: "bold",
+        color: TS.COLORS.onSurface
+      },
       ".fsTStd": { fontSize: "15px" },
       ".fsTLg": { fontSize: "17px" },
       ".fsTXl": { fontSize: "19px" },
       ".rowSub": {
+        width: "138px",
+        height: "20px",
+        fontSize: "12px",
+        color: TS.COLORS.onSurfaceVariant,
+        marginTop: "2px"
+      },
+      ".rowSubMq": {
         width: "138px",
         height: "20px",
         fontSize: "12px",
@@ -1207,7 +1271,10 @@ module.exports = function (toviRequire) {
           pbgItems: [],
           opMsg: "",
           opTone: "busy",
-          fsTitleCls: "fsTStd"
+          fsTitleCls: "fsTStd",
+          subMode: "marquee",
+          mqOn: true,
+          mqScrollAmount: "25"
         };
       },
       onInit: function (params) {
@@ -1218,6 +1285,7 @@ module.exports = function (toviRequire) {
         var def = this.$app && this.$app.$def && this.$app.$def.data;
         self.loadingImgs = (def && def.loadingImgs) ? def.loadingImgs : [];
         self.syncFont();
+        TS.syncMqPrefs(self, cache);
         bridge.enableSwipeBack();
         var rp = bridge.getRouterParams() || {};
         var tok = (params && params.token) || rp.token || self.token || "OFFICIAL";

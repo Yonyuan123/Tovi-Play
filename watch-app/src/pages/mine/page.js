@@ -158,8 +158,30 @@ module.exports = function (toviRequire) {
                       attr: {},
                       classList: ["metaCol"],
                       children: [
-                        { type: "text", attr: { value: function () { return this.it.displayName; } }, classList: function () { return ["cardTitle", this.fsTitleCls]; } },
-                        { type: "text", attr: { value: function () { return this.it.sub; } }, classList: ["cardSub"] },
+                        {
+                          type: "text",
+                          attr: { value: function () { return this.it.displayName; } },
+                          shown: function () { return !TS.shouldUseMarquee(this.it.displayName, 9, this.mqOn); },
+                          classList: function () { return ["cardTitle", this.fsTitleCls]; }
+                        },
+                        {
+                          type: "marquee",
+                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.it.displayName; } },
+                          shown: function () { return TS.shouldUseMarquee(this.it.displayName, 9, this.mqOn); },
+                          classList: function () { return ["cardTitleMq", this.fsTitleCls]; }
+                        },
+                        {
+                          type: "text",
+                          attr: { value: function () { return this.it.sub; } },
+                          shown: function () { return !TS.shouldUseMarquee(this.it.sub, 11, this.mqOn); },
+                          classList: ["cardSub"]
+                        },
+                        {
+                          type: "marquee",
+                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.it.sub; } },
+                          shown: function () { return TS.shouldUseMarquee(this.it.sub, 11, this.mqOn); },
+                          classList: ["cardSubMq"]
+                        },
                         {
                           type: "text",
                           attr: { value: function () { return this.it.badgeText; } },
@@ -425,10 +447,24 @@ module.exports = function (toviRequire) {
         lines: 1,
         textOverflow: "ellipsis"
       },
+      ".cardTitleMq": {
+        width: "136px",
+        height: "24px",
+        fontSize: "16px",
+        fontWeight: "bold",
+        color: TS.COLORS.onSurface
+      },
       ".fsTStd": { fontSize: "16px" },
       ".fsTLg": { fontSize: "18px" },
       ".fsTXl": { fontSize: "20px" },
       ".cardSub": {
+        width: "136px",
+        height: "20px",
+        fontSize: "13px",
+        color: TS.COLORS.onSurfaceVariant,
+        marginTop: "1px"
+      },
+      ".cardSubMq": {
         width: "136px",
         height: "20px",
         fontSize: "13px",
@@ -523,7 +559,10 @@ module.exports = function (toviRequire) {
           loading: true,
           quotaText: "表盘 0/20 · 清理",
           model: "",
-          fsTitleCls: "fsTStd"
+          fsTitleCls: "fsTStd",
+          subMode: "marquee",
+          mqOn: true,
+          mqScrollAmount: "25"
         };
       },
       onInit: function (params) {
@@ -537,6 +576,7 @@ module.exports = function (toviRequire) {
         self.loadingImgs = (def && def.loadingImgs) ? def.loadingImgs : [];
         bridge.enableSwipeBack();
         self.syncFont();
+        TS.syncMqPrefs(self, cache);
         var p = bridge.readRouteParams(self, params, "mine", ["mode"]);
         if (String(p.mode || "") === "rpk") {
           self.mineMode = "rpk";
@@ -630,6 +670,7 @@ module.exports = function (toviRequire) {
         var self = this;
         if (bridge.startWatchLoginPoller) bridge.startWatchLoginPoller(4500);
         self.syncFont();
+        TS.syncMqPrefs(self, cache);
         var def = self.$app && self.$app.$def && self.$app.$def.data;
         if (def && def._pickerResult && def._pickerResult.key === "mine_tab") {
           var pr = def._pickerResult;

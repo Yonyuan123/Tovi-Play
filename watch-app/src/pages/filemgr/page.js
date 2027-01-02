@@ -39,11 +39,13 @@ module.exports = function (toviRequire) {
         a: a,
         aIcon: a ? a.icon : "/common/img/ic/file_bin.png",
         aName: a ? a.splitName : "",
+        aFullName: a ? String(a.name || a.splitName || "") : "",
         aDir: !!(a && a.isDir),
         hasB: !!b,
         b: b,
         bIcon: b ? b.icon : "/common/img/ic/file_bin.png",
         bName: b ? b.splitName : "",
+        bFullName: b ? String(b.name || b.splitName || "") : "",
         bDir: !!(b && b.isDir)
       });
     }
@@ -141,7 +143,18 @@ module.exports = function (toviRequire) {
                   shown: function () { return this.curProtected; },
                   classList: ["ic12Lock"]
                 },
-                { type: "text", attr: { value: function () { return this.curPathShort; } }, classList: ["pathTxt"] }
+                {
+                  type: "text",
+                  attr: { value: function () { return this.curPathShort; } },
+                  shown: function () { return !TS.shouldUseMarquee(this.curPath || this.curPathShort, 10, this.mqOn); },
+                  classList: ["pathTxt"]
+                },
+                {
+                  type: "marquee",
+                  attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.curPath || this.curPathShort; } },
+                  shown: function () { return TS.shouldUseMarquee(this.curPath || this.curPathShort, 10, this.mqOn); },
+                  classList: ["pathTxtMq"]
+                }
               ]
             },
             {
@@ -190,8 +203,30 @@ module.exports = function (toviRequire) {
                           attr: {},
                           classList: ["fMeta"],
                           children: [
-                            { type: "text", attr: { value: function () { return this.f.shortName; } }, classList: function () { return ["fName", this.f.isDir ? "fNameDir" : "fNameFile"]; } },
-                            { type: "text", attr: { value: function () { return this.f.sub; } }, classList: function () { return ["fSub", this.f.isProt ? "fSubWarn" : "fSubNorm"]; } }
+                            {
+                              type: "text",
+                              attr: { value: function () { return this.f.shortName; } },
+                              shown: function () { return !TS.shouldUseMarquee(this.f.name || this.f.shortName, 10, this.mqOn); },
+                              classList: function () { return ["fName", this.f.isDir ? "fNameDir" : "fNameFile"]; }
+                            },
+                            {
+                              type: "marquee",
+                              attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.f.name || this.f.shortName; } },
+                              shown: function () { return TS.shouldUseMarquee(this.f.name || this.f.shortName, 10, this.mqOn); },
+                              classList: function () { return ["fNameMq", this.f.isDir ? "fNameDir" : "fNameFile"]; }
+                            },
+                            {
+                              type: "text",
+                              attr: { value: function () { return this.f.sub; } },
+                              shown: function () { return !TS.shouldUseMarquee(this.f.sub, 14, this.mqOn); },
+                              classList: function () { return ["fSub", this.f.isProt ? "fSubWarn" : "fSubNorm"]; }
+                            },
+                            {
+                              type: "marquee",
+                              attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.f.sub; } },
+                              shown: function () { return TS.shouldUseMarquee(this.f.sub, 14, this.mqOn); },
+                              classList: function () { return ["fSubMq", this.f.isProt ? "fSubWarn" : "fSubNorm"]; }
+                            }
                           ]
                         }
                       ]
@@ -263,7 +298,18 @@ module.exports = function (toviRequire) {
                       },
                       children: [
                         { type: "image", attr: { src: function () { return this.sp.aIcon; } }, shown: function () { return this.sp.hasA; }, classList: ["spIc"] },
-                        { type: "text", attr: { value: function () { return this.sp.aName; } }, shown: function () { return this.sp.hasA; }, classList: function () { return ["spName", this.sp.aDir ? "fNameDir" : "fNameFile"]; } }
+                        {
+                          type: "text",
+                          attr: { value: function () { return this.sp.aName; } },
+                          shown: function () { return this.sp.hasA && !TS.shouldUseMarquee(this.sp.aFullName || this.sp.aName, 6, this.mqOn); },
+                          classList: function () { return ["spName", this.sp.aDir ? "fNameDir" : "fNameFile"]; }
+                        },
+                        {
+                          type: "marquee",
+                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.sp.aFullName || this.sp.aName; } },
+                          shown: function () { return this.sp.hasA && TS.shouldUseMarquee(this.sp.aFullName || this.sp.aName, 6, this.mqOn); },
+                          classList: function () { return ["spNameMq", this.sp.aDir ? "fNameDir" : "fNameFile"]; }
+                        }
                       ]
                     },
                     {
@@ -276,7 +322,18 @@ module.exports = function (toviRequire) {
                       },
                       children: [
                         { type: "image", attr: { src: function () { return this.sp.bIcon; } }, shown: function () { return this.sp.hasB; }, classList: ["spIc"] },
-                        { type: "text", attr: { value: function () { return this.sp.bName; } }, shown: function () { return this.sp.hasB; }, classList: function () { return ["spName", this.sp.bDir ? "fNameDir" : "fNameFile"]; } }
+                        {
+                          type: "text",
+                          attr: { value: function () { return this.sp.bName; } },
+                          shown: function () { return this.sp.hasB && !TS.shouldUseMarquee(this.sp.bFullName || this.sp.bName, 6, this.mqOn); },
+                          classList: function () { return ["spName", this.sp.bDir ? "fNameDir" : "fNameFile"]; }
+                        },
+                        {
+                          type: "marquee",
+                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.sp.bFullName || this.sp.bName; } },
+                          shown: function () { return this.sp.hasB && TS.shouldUseMarquee(this.sp.bFullName || this.sp.bName, 6, this.mqOn); },
+                          classList: function () { return ["spNameMq", this.sp.bDir ? "fNameDir" : "fNameFile"]; }
+                        }
                       ]
                     }
                   ]
@@ -385,7 +442,18 @@ module.exports = function (toviRequire) {
               attr: {},
               classList: ["sheetCard"],
               children: [
-                { type: "text", attr: { value: function () { return this.menuTarget ? this.menuTarget.name : ""; } }, classList: ["shTitle"] },
+                {
+                  type: "text",
+                  attr: { value: function () { return this.menuTarget ? this.menuTarget.name : ""; } },
+                  shown: function () { return !TS.shouldUseMarquee(this.menuTarget ? this.menuTarget.name : "", 15, this.mqOn); },
+                  classList: ["shTitle"]
+                },
+                {
+                  type: "marquee",
+                  attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.menuTarget ? this.menuTarget.name : ""; } },
+                  shown: function () { return TS.shouldUseMarquee(this.menuTarget ? this.menuTarget.name : "", 15, this.mqOn); },
+                  classList: ["shTitleMq"]
+                },
                 { type: "text", attr: { value: function () { return this.menuTarget ? this.menuTarget.sub : ""; } }, classList: ["shSub"] },
                 {
                   type: "div",
@@ -513,6 +581,7 @@ module.exports = function (toviRequire) {
       ".pathTap": { flexDirection: "row", alignItems: "center", width: "136px", height: "24px", paddingLeft: "4px", paddingRight: "4px" },
       ".ic12Lock": { width: "12px", height: "12px", marginRight: "3px" },
       ".pathTxt": { width: "118px", fontSize: "12px", color: TS.COLORS.secondary, lines: 1, textOverflow: "ellipsis" },
+      ".pathTxtMq": { width: "118px", height: "18px", fontSize: "12px", color: TS.COLORS.secondary },
       ".cntTxt": { width: "50px", fontSize: "11px", color: TS.COLORS.onSurfaceVariant, textAlign: "right", lines: 1 },
       ".listBox": { width: "240px", height: "170px", flexDirection: "column" },
       ".rowWrap": { width: "240px", height: "60px", paddingLeft: "6px", paddingRight: "6px", paddingTop: "3px", paddingBottom: "3px", flexDirection: "column" },
@@ -532,6 +601,7 @@ module.exports = function (toviRequire) {
       ".spCellEmpty": { backgroundColor: TS.COLORS.surface, borderColor: TS.COLORS.surface },
       ".spIc": { width: "18px", height: "18px", marginRight: "4px" },
       ".spName": { width: "80px", fontSize: "12px", fontWeight: "bold", lines: 1, textOverflow: "ellipsis" },
+      ".spNameMq": { width: "80px", height: "18px", fontSize: "12px", fontWeight: "bold" },
       ".emptyOverlay": { position: "fixed", left: "0px", top: "70px", width: "240px", height: "170px", backgroundColor: TS.COLORS.surface, justifyContent: "center", alignItems: "center", paddingLeft: "6px", paddingRight: "6px" },
       ".stCard": { width: "224px", borderRadius: "14px", backgroundColor: TS.COLORS.card, borderWidth: "1px", borderColor: TS.COLORS.outline, paddingTop: "14px", paddingBottom: "14px", paddingLeft: "10px", paddingRight: "10px", flexDirection: "column", alignItems: "center" },
       ".stTitle": { width: "200px", fontSize: "14px", fontWeight: "bold", color: TS.COLORS.onSurface, textAlign: "center" },
@@ -546,9 +616,11 @@ module.exports = function (toviRequire) {
       ".fIc": { width: "26px", height: "26px", marginRight: "8px" },
       ".fMeta": { flexDirection: "column", width: "144px" },
       ".fName": { width: "144px", fontSize: "14px", fontWeight: "bold", lines: 1, textOverflow: "ellipsis" },
+      ".fNameMq": { width: "144px", height: "20px", fontSize: "14px", fontWeight: "bold" },
       ".fNameDir": { color: "#FFD5A8" },
       ".fNameFile": { color: TS.COLORS.onSurface },
       ".fSub": { width: "144px", fontSize: "11px", marginTop: "2px", lines: 1 },
+      ".fSubMq": { width: "144px", height: "16px", fontSize: "11px", marginTop: "2px" },
       ".fSubNorm": { color: TS.COLORS.onSurfaceVariant },
       ".fSubWarn": { color: "#FBBF24" },
       ".moreBtn": { flexDirection: "column", width: "30px", height: "34px", borderRadius: "11px", backgroundColor: TS.COLORS.surfaceHigh, justifyContent: "center", alignItems: "center", "opacity:active": "0.7" },
@@ -567,6 +639,7 @@ module.exports = function (toviRequire) {
       ".mask": { position: "fixed", left: "0px", top: "0px", width: "240px", height: "240px", backgroundColor: "rgba(0,0,0,0.88)", justifyContent: "center", alignItems: "center" },
       ".sheetCard": { width: "228px", borderRadius: "16px", backgroundColor: TS.COLORS.card, borderWidth: "1px", borderColor: TS.COLORS.outline, paddingTop: "6px", paddingBottom: "6px", paddingLeft: "8px", paddingRight: "8px", flexDirection: "column", alignItems: "center" },
       ".shTitle": { width: "210px", fontSize: "13px", fontWeight: "bold", color: TS.COLORS.onSurface, textAlign: "center", lines: 1, textOverflow: "ellipsis" },
+      ".shTitleMq": { width: "210px", height: "19px", fontSize: "13px", fontWeight: "bold", color: TS.COLORS.onSurface },
       ".shSub": { width: "210px", fontSize: "10px", color: TS.COLORS.onSurfaceVariant, textAlign: "center", marginTop: "1px", marginBottom: "5px", lines: 1, textOverflow: "ellipsis" },
       ".shFullBtn": { width: "210px", height: "28px", borderRadius: "14px", justifyContent: "center", alignItems: "center", marginBottom: "5px", "opacity:active": "0.7" },
       ".shFullTxt": { width: "198px", fontSize: "11px", fontWeight: "bold", textAlign: "center", lines: 1 },
@@ -614,7 +687,11 @@ module.exports = function (toviRequire) {
           paneBPath: "D:/quickapp/install",
           paneALabel: "D:/",
           paneBLabel: "inst..",
+          curPath: "D:/",
           curPathShort: "D:/",
+          subMode: "marquee",
+          mqOn: true,
+          mqScrollAmount: "25",
           curProtected: false,
           countBadge: "扫描中",
           sortMode: "name_asc",
@@ -669,6 +746,7 @@ module.exports = function (toviRequire) {
         self._busyHandle = null;
         self._dirRenderSeq = 0;
         self._initStarted = true;
+        TS.syncMqPrefs(self, cache);
         SP.readListPrefs(cache, function (lp) {
           self._listPrefMode = lp.mode;
           self._antiCrash = lp.antiCrash;
@@ -683,6 +761,7 @@ module.exports = function (toviRequire) {
       },
       onShow: function () {
         var self = this;
+        TS.syncMqPrefs(self, cache);
         if (self._initStarted) {
           self._initStarted = false;
           return;
@@ -762,6 +841,7 @@ module.exports = function (toviRequire) {
       },
       syncPathHeader: function () {
         var cp = this.getCurPath();
+        this.curPath = cp;
         this.curPathShort = cp.length > 18 ? (".." + cp.slice(-16)) : cp;
         this.curProtected = FE.isProtectedPath(cp);
       },

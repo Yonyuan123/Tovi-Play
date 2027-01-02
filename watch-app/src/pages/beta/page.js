@@ -121,8 +121,30 @@ module.exports = function (toviRequire) {
                       attr: {},
                       classList: ["workCol"],
                       children: [
-                        { type: "text", attr: { value: function () { return this.bw.title; } }, classList: ["workTitle"] },
-                        { type: "text", attr: { value: function () { return this.bw.sub; } }, classList: ["workSub"] },
+                        {
+                          type: "text",
+                          attr: { value: function () { return this.bw.title; } },
+                          shown: function () { return !TS.shouldUseMarquee(this.bw.title, 11, this.mqOn); },
+                          classList: ["workTitle"]
+                        },
+                        {
+                          type: "marquee",
+                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.bw.title; } },
+                          shown: function () { return TS.shouldUseMarquee(this.bw.title, 11, this.mqOn); },
+                          classList: ["workTitleMq"]
+                        },
+                        {
+                          type: "text",
+                          attr: { value: function () { return this.bw.sub; } },
+                          shown: function () { return !TS.shouldUseMarquee(this.bw.sub, 15, this.mqOn); },
+                          classList: ["workSub"]
+                        },
+                        {
+                          type: "marquee",
+                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.bw.sub; } },
+                          shown: function () { return TS.shouldUseMarquee(this.bw.sub, 15, this.mqOn); },
+                          classList: ["workSubMq"]
+                        },
                         {
                           type: "div",
                           attr: {},
@@ -181,7 +203,9 @@ module.exports = function (toviRequire) {
       ".workIc": { width: "40px", height: "40px", borderRadius: "10px", marginRight: "10px", backgroundColor: TS.COLORS.surfaceHigh, objectFit: "cover" },
       ".workCol": { width: "152px", flexDirection: "column", alignItems: "flex-start" },
       ".workTitle": { width: "152px", fontSize: "13px", fontWeight: "bold", color: TS.COLORS.onSurface, lines: 1, textOverflow: "ellipsis" },
+      ".workTitleMq": { width: "152px", height: "19px", fontSize: "13px", fontWeight: "bold", color: TS.COLORS.onSurface },
       ".workSub": { width: "152px", fontSize: "10px", color: TS.COLORS.onSurfaceVariant, marginTop: "2px", lines: 1, textOverflow: "ellipsis" },
+      ".workSubMq": { width: "152px", height: "15px", fontSize: "10px", color: TS.COLORS.onSurfaceVariant, marginTop: "2px" },
       ".pill": { height: "20px", paddingLeft: "8px", paddingRight: "8px", borderRadius: "10px", marginTop: "4px", justifyContent: "center", alignItems: "center" },
       ".pillOwn": { backgroundColor: TS.COLORS.primaryContainer },
       ".pillJoin": { backgroundColor: TS.COLORS.tealContainer },
@@ -207,11 +231,15 @@ module.exports = function (toviRequire) {
           redeeming: false,
           loading: true,
           rows: [],
-          emptyRows: []
+          emptyRows: [],
+          subMode: "marquee",
+          mqOn: true,
+          mqScrollAmount: "25"
         };
       },
       onInit: function () {
         bridge.enableSwipeBack();
+        TS.syncMqPrefs(this, cache);
         this.loadMine();
       },
       openCodeIme: function () {

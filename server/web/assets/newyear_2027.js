@@ -50,38 +50,44 @@
   }
 
   function getAuthCreds() {
-    // Support both Web V2 (window.V2) and Web V1 (localStorage tovi_watches_v1)
+    // 1. Web V2 (real global is window.ToviV2!)
     try {
-      if (window.V2 && typeof window.V2.isAuthed === "function" && window.V2.isAuthed()) {
-        const w = (window.V2.getActiveWatch && window.V2.getActiveWatch()) || {};
-        const prof = (window.V2.state && window.V2.state.profile) || {};
-        return {
-          authed: true,
-          token: w.token || "",
-          session: w.sessionToken || "",
-          nickname: prof.nickname || w.alias || "2027 腕间同行者"
-        };
+      const v2 = window.ToviV2;
+      if (v2 && typeof v2.isAuthed === "function" && v2.isAuthed()) {
+        const w = (typeof v2.getActiveWatch === "function" ? v2.getActiveWatch() : null) || {};
+        const prof = (v2.state && v2.state.profile) || {};
+        const tok = w.token || (v2.state && v2.state.activeToken) || "";
+        if (tok) {
+          return {
+            authed: true,
+            viaV2: true,
+            token: tok,
+            session: w.sessionToken || "",
+            nickname: prof.nickname || w.alias || "2027 腕间同行者"
+          };
+        }
       }
     } catch (_) {}
+    // 2. Web V1 & cross-version localStorage fallback (tovi_bound_watches_v3)
     try {
-      const raw = safeLsGet("tovi_watches_v1");
-      const active = safeLsGet("tovi_active_watch_v1") || "";
+      const raw = safeLsGet("tovi_bound_watches_v3") || safeLsGet("tovi_watches_v1");
+      const active = safeLsGet("tovi_active_watch_v3") || safeLsGet("tovi_active_watch_v1") || "";
       if (raw) {
         const arr = JSON.parse(raw);
         if (Array.isArray(arr) && arr.length) {
           const w = arr.find((x) => x && x.token === active && !x._needsReauth) || arr.find((x) => x && x.token && !x._needsReauth);
           if (w && w.token) {
-            return { authed: true, token: w.token, session: w.sessionToken || "", nickname: w.alias || "2027 腕间同行者" };
+            return { authed: true, viaV2: false, token: w.token, session: w.sessionToken || "", nickname: w.alias || "2027 腕间同行者" };
           }
         }
       }
     } catch (_) {}
-    return { authed: false, token: "", session: "", nickname: "2027 腕间同行者" };
+    return { authed: false, viaV2: false, token: "", session: "", nickname: "2027 腕间同行者" };
   }
 
   function showMiniToast(msg) {
-    if (window.V2 && typeof window.V2.toast === "function") {
-      window.V2.toast(msg);
+    if (window.ToviV2 && typeof window.ToviV2.toast === "function") {
+      window.ToviV2.toast(msg);
       return;
     }
     let t = document.getElementById("ny27-mini-toast");
@@ -261,9 +267,9 @@
     const auth = getAuthCreds();
     if (!auth.authed) {
       showMiniToast("请先绑定手表登录后领取元旦 Credit 福利");
-      if (window.V2 && window.V2.social && window.V2.social.openLoginSheet) {
+      if (window.ToviV2 && window.ToviV2.social && window.ToviV2.social.openLoginSheet) {
         closeModal();
-        window.V2.social.openLoginSheet();
+        window.ToviV2.social.openLoginSheet();
       }
       return;
     }
@@ -271,15 +277,21 @@
     btn.disabled = true;
     btn.textContent = "领取中...";
     try {
-      const hdrs = { "Content-Type": "application/json", "X-Watch-Token": auth.token };
-      if (auth.session) hdrs["X-Web-Session"] = auth.session;
+      const callApi = async (url, reqOpts) => {
+        if (auth.viaV2 && window.ToviV2 && typeof window.ToviV2.api === "function") {
+          const r = await window.ToviV2.api(url, reqOpts);
+          return r.data || {};
+        }
+        const hdrs = { "Content-Type": "application/json", "X-Watch-Token": auth.token };
+        if (auth.session) hdrs["X-Web-Session"] = auth.session;
+        const r = await fetch(url, Object.assign({ headers: hdrs, credentials: "same-origin" }, reqOpts || {}));
+        return await r.json();
+      };
       const body = {};
       if (opts.code) body.code = opts.code;
       else if (opts.eventId) body.eventId = opts.eventId;
       else {
-        // Resolve active direct 2027 New Year event ID dynamically
-        const evResp = await fetch("/api/v1/credits/events", { headers: hdrs });
-        const evData = await evResp.json();
+        const evData = await callApi("/api/v1/credits/events");
         const evs = (evData && evData.events) || [];
         const hit = evs.find((e) => e && !e.requiresCode && !e.hasTask && /2027|元旦|新年/.test(String(e.title || "")));
         if (!hit) {
@@ -290,12 +302,14 @@
         }
         body.eventId = hit.id || hit.eventId;
       }
-      const r = await fetch("/api/v1/credits/events/claim", { method: "POST", headers: hdrs, body: JSON.stringify(body) });
-      const data = await r.json();
+      const data = await callApi("/api/v1/credits/events/claim", { method: "POST", body: JSON.stringify(body) });
       if (data && data.ok) {
         btn.textContent = "已领取 ✓";
         showMiniToast(`🎉 领取成功！+${data.reward} Credit（当前余额 ${data.balance}）`);
         launchFireworks();
+        if (window.ToviV2 && typeof window.ToviV2.refreshSession === "function") {
+          window.ToviV2.refreshSession();
+        }
       } else {
         const err = (data && data.error) || "领取失败";
         if (/已领取/.test(err)) {

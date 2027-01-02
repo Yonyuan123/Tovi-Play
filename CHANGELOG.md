@@ -3,13 +3,19 @@
 All notable changes to **Tovi Play** are documented in this file.
 本文档记录 **Tovi Play** 的全部重要版本演进与修复历史。
 
-## [Unreleased]
+## [5.8.1] - 2027-01-02
 
 ### Added & Fixed / 新增与修复
-- **Full-Server 12-Language Dynamic Translation / 全服 12 语种动态翻译**: Upgraded backend translation engine to SQLite WAL (`storage/i18n_cache.db` with automatic migration from legacy JSON) + 30k LRU + `X-Tovi-Lang` / `X-Tovi-Raw` transparent API middleware + distinct `zh-HK` / `zh-TW` terminology + Admin i18n Operations Center + country/region SVG flag switcher across Web V1, V2, and Admin.
-- **Watch Request Queue Priority Protection (`perfGuard.js`) / 手表请求队列高优保护与单测**: Fixed queue overflow eviction so low-priority jobs are always evicted before high-priority jobs; added automated unit test suite (`tools/test_perf_guard.cjs`).
-- **Font Worker Backpressure & Reproducible Benchmarks / 字体队列背压与可复现性能基准**: Enforced 18 MB upload cap on JSON base64 DIY font uploads, bounded pending queue (`MAX_FONT_WAITING=4`) with 20 s queue timeout (`HTTP 429`), and added zero-network benchmark runner (`tools/bench_perf.py`).
-- **CI Hardening / CI 流程加固**: Upgraded GitHub Actions to Node 24-native `v7` actions (`checkout@v7`, `setup-python@v7`, `setup-node@v7`) and exact manifest-driven `.rpk` verification.
+- **Watch Client Wide Marquee Expansion (`v5.8.1`, `versionCode 581`) / 手表全端智能跑马灯扩展**:
+  - Upgraded `themeStyles.js` default subtitle display mode to smart visual-width marquee (`CJK=1.0`, `ASCII=0.62`, auto-scrolling only when text actually overflows its slot) with shared `TS.syncMqPrefs` helper.
+  - Expanded native `<marquee>` support from 5 pages to **17 core pages**, including File Manager (`filemgr`: single-column file/folder names & subtitles, dual-pane split-screen Pane A/B names, breadcrumb path bar, and long-press action sheet title), File Viewer (`fileview`), Archive Explorer (`filezip`), My Resources (`mine`), Creator Profile (`author`), Messages (`messages`), Notice Detail (`notice`), RPK History (`rpkhistory`), RPK Upload (`rpkup`), Credits & Events (`credits`), Space Cleaner (`clean`), and Beta Channel (`beta`) (`app.js 190.37 KB`, 37-page VM check passed).
+- **Web V2 Full Feature Parity, Events Center & UX Polish / V2 官网活动中心、一键已读与全量功能移植**:
+  - Fixed 2027 New Year celebration modal falsely reporting unbound watch account (`window.V2` -> `window.ToviV2` and V1 storage key `tovi_bound_watches_v3`).
+  - Added **Mark All Read (`一键全部已读`)** across Message Center notifications, official announcements, and urge reminders, with instant unread badge sync.
+  - Ported dedicated **Events Center (`#/events`)** accessible to both logged-in users and guests, plus month-by-month Check-in Calendar navigation (`< 上月` / `下月 >`), Beta Hub authored/joined tabs + 1-click invite code copy, full 8-column Watch Compatibility Matrix & live device self-check in Settings, and Theme Upload beta whitelist field.
+  - Fixed custom select closing on internal menu scroll, search pagination race, `URL.createObjectURL` memory leak on screenshot thumbnails, secondary watch rename auth header targeting, global 401 session-expired prompt, legal tabs row alignment, and narrow-mobile podium layout.
+- **Full-Server 12-Language Dynamic Translation & Guest Preview / 全服 12 语种动态翻译与未登录访客预览**: Upgraded backend translation engine to SQLite WAL (`storage/i18n_cache.db`) + 30k LRU + `X-Tovi-Lang`/`X-Tovi-Raw` middleware + country/region SVG flag switcher + universal auto-language detection + strict guest preview with public downloads + multi-layer `server/ai_cache.py` deduplication.
+- **Watch Request Queue Priority Protection & CI Hardening / 请求队列高优保护与 CI 加固**: Fixed `perfGuard.js` priority eviction (`tools/test_perf_guard.cjs`), bounded `font_worker` queue (`MAX_FONT_WAITING=4`, 18 MB cap, 20 s timeout) + `tools/bench_perf.py`, upgraded GitHub Actions to Node 24-native `v7` actions.
 
 ## [5.8.0] - 2027-01-02
 

@@ -445,6 +445,12 @@
           window.ToviV2.social.renderSuspendedView(state.suspension);
         }
       }
+      if (res.status === 401 && data && data.requireAuth && state.activeToken) {
+        toast(data.error || "登录会话已过期，请重新验证手表账号");
+        if (window.ToviV2 && window.ToviV2.social && window.ToviV2.social.openLoginSheet) {
+          window.ToviV2.social.openLoginSheet();
+        }
+      }
       return { status: res.status, ok: res.ok && data.ok !== false, data };
     } catch (e) {
       return { status: 0, ok: false, data: { ok: false, error: "网络连接失败，请稍后重试" } };
@@ -1083,7 +1089,10 @@
     closeAllSelects();
   });
   window.addEventListener("resize", closeAllSelects);
-  window.addEventListener("scroll", closeAllSelects, true);
+  window.addEventListener("scroll", (e) => {
+    if (_openSelectPop && e && e.target && _openSelectPop.menu.contains(e.target)) return;
+    closeAllSelects();
+  }, true);
 
   function selectHtml(opts) {
     opts = opts || {};

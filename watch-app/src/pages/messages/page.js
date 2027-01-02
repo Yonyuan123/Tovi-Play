@@ -174,7 +174,18 @@ module.exports = function (toviRequire) {
                             { type: "image", attr: { src: "/common/img/ic/badge_1.png" }, classList: ["badgeIc12"] }
                           ]
                         },
-                        { type: "text", attr: { value: function () { return this.row.sub; } }, classList: ["msgSub"] }
+                        {
+                          type: "text",
+                          attr: { value: function () { return this.row.sub; } },
+                          shown: function () { return !TS.shouldUseMarquee(this.row.sub, 11, this.mqOn); },
+                          classList: ["msgSub"]
+                        },
+                        {
+                          type: "marquee",
+                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.row.sub; } },
+                          shown: function () { return TS.shouldUseMarquee(this.row.sub, 11, this.mqOn); },
+                          classList: ["msgSubMq"]
+                        }
                       ]
                     },
                     { type: "image", attr: { src: "/common/img/ic/arrow_r.png" }, classList: ["ic16r"] }
@@ -223,14 +234,27 @@ module.exports = function (toviRequire) {
                             { type: "text", attr: { value: function () { return this.row.tagStr; } }, classList: ["msgTag"] }
                           ]
                         },
-                        emoji.makeRichBox(
-                          function () { return !!(this.row && this.row.hasEm); },
-                          function () { return (this.row && this.row.sub) || ""; },
-                          function () { return (this.row && this.row.emRows) || []; },
-                          "msgSub",
-                          "em14",
-                          function () { return ["msgSub", this.fsBodyCls]; }
-                        )
+                        {
+                          type: "div",
+                          attr: {},
+                          shown: function () { return (this.row && this.row.hasEm) || !TS.shouldUseMarquee((this.row && this.row.sub) || "", 11, this.mqOn); },
+                          children: [
+                            emoji.makeRichBox(
+                              function () { return !!(this.row && this.row.hasEm); },
+                              function () { return (this.row && this.row.sub) || ""; },
+                              function () { return (this.row && this.row.emRows) || []; },
+                              "msgSub",
+                              "em14",
+                              function () { return ["msgSub", this.fsBodyCls]; }
+                            )
+                          ]
+                        },
+                        {
+                          type: "marquee",
+                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return (this.row && this.row.sub) || ""; } },
+                          shown: function () { return !(this.row && this.row.hasEm) && TS.shouldUseMarquee((this.row && this.row.sub) || "", 11, this.mqOn); },
+                          classList: function () { return ["msgSubMq", this.fsBodyCls]; }
+                        }
                       ]
                     },
                     { type: "image", attr: { src: "/common/img/ic/arrow_r.png" }, classList: ["ic16r"] }
@@ -427,6 +451,13 @@ module.exports = function (toviRequire) {
         textOverflow: "ellipsis",
         lines: 1
       },
+      ".msgSubMq": {
+        width: "146px",
+        height: "22px",
+        fontSize: "14px",
+        color: TS.COLORS.onSurfaceBody,
+        marginTop: "3px"
+      },
       ".fsTStd": { fontSize: "15px" },
       ".fsTLg": { fontSize: "17px" },
       ".fsTXl": { fontSize: "19px" },
@@ -509,13 +540,17 @@ module.exports = function (toviRequire) {
           loading: true,
           fgLoading: false,
           fsTitleCls: "fsTStd",
-          fsBodyCls: "fsBStd"
+          fsBodyCls: "fsBStd",
+          subMode: "marquee",
+          mqOn: true,
+          mqScrollAmount: "25"
         };
       },
       onInit: function () {
         var self = this;
         bridge.enableSwipeBack();
         self.syncFont();
+        TS.syncMqPrefs(self, cache);
         cache.getPref("tovi_watch_token", "", function (tok) {
           if (tok) {
             self.ownToken = tok;
@@ -530,6 +565,7 @@ module.exports = function (toviRequire) {
       },
       onShow: function () {
         this.syncFont();
+        TS.syncMqPrefs(this, cache);
       },
       syncFont: function () {
         var self = this;

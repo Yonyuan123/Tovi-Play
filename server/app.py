@@ -69,25 +69,25 @@ CATALOG_PATH = os.path.join(STORAGE_DIR, "catalog.json")
 DIY_INDEX_PATH = os.path.join(STORAGE_DIR, "diy_index.json")
 DIAG_LOG_PATH = os.path.join(STORAGE_DIR, "diag.log")
 RPK_DIR = os.path.join(STORAGE_DIR, "rpk")
-STORE_VERSION = "5.8.0"
-STORE_VERSION_CODE = 580
+STORE_VERSION = "5.8.1"
+STORE_VERSION_CODE = 581
 STORE_FORCE_UPDATE = (os.environ.get("TOVI_FORCE_UPDATE", "1") == "1")
 STORE_CHANGELOG = (
-    "1. 【彻底修复卡死加载】新增本地文件读取 2.5s 与状态合并 2.2s 超时兜底，修复并发队列满载丢弃回调导致一直显示“正在加载中”的根因；\n"
-    "2. 【极速切线与防饥饿】主页列表请求优先调度且主线超时缩短至 6 秒自动切换备用线路，避免后台请求堵死首屏加载；\n"
-    "3. 【全栈稳定性大升级】服务端字体编译进程隔离（0 阻塞）+ N+1 磁盘缓存加速 + 官网零请求/上传卡死全面修复。"
+    "1. 【全端跑马灯大扩展】默认开启智能视觉宽度跑马灯，全面覆盖文件管理器（单栏/双栏分屏/路径/操作弹窗）、文件预览、压缩包目录、我的资源、创作者主页、消息公告、历史版本、应用上传、积分活动、空间清理、内测通道等 17 个核心页面；\n"
+    "2. 【官网 V2 全面升级】新增独立活动中心与 2027 新年活动绑定修复、消息中心一键全部已读、签到日历按月翻阅、内测通道与设备兼容自检全面移植；\n"
+    "3. 【稳定性延续】保留 v5.8.0 零加载卡死与服务端字体进程隔离优化，仍可在设置中自由切换跑马灯速度或恢复截断模式。"
 )
-RPK_COS_URL = f"{COS_PUBLIC_BASE}/rpk/tovi_play_5.8.0.rpk"
+RPK_COS_URL = f"{COS_PUBLIC_BASE}/rpk/tovi_play_5.8.1.rpk"
 
-# Targeted beta rollout (aligned with v5.8.0 stable global rollout)
-BETA_VERSION = os.environ.get("TOVI_BETA_VERSION", "5.8.0").strip()
-BETA_VERSION_CODE = int(os.environ.get("TOVI_BETA_VERSION_CODE", "580") or 580)
+# Targeted beta rollout (aligned with v5.8.1 stable global rollout)
+BETA_VERSION = os.environ.get("TOVI_BETA_VERSION", "5.8.1").strip()
+BETA_VERSION_CODE = int(os.environ.get("TOVI_BETA_VERSION_CODE", "581") or 581)
 BETA_TARGET_TOKENS = {
     watch_store.normalize_token(t)
     for t in os.environ.get("TOVI_BETA_TARGETS", "").split(",")
     if watch_store.normalize_token(t)
 }
-BETA_RPK_FILENAME = os.environ.get("TOVI_BETA_RPK_FILE", "tovi_play_5.8.0.rpk").strip()
+BETA_RPK_FILENAME = os.environ.get("TOVI_BETA_RPK_FILE", "tovi_play_5.8.1.rpk").strip()
 
 
 def _resolve_latest_rpk_path():

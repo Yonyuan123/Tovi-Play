@@ -32,7 +32,18 @@ module.exports = function (toviRequire) {
               events: { click: function () { bridge.navBack(); } },
               children: [{ type: "image", attr: { src: "/common/img/ic/back.png" }, classList: ["ic16"] }]
             },
-            { type: "text", attr: { value: function () { return this.shortTitle; } }, classList: ["hTitle"] },
+            {
+              type: "text",
+              attr: { value: function () { return this.shortTitle; } },
+              shown: function () { return !TS.shouldUseMarquee(this.fileName || this.shortTitle, 10, this.mqOn); },
+              classList: ["hTitle"]
+            },
+            {
+              type: "marquee",
+              attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.fileName || this.shortTitle; } },
+              shown: function () { return TS.shouldUseMarquee(this.fileName || this.shortTitle, 10, this.mqOn); },
+              classList: ["hTitleMq"]
+            },
             {
               type: "div",
               attr: {},
@@ -92,7 +103,18 @@ module.exports = function (toviRequire) {
                   classList: ["rowCard"],
                   children: [
                     { type: "image", attr: { src: function () { return this.z.isDir ? "/common/img/ic/folder.png" : "/common/img/ic/file_bin.png"; } }, classList: ["rowIc"] },
-                    { type: "text", attr: { value: function () { return this.z.shortName; } }, classList: ["rowName"] },
+                    {
+                      type: "text",
+                      attr: { value: function () { return this.z.shortName; } },
+                      shown: function () { return !TS.shouldUseMarquee(this.z.name || this.z.shortName, 12, this.mqOn); },
+                      classList: ["rowName"]
+                    },
+                    {
+                      type: "marquee",
+                      attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.z.name || this.z.shortName; } },
+                      shown: function () { return TS.shouldUseMarquee(this.z.name || this.z.shortName, 12, this.mqOn); },
+                      classList: ["rowNameMq"]
+                    },
                     { type: "text", attr: { value: function () { return this.z.sizeTxt; } }, classList: ["rowSz"] }
                   ]
                 }
@@ -157,6 +179,7 @@ module.exports = function (toviRequire) {
       ".hBtn": { justifyContent: "center", alignItems: "center", width: "30px", height: "30px", borderRadius: "15px", backgroundColor: TS.COLORS.surfaceHigh, "opacity:active": "0.7" },
       ".ic16": { width: "16px", height: "16px" },
       ".hTitle": { width: "136px", fontSize: "13px", fontWeight: "bold", color: TS.COLORS.onSurface, textAlign: "center", lines: 1, textOverflow: "ellipsis" },
+      ".hTitleMq": { width: "136px", height: "19px", fontSize: "13px", fontWeight: "bold", color: TS.COLORS.onSurface },
       ".extBtn": { width: "44px", height: "28px", borderRadius: "14px", backgroundColor: TS.COLORS.primary, justifyContent: "center", alignItems: "center", "opacity:active": "0.7" },
       ".extTxt": { width: "40px", fontSize: "11px", fontWeight: "bold", color: "#FFFFFF", textAlign: "center" },
       ".infoBar": { flexDirection: "row", justifyContent: "space-between", alignItems: "center", width: "240px", height: "28px", paddingLeft: "8px", paddingRight: "8px", backgroundColor: "#11131A" },
@@ -172,6 +195,7 @@ module.exports = function (toviRequire) {
       ".rowCard": { flexDirection: "row", alignItems: "center", width: "228px", height: "34px", borderRadius: "10px", backgroundColor: TS.COLORS.card, borderWidth: "1px", borderColor: TS.COLORS.outline, paddingLeft: "8px", paddingRight: "8px" },
       ".rowIc": { width: "15px", height: "15px", marginRight: "6px" },
       ".rowName": { width: "144px", fontSize: "11px", color: TS.COLORS.onSurface, lines: 1, textOverflow: "ellipsis" },
+      ".rowNameMq": { width: "144px", height: "17px", fontSize: "11px", color: TS.COLORS.onSurface },
       ".rowSz": { width: "44px", fontSize: "10px", color: TS.COLORS.onSurfaceVariant, textAlign: "right", lines: 1 },
       ".pagerRow": { flexDirection: "row", justifyContent: "space-between", alignItems: "center", width: "240px", height: "36px", paddingLeft: "10px", paddingRight: "10px", backgroundColor: "#101218" },
       ".pgBtn": { width: "68px", height: "26px", borderRadius: "13px", justifyContent: "center", alignItems: "center" },
@@ -203,6 +227,9 @@ module.exports = function (toviRequire) {
           uri: "",
           fileName: "",
           shortTitle: "压缩包",
+          subMode: "marquee",
+          mqOn: true,
+          mqScrollAmount: "25",
           isRpk: false,
           curDir: "D:/",
           otherDir: "D:/",
@@ -222,6 +249,7 @@ module.exports = function (toviRequire) {
       onInit: function (params) {
         var self = this;
         bridge.enableSwipeBack();
+        TS.syncMqPrefs(self, cache);
         var def = self.$app && self.$app.$def && self.$app.$def.data;
         var pend = (def && def._fmPendingZip) ? def._fmPendingZip : null;
         if (def && def._fmPendingZip) def._fmPendingZip = null;

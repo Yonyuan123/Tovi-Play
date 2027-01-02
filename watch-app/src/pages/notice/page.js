@@ -136,7 +136,18 @@ module.exports = function (toviRequire) {
                   attr: {},
                   classList: ["titleCard"],
                   children: [
-                    { type: "text", attr: { value: function () { return this.noticeTitle; } }, classList: ["nTitle"] }
+                    {
+                      type: "text",
+                      attr: { value: function () { return this.noticeTitle; } },
+                      shown: function () { return !TS.shouldUseMarquee(this.noticeTitle, 13, this.mqOn); },
+                      classList: ["nTitle"]
+                    },
+                    {
+                      type: "marquee",
+                      attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.noticeTitle; } },
+                      shown: function () { return TS.shouldUseMarquee(this.noticeTitle, 13, this.mqOn); },
+                      classList: ["nTitleMq"]
+                    }
                   ]
                 }
               ]
@@ -287,6 +298,13 @@ module.exports = function (toviRequire) {
         fontWeight: "bold",
         color: TS.COLORS.onSurface
       },
+      ".nTitleMq": {
+        width: "208px",
+        height: "24px",
+        fontSize: "17px",
+        fontWeight: "bold",
+        color: TS.COLORS.onSurface
+      },
       ".bodyCard": {
         flexDirection: "column",
         width: "228px",
@@ -361,6 +379,9 @@ module.exports = function (toviRequire) {
           senderBadgeIcon: "/common/img/ic/badge_1.png",
           timeText: "",
           fallbackSnippet: "",
+          subMode: "marquee",
+          mqOn: true,
+          mqScrollAmount: "25",
           chunks: [{ idx: 0, text: "正在联网加载完整内容..." }]
         };
       },
@@ -368,6 +389,7 @@ module.exports = function (toviRequire) {
         var self = this;
         var cacheMod = toviRequire("cache");
         bridge.enableSwipeBack();
+        TS.syncMqPrefs(self, cacheMod);
         var rp = bridge.getRouterParams() || {};
         function applyMeta(p) {
           self.nid = String((p && p.id) || "");

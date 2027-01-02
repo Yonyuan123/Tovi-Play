@@ -330,12 +330,20 @@
         }
       }
       if (!shotsPrev) return;
-      shotsPrev.innerHTML = selectedShots.map((f, i) => `
+      if (shotsPrev._blobUrls) {
+        shotsPrev._blobUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch (_) {} });
+      }
+      shotsPrev._blobUrls = [];
+      shotsPrev.innerHTML = selectedShots.map((f, i) => {
+        const u = URL.createObjectURL(f);
+        shotsPrev._blobUrls.push(u);
+        return `
         <div style="position:relative;">
-          <img src="${URL.createObjectURL(f)}" style="width:48px;height:48px;border-radius:8px;object-fit:cover;" alt="" />
+          <img src="${u}" style="width:48px;height:48px;border-radius:8px;object-fit:cover;" alt="" />
           <button type="button" data-rm-rshot="${i}" style="position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:50%;background:var(--danger);color:#fff;font-size:11px;">×</button>
         </div>
-      `).join("");
+      `;
+      }).join("");
       shotsPrev.querySelectorAll("[data-rm-rshot]").forEach((b) => {
         b.onclick = () => { selectedShots.splice(Number(b.dataset.rmRshot), 1); drawShotThumbs(); };
       });
@@ -524,6 +532,10 @@
               ${V2.ui.switchHtml({ id: "v2-th-webdl", label: "允许官网公开下载", checked: true, row: true })}
               ${V2.ui.switchHtml({ id: "v2-th-beta", label: "先发灰度内测版", desc: "仅凭邀请码或白名单可见", checked: false, row: true })}
             </div>
+            <div class="v2-field">
+              <label class="v2-label">内测白名单手表令牌（选填，逗号/空格分隔，开启内测时生效）</label>
+              <input class="v2-input" id="v2-th-beta-wl" placeholder="如 AB12CD34, EF56GH78" maxlength="160" />
+            </div>
           ` : ""}
           ${V2.ui.checkboxHtml({ id: "v2-th-agree", label: "我已阅读并同意《Tovi Play 分发管理办法》", checked: true, row: true })}
           <div style="display:flex;justify-content:flex-end;">
@@ -587,6 +599,10 @@
           fd.append("creditPrice", String(Math.max(0, Number(pane.querySelector("#v2-th-price").value || 0))));
           fd.append("allowWebDownload", (pane.querySelector("#v2-th-webdl") && pane.querySelector("#v2-th-webdl").checked) ? "1" : "0");
           fd.append("isBeta", (pane.querySelector("#v2-th-beta") && pane.querySelector("#v2-th-beta").checked) ? "1" : "0");
+          const thWl = (pane.querySelector("#v2-th-beta-wl") && pane.querySelector("#v2-th-beta-wl").value.trim()) || "";
+          if (pane.querySelector("#v2-th-beta") && pane.querySelector("#v2-th-beta").checked && thWl) {
+            fd.append("betaWhitelist", thWl.split(/[\s,]+/).map((x) => V2.normalizeTok(x)).filter(Boolean).join(","));
+          }
           const lksRaw = (pane.querySelector("#v2-th-links") && pane.querySelector("#v2-th-links").value) || "";
           const lks = lksRaw.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 5).map((ln) => {
             const p = ln.split("|").map((s) => s.trim());

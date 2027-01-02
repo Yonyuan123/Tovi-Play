@@ -374,6 +374,7 @@
           <div class="v2-list-card">
             ${authed ? `<button type="button" class="v2-row-btn" data-dr-go="#/profile"><span style="display:flex;align-items:center;gap:10px;">${V2.icon("user", 18)}<b>个人主页、收藏与推送箱</b></span>${V2.icon("chev_right", 16)}</button>` : ""}
             <button type="button" class="v2-row-btn" data-dr-go="#/console"><span style="display:flex;align-items:center;gap:10px;">${V2.icon("studio", 18)}<b>Play Console 创作中心</b></span>${V2.icon("chev_right", 16)}</button>
+            <button type="button" class="v2-row-btn" data-dr-go="#/events"><span style="display:flex;align-items:center;gap:10px;">${V2.icon("sparkles", 18)}<b>活动中心与节日福利</b></span><span class="v2-vbadge green">NEW</span></button>
             <button type="button" class="v2-row-btn" data-dr-go="#/credits"><span style="display:flex;align-items:center;gap:10px;">${V2.icon("coin", 18)}<b>签到日历与 Credit 积分</b></span><span class="tabular" style="font-size:13px;color:var(--accent-ink);font-weight:700;">${V2.state.credits} C</span></button>
             <button type="button" class="v2-row-btn" data-dr-go="#/messages"><span style="display:flex;align-items:center;gap:10px;">${V2.icon("bell", 18)}<b>消息、催更与官方公告</b></span>${V2.state.unreadCount > 0 ? `<span class="v2-vbadge" style="background:var(--danger-soft);color:var(--danger);">${V2.state.unreadCount} 未读</span>` : V2.icon("chev_right", 16)}</button>
             <button type="button" class="v2-row-btn" data-dr-go="#/apply"><span style="display:flex;align-items:center;gap:10px;">${V2.icon("award", 18)}<b>开发者认证与子管理招募</b></span>${V2.icon("chev_right", 16)}</button>
@@ -934,8 +935,8 @@
       } else if (activeTab === "inbox") {
         pane.innerHTML = `<div class="v2-skel" style="height:140px;"></div>`;
         const [inbRes, hisRes] = await Promise.all([
-          V2.api(`/api/v1/watch/${encodeURIComponent(V2.state.activeToken)}/inbox`),
-          V2.api(`/api/v1/watch/${encodeURIComponent(V2.state.activeToken)}/history`)
+          V2.api(`/api/v1/watch/${encodeURIComponent(V2.state.activeToken)}/inbox?page=1&pageSize=30`),
+          V2.api(`/api/v1/watch/${encodeURIComponent(V2.state.activeToken)}/history?limit=30`)
         ]);
         const inb = (inbRes.data && (inbRes.data.items || inbRes.data.inbox)) || [];
         const hist = (hisRes.data && (hisRes.data.history || hisRes.data.items)) || [];
@@ -951,12 +952,17 @@
           </div>
           <div class="v2-card">
             <div class="v2-card-h"><span>近期推送历史 (${hist.length})</span></div>
-            ${hist.length ? hist.slice(0, 20).map((h) => `
-              <div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--divider);font-size:13px;gap:10px;">
-                <b>${V2.esc(h.itemName || h.name || h.itemId || "")}</b>
-                <span style="color:var(--ink-tertiary);">${V2.esc(h.createdAtText || V2.fmtTs(h.ts))}</span>
+            ${hist.length ? hist.slice(0, 30).map((h) => {
+              const hid = h.itemId || h.id || "";
+              const hHref = hid ? `#/item/${String(hid).startsWith("rpk_") ? "rpk" : "theme"}/${encodeURIComponent(hid)}` : "";
+              const tgs = Array.isArray(h.targetTokens) && h.targetTokens.length ? ` · ${h.targetTokens.length} 台设备` : "";
+              return `
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--divider);font-size:13px;gap:10px;">
+                ${hHref ? `<a href="${hHref}" style="font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${V2.esc(h.itemName || h.name || hid)}</a>` : `<b>${V2.esc(h.itemName || h.name || "")}</b>`}
+                <span style="color:var(--ink-tertiary);flex-shrink:0;">${V2.esc((h.createdAtText || V2.fmtTs(h.ts)) + tgs)}</span>
               </div>
-            `).join("") : `<div style="font-size:13.5px;color:var(--ink-secondary);">暂无推送历史</div>`}
+            `;
+            }).join("") : `<div style="font-size:13.5px;color:var(--ink-secondary);">暂无推送历史</div>`}
           </div>
         `;
         pane.querySelectorAll("[data-rm-inb]").forEach((b) => {
@@ -1119,15 +1125,18 @@
     };
   }
 
-  // ==================== 6. MESSAGES, URGE & ANNOUNCEMENTS (FIXED: ids[], category filters, deep-links, Noto emoji!) ====================
+  // ==================== 6. MESSAGES, URGE & ANNOUNCEMENTS (Full One-Click Mark-All-Read + Per-Tab Sync!) ====================
   async function renderMessages(stage, seq) {
     V2.hideStickyBar();
     let tab = (V2.isAuthed() && V2.state.unreadCount > 0) ? "noti" : "ann";
     let notiCat = "all";
 
     stage.innerHTML = `
-      <div class="v2-sec-head" style="margin-bottom:14px;flex-wrap:wrap;">
-        <h1 class="v2-sec-title" style="font-size:24px;">消息与官方公告</h1>
+      <div class="v2-sec-head" style="margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <h1 class="v2-sec-title" style="font-size:24px;">消息与官方公告</h1>
+          ${V2.isAuthed() ? `<button type="button" class="v2-btn v2-btn-tonal v2-btn-sm" id="v2-msg-readall-global">${V2.icon("check", 15)}<span>一键全部已读</span></button>` : ""}
+        </div>
         <div class="v2-seg">
           <button type="button" class="v2-seg-btn ${tab === "noti" ? "active" : ""}" data-mtab="noti">个人消息</button>
           <button type="button" class="v2-seg-btn ${tab === "ann" ? "active" : ""}" data-mtab="ann">官方公告</button>
@@ -1136,6 +1145,27 @@
       </div>
       <div id="v2-msg-body"><div class="v2-skel" style="height:180px;"></div></div>
     `;
+
+    const globalReadBtn = stage.querySelector("#v2-msg-readall-global");
+    if (globalReadBtn) {
+      globalReadBtn.onclick = async () => {
+        globalReadBtn.disabled = true;
+        try {
+          // Omitting `ids` marks ALL notifications + ALL announcements read server-side, plus urges!
+          const [r1] = await Promise.all([
+            V2.api("/api/v1/notifications/read", { method: "POST", body: JSON.stringify({}) }),
+            V2.api("/api/v1/announcements/read", { method: "POST", body: JSON.stringify({}) }),
+            V2.api("/api/v1/notifications/urge/read", { method: "POST" })
+          ]);
+          V2.state.unreadCount = Number((r1 && r1.data && r1.data.unreadCount) || 0);
+          V2.syncTopAvatar();
+          V2.toast("已一键将全部个人消息、官方公告与催更标为已读");
+          draw();
+        } finally {
+          globalReadBtn.disabled = false;
+        }
+      };
+    }
 
     function matchNotiCat(n, cat) {
       if (cat === "all") return true;
@@ -1154,12 +1184,15 @@
         const { data } = await V2.api("/api/v1/announcements?limit=30");
         if (seq && !V2.isRouteActive(seq)) return;
         const list = (data && data.announcements) || [];
+        const unreadAnnCount = list.filter((a) => !a.read).length;
         if (!list.length) { box.innerHTML = `<div class="v2-card v2-empty"><div class="v2-empty-title">暂无公告</div></div>`; return; }
-        box.innerHTML = `<div class="v2-list-card">${list.map((a) => `
+        box.innerHTML = `
+          ${(V2.isAuthed() && unreadAnnCount > 0) ? `<div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button type="button" class="v2-btn v2-btn-subtle v2-btn-sm" id="v2-ann-readall">${V2.icon("check", 14)}<span>全部公告标为已读 (${unreadAnnCount})</span></button></div>` : ""}
+          <div class="v2-list-card">${list.map((a) => `
           <button type="button" class="v2-row-btn" data-ann-id="${V2.esc(a.id)}">
             <div style="min-width:0;flex:1;">
               <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
-                ${!a.read ? `<span style="width:7px;height:7px;border-radius:50%;background:var(--accent);flex-shrink:0;"></span>` : ""}
+                ${!a.read ? `<span class="v2-ann-udot" style="width:7px;height:7px;border-radius:50%;background:var(--accent);flex-shrink:0;"></span>` : ""}
                 <span style="font-weight:700;font-size:14.5px;">${V2.esc(a.title)}</span>
                 ${V2.renderVBadge(a.actorBadge || { tier: 1, label: "官方公告", icon: "badge_official" }, true)}
               </div>
@@ -1169,12 +1202,29 @@
             ${V2.icon("chev_right", 18)}
           </button>
         `).join("")}</div>`;
+        const annRa = box.querySelector("#v2-ann-readall");
+        if (annRa) {
+          annRa.onclick = async () => {
+            const rr = await V2.api("/api/v1/announcements/read", { method: "POST", body: JSON.stringify({}) });
+            if (rr.data && rr.data.unreadCount !== undefined) V2.state.unreadCount = Number(rr.data.unreadCount || 0);
+            V2.syncTopAvatar();
+            V2.toast("官方公告已全部标为已读");
+            draw();
+          };
+        }
         box.querySelectorAll("[data-ann-id]").forEach((b) => {
           b.onclick = async () => {
             const aid = b.dataset.annId;
             const r = await V2.api(`/api/v1/announcements/${encodeURIComponent(aid)}`);
-            // FIXED: send { ids: [aid] } so only this announcement is marked read (never wiping all!)
-            if (V2.isAuthed()) V2.api("/api/v1/announcements/read", { method: "POST", body: JSON.stringify({ ids: [aid] }) });
+            if (V2.isAuthed()) {
+              const dot = b.querySelector(".v2-ann-udot");
+              if (dot) dot.remove();
+              const rr = await V2.api("/api/v1/announcements/read", { method: "POST", body: JSON.stringify({ ids: [aid] }) });
+              if (rr.data && rr.data.unreadCount !== undefined) {
+                V2.state.unreadCount = Number(rr.data.unreadCount || 0);
+                V2.syncTopAvatar();
+              }
+            }
             const item = (r.data && (r.data.announcement || r.data)) || {};
             V2.openSheet({
               title: item.title || "官方公告",
@@ -1201,7 +1251,7 @@
             </div>
             <div style="display:flex;gap:8px;">
               <a href="#/console/feedback" class="v2-btn v2-btn-subtle v2-btn-sm">用户反馈箱</a>
-              ${unreadIds.length ? `<button type="button" class="v2-btn v2-btn-tonal v2-btn-sm" id="v2-noti-readall">标为已读 (${unreadIds.length})</button>` : ""}
+              ${unreadIds.length ? `<button type="button" class="v2-btn v2-btn-tonal v2-btn-sm" id="v2-noti-readall">全部标为已读 (${unreadIds.length})</button>` : ""}
             </div>
           </div>
           ${!list.length ? `<div class="v2-card v2-empty"><div class="v2-empty-title">当前分类暂无通知</div></div>` : `
@@ -1232,10 +1282,10 @@
         const raBtn = box.querySelector("#v2-noti-readall");
         if (raBtn) {
           raBtn.onclick = async () => {
-            await V2.api("/api/v1/notifications/read", { method: "POST", body: JSON.stringify({ ids: unreadIds }) });
-            V2.state.unreadCount = 0;
+            const rr = await V2.api("/api/v1/notifications/read", { method: "POST", body: JSON.stringify({}) });
+            V2.state.unreadCount = Number((rr.data && rr.data.unreadCount) || 0);
             V2.syncTopAvatar();
-            V2.toast("个人消息已全部标为已读");
+            V2.toast("个人消息与公告已全部标为已读");
             draw();
           };
         }
@@ -1244,9 +1294,9 @@
             const n = list[Number(b.dataset.nidx)];
             if (!n) return;
             if (!n.read && n.id) {
-              V2.api("/api/v1/notifications/read", { method: "POST", body: JSON.stringify({ ids: [n.id] }) });
+              const rr = await V2.api("/api/v1/notifications/read", { method: "POST", body: JSON.stringify({ ids: [n.id] }) });
               n.read = true;
-              V2.state.unreadCount = Math.max(0, V2.state.unreadCount - 1);
+              V2.state.unreadCount = (rr.data && rr.data.unreadCount !== undefined) ? Number(rr.data.unreadCount || 0) : Math.max(0, V2.state.unreadCount - 1);
               V2.syncTopAvatar();
             }
             const tp = String(n.type || "");
@@ -1272,8 +1322,14 @@
           box.querySelector("#v2-u-login").onclick = openLoginSheet;
           return;
         }
-        const { data } = await V2.api("/api/v1/notifications/urge");
-        V2.api("/api/v1/notifications/urge/read", { method: "POST" });
+        const [{ data }, ur] = await Promise.all([
+          V2.api("/api/v1/notifications/urge"),
+          V2.api("/api/v1/notifications/urge/read", { method: "POST" })
+        ]);
+        if (ur.data && ur.data.unreadCount !== undefined) {
+          V2.state.unreadCount = Number(ur.data.unreadCount || 0);
+          V2.syncTopAvatar();
+        }
         const list = (data && (data.items || data.urges || data.notifications)) || [];
         box.innerHTML = list.length ? `<div class="v2-list-card">${list.map((u) => {
           const href = u.itemId ? `#/item/${String(u.itemId).startsWith("rpk_") ? "rpk" : "theme"}/${encodeURIComponent(u.itemId)}` : "#/console/works";
@@ -1288,6 +1344,119 @@
     }
     stage.querySelectorAll("[data-mtab]").forEach((b) => { b.onclick = () => { tab = b.dataset.mtab; draw(); }; });
     draw();
+  }
+
+  // ==================== 6B. DEDICATED ACTIVITY & EVENTS CENTER (#/events — Guest Preview + 2027 New Year + Code Redeem!) ====================
+  async function renderEventsCenter(stage, seq) {
+    V2.hideStickyBar();
+    stage.innerHTML = `<div class="v2-skel" style="height:220px;"></div>`;
+    const authed = V2.isAuthed();
+    const evRes = await V2.api("/api/v1/credits/events");
+    if (seq && !V2.isRouteActive(seq)) return;
+    const events = (evRes.data && Array.isArray(evRes.data.events)) ? evRes.data.events : [];
+    const directEvs = events.filter((e) => !e.hasTask);
+    const taskEvs = events.filter((e) => e.hasTask);
+
+    const renderEventCard = (ev) => {
+      const eid = ev.eventId || ev.id || "";
+      const hasTask = Boolean(ev.hasTask);
+      const cur = Number(ev.taskCurrent || 0);
+      const tgt = Math.max(1, Number(ev.taskTarget || 1));
+      const pct = Math.min(100, Math.round((cur / tgt) * 100));
+      return `
+        <div class="v2-card" style="margin:0;display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+              <span class="v2-vbadge green">+${Number(ev.reward || 0)} Credit</span>
+              <span style="font-size:11.5px;color:var(--ink-tertiary);">截止 ${V2.esc(ev.expiresAtText || "长期有效")} · 已领 ${Number(ev.claimedCount || 0)} 人</span>
+            </div>
+            <div style="font-size:16px;font-weight:800;letter-spacing:-0.015em;">${V2.esc(ev.title || ev.name)}</div>
+            <div style="font-size:13px;color:var(--ink-secondary);margin-top:4px;line-height:1.58;">${V2.esc(ev.desc || "官方福利活动")}</div>
+            ${hasTask ? `
+              <div style="margin-top:10px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink-secondary);margin-bottom:4px;">
+                  <span>${V2.esc(ev.taskLabel || "完成指定任务")}</span>
+                  <b class="tabular">${cur} / ${tgt}</b>
+                </div>
+                <div class="v2-rbar-track"><div class="v2-rbar-fill" style="width:${pct}%"></div></div>
+              </div>
+            ` : ""}
+          </div>
+          <div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;">
+            ${ev.claimed
+              ? `<button type="button" class="v2-btn v2-btn-subtle v2-btn-sm" disabled>已领取 ✓</button>`
+              : (ev.requiresCode
+                ? `<button type="button" class="v2-btn v2-btn-outline v2-btn-sm" data-ev-focus-code="1">输入密语口令领取</button>`
+                : `<button type="button" class="v2-btn ${hasTask && !ev.taskDone ? "v2-btn-outline" : "v2-btn-primary"} v2-btn-sm" data-evc-claim="${V2.esc(eid)}">${!authed ? "登录领取" : (hasTask && !ev.taskDone ? `待完成 (${cur}/${tgt})` : "立即领取")}</button>`)}
+          </div>
+        </div>
+      `;
+    };
+
+    stage.innerHTML = `
+      <div class="v2-sec-head" style="margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+        <div>
+          <h1 class="v2-sec-title" style="font-size:24px;">官方活动中心</h1>
+          <div style="font-size:13px;color:var(--ink-secondary);margin-top:2px;">参与节日庆典、彩蛋密语与社区成长任务，免费赢取 Credit 社区积分</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          ${window.ToviNewYear2027 ? `<button type="button" class="v2-btn v2-btn-tonal v2-btn-sm" id="v2-evc-ny27">🎆 拆开 2027 新年彩蛋</button>` : ""}
+          <a href="#/credits" class="v2-btn v2-btn-subtle v2-btn-sm">${V2.icon("coin", 15)}<span>签到与积分账本</span></a>
+        </div>
+      </div>
+
+      <div class="v2-card" style="margin-bottom:18px;">
+        <div class="v2-card-h"><span>福利口令 / 彩蛋密语兑换</span>${authed ? `<span class="tabular" style="font-size:13px;color:var(--accent-ink);font-weight:700;">当前余额 ${V2.state.credits} Credit</span>` : `<span style="font-size:12px;color:var(--ink-tertiary);">绑定手表后即可兑换</span>`}</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <input class="v2-input" id="v2-evc-code-inp" placeholder="输入官方活动口令或彩蛋密语（如 TOVI2027）" maxlength="32" style="flex:1;min-width:200px;" />
+          <button type="button" class="v2-btn v2-btn-primary v2-btn-sm" id="v2-evc-code-go">立即兑换</button>
+        </div>
+      </div>
+
+      ${directEvs.length ? `
+        <section class="v2-sec">
+          <div class="v2-sec-head"><h2 class="v2-sec-title">节日庆典与限时好礼 (${directEvs.length})</h2></div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;">${directEvs.map(renderEventCard).join("")}</div>
+        </section>
+      ` : ""}
+
+      ${taskEvs.length ? `
+        <section class="v2-sec">
+          <div class="v2-sec-head"><h2 class="v2-sec-title">长期社区成长任务 (${taskEvs.length})</h2></div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;">${taskEvs.map(renderEventCard).join("")}</div>
+        </section>
+      ` : ""}
+
+      ${!events.length ? `<div class="v2-card v2-empty"><div class="v2-empty-title">当前暂无进行中的活动</div><div>每天可前往「签到日历」免费领取 15~65 Credit！</div></div>` : ""}
+    `;
+
+    const nyBtn = stage.querySelector("#v2-evc-ny27");
+    if (nyBtn) nyBtn.onclick = () => { if (window.ToviNewYear2027) { window.ToviNewYear2027.fireworks(); window.ToviNewYear2027.open(); } };
+
+    stage.querySelectorAll("[data-ev-focus-code]").forEach((b) => {
+      b.onclick = () => {
+        const inp = stage.querySelector("#v2-evc-code-inp");
+        if (inp) { inp.focus(); inp.scrollIntoView({ behavior: "smooth", block: "center" }); }
+      };
+    });
+
+    stage.querySelector("#v2-evc-code-go").onclick = async () => {
+      if (!V2.isAuthed()) { V2.toast("请先绑定手表登录后兑换福利口令"); openLoginSheet(); return; }
+      const code = stage.querySelector("#v2-evc-code-inp").value.trim().toUpperCase();
+      if (!code) { V2.toast("请输入福利口令"); return; }
+      const r = await V2.api("/api/v1/credits/events/claim", { method: "POST", body: JSON.stringify({ code }) });
+      V2.toast(r.ok ? `🎉 兑换成功！${(r.data && r.data.message) || ""}` : ((r.data && r.data.error) || "口令无效或已领取"));
+      if (r.ok) { await V2.refreshSession(); renderEventsCenter(stage, seq); }
+    };
+
+    stage.querySelectorAll("[data-evc-claim]").forEach((b) => {
+      b.onclick = async () => {
+        if (!V2.isAuthed()) { V2.toast("请先绑定手表登录后领取活动福利"); openLoginSheet(); return; }
+        const r = await V2.api("/api/v1/credits/events/claim", { method: "POST", body: JSON.stringify({ eventId: b.dataset.evcClaim }) });
+        V2.toast(r.ok ? `🎉 领取成功！+${(r.data && r.data.reward) || ""} Credit` : ((r.data && r.data.error) || "领取失败"));
+        if (r.ok) { await V2.refreshSession(); renderEventsCenter(stage, seq); }
+      };
+    });
   }
 
   // ==================== 7. CREDITS, CHECK-IN CALENDAR, GIFT CODES & BETA HUB (100% FIXED!) ====================
@@ -1361,13 +1530,20 @@
         <div class="v2-kpi"><div class="v2-kpi-val">${Math.max(Number(cObj.unlockedCount || 0), unlocked.length)}</div><div class="v2-kpi-lbl">永久已解锁作品</div></div>
       </div>
 
-      <!-- Check-in Calendar Grid (FIXED: weekday headers + firstWeekday alignment!) -->
+      <!-- Check-in Calendar Grid (Month Switcher + Total Checkins / Joined Days / Level!) -->
       <div class="v2-card">
-        <div class="v2-card-h"><span>${nowD.getFullYear()} 年 ${nowD.getMonth() + 1} 月陪伴日历</span><span class="tabular" style="font-size:12.5px;color:var(--accent-ink);">连续 ${Number(cal.streak || cal.consecutiveDays || 0)} 天</span></div>
+        <div class="v2-card-h" style="flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button type="button" class="v2-btn v2-btn-subtle v2-btn-sm" id="v2-cal-prev" aria-label="上个月">‹</button>
+            <span id="v2-cal-title">${nowD.getFullYear()} 年 ${nowD.getMonth() + 1} 月陪伴日历</span>
+            <button type="button" class="v2-btn v2-btn-subtle v2-btn-sm" id="v2-cal-next" aria-label="下个月">›</button>
+          </div>
+          <span class="tabular" id="v2-cal-meta" style="font-size:12.5px;color:var(--accent-ink);">连续 ${Number(cal.streak || cal.consecutiveDays || 0)} 天 · 累计 ${Number(cal.totalCheckins || checkedDays.size)} 天${cal.joinedDays ? ` · 相伴 ${cal.joinedDays} 天` : ""}${cal.level ? ` · Lv.${cal.level}` : ""}</span>
+        </div>
         <div class="v2-cal-grid" style="margin-bottom:6px;">
           ${["日", "一", "二", "三", "四", "五", "六"].map((w) => `<div style="font-size:11.5px;font-weight:600;color:var(--ink-tertiary);padding:4px 0;">${w}</div>`).join("")}
         </div>
-        <div class="v2-cal-grid">
+        <div class="v2-cal-grid" id="v2-cal-cells">
           ${Array.from({ length: firstWday }, () => `<div></div>`).join("")}
           ${Array.from({ length: daysInMonth }, (_, i) => {
             const d = i + 1;
@@ -1411,16 +1587,38 @@
         }).join("") : `<div style="font-size:13px;color:var(--ink-secondary);">当前暂无公开直领活动，可在上方输入官方口令兑换。</div>`}
       </div>
 
-      <!-- Beta Hub & Redeem (FIXED: itemId/itemKind/name/thumbUrl + owned + joined!) -->
+      <!-- Beta Hub & Redeem (Separated Owned vs Joined + Copy Invite Code!) -->
       <div class="v2-card">
-        <div class="v2-card-h"><span>灰度内测通道 (${betaWorks.length})</span></div>
+        <div class="v2-card-h"><span>灰度内测通道 (${betaWorks.length})</span><a href="#/events" class="v2-btn v2-btn-subtle v2-btn-sm">前往活动中心</a></div>
         <div style="display:flex;gap:10px;margin-bottom:12px;">
           <input class="v2-input" id="v2-beta-inp" placeholder="输入创作者分享的 8 位内测邀请码" maxlength="20" />
           <button type="button" class="v2-btn v2-btn-tonal v2-btn-sm" id="v2-beta-redeem">兑换加入</button>
         </div>
-        ${betaWorks.length ? `
+        ${betaOwned.length ? `
+          <div style="font-size:12px;font-weight:700;color:var(--ink-secondary);margin:8px 0 6px;">我发布的内测 (${betaOwned.length})</div>
+          <div class="v2-list-card" style="margin-bottom:10px;">
+            ${betaOwned.map((bw) => {
+              const bid = bw.itemId || bw.id || "";
+              const st = (bw.itemKind === "rpk" || String(bid).startsWith("rpk_")) ? "rpk" : "theme";
+              return `
+                <div class="v2-row-btn" style="cursor:default;">
+                  <a href="#/item/${st}/${encodeURIComponent(bid)}" style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+                    <img src="${V2.esc(bw.thumbUrl || bw.iconUrl || bw.previewUrl || "/assets/logo_128.png")}" style="width:40px;height:40px;border-radius:10px;object-fit:cover;flex-shrink:0;" alt="" />
+                    <div style="min-width:0;">
+                      <b style="display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${V2.esc(bw.name || bid)}</b>
+                      <span style="font-size:12px;color:var(--ink-secondary);">${bw.inviteCode ? `邀请码 ${V2.esc(bw.inviteCode)}` : "我发布的内测"}</span>
+                    </div>
+                  </a>
+                  ${bw.inviteCode ? `<button type="button" class="v2-btn v2-btn-subtle v2-btn-sm" data-beta-copy="${V2.esc(bw.inviteCode)}">复制码</button>` : ""}
+                </div>
+              `;
+            }).join("")}
+          </div>
+        ` : ""}
+        ${betaJoined.length ? `
+          <div style="font-size:12px;font-weight:700;color:var(--ink-secondary);margin:8px 0 6px;">我参与的内测 (${betaJoined.length})</div>
           <div class="v2-list-card" style="margin-bottom:0;">
-            ${betaWorks.map((bw) => {
+            ${betaJoined.map((bw) => {
               const bid = bw.itemId || bw.id || "";
               const st = (bw.itemKind === "rpk" || String(bid).startsWith("rpk_")) ? "rpk" : "theme";
               return `
@@ -1429,7 +1627,7 @@
                     <img src="${V2.esc(bw.thumbUrl || bw.iconUrl || bw.previewUrl || "/assets/logo_128.png")}" style="width:40px;height:40px;border-radius:10px;object-fit:cover;flex-shrink:0;" alt="" />
                     <div style="min-width:0;">
                       <b style="display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${V2.esc(bw.name || bid)}</b>
-                      <span style="font-size:12px;color:var(--ink-secondary);">${bw.inviteCode ? `邀请码 ${V2.esc(bw.inviteCode)}` : "已加入内测"}</span>
+                      <span style="font-size:12px;color:var(--ink-secondary);">已加入内测</span>
                     </div>
                   </div>
                   ${V2.icon("chev_right", 16)}
@@ -1523,6 +1721,37 @@
       V2.toast(r.ok ? "内测资格已解锁！" : ((r.data && r.data.error) || "邀请码无效或已过期"));
       if (r.ok) renderCredits(stage, seq);
     };
+    stage.querySelectorAll("[data-beta-copy]").forEach((b) => {
+      b.onclick = () => V2.copyText(b.dataset.betaCopy, "已复制内测邀请码");
+    });
+    // Interactive Check-in Calendar month switcher
+    let calYear = nowD.getFullYear();
+    let calMonth = nowD.getMonth() + 1;
+    async function loadCalMonth(y, m) {
+      const cr = await V2.api(`/api/v1/checkin/calendar?year=${y}&month=${m}`);
+      if (!cr.ok || !cr.data) return;
+      const mc = cr.data.calendar || cr.data;
+      const arr = Array.isArray(mc.monthCheckedDays) ? mc.monthCheckedDays : (Array.isArray(mc.checkedDays) ? mc.checkedDays : []);
+      const set = new Set(arr.map(Number));
+      const dim = Number(mc.daysInMonth || new Date(y, m, 0).getDate());
+      const fw = Number(mc.firstWeekday !== undefined ? mc.firstWeekday : new Date(y, m - 1, 1).getDay());
+      const isCurM = (y === nowD.getFullYear() && m === nowD.getMonth() + 1);
+      const tEl = stage.querySelector("#v2-cal-title");
+      const cEl = stage.querySelector("#v2-cal-cells");
+      if (tEl) tEl.textContent = `${y} 年 ${m} 月陪伴日历`;
+      if (cEl) {
+        cEl.innerHTML = Array.from({ length: fw }, () => `<div></div>`).join("") +
+          Array.from({ length: dim }, (_, i) => {
+            const d = i + 1;
+            const cls = (set.has(d) ? " checked" : "") + (isCurM && d === todayNum ? " today" : "");
+            return `<div class="v2-cal-cell${cls}">${d}</div>`;
+          }).join("");
+      }
+    }
+    const prevBtn = stage.querySelector("#v2-cal-prev");
+    const nextBtn = stage.querySelector("#v2-cal-next");
+    if (prevBtn) prevBtn.onclick = () => { calMonth -= 1; if (calMonth < 1) { calMonth = 12; calYear -= 1; } loadCalMonth(calYear, calMonth); };
+    if (nextBtn) nextBtn.onclick = () => { calMonth += 1; if (calMonth > 12) { calMonth = 1; calYear += 1; } loadCalMonth(calYear, calMonth); };
   }
 
   // ==================== 8. SETTINGS (Full v1 Security/2FA/Email/QQBot/Reports/Apply/About Parity!) ====================
@@ -1917,12 +2146,13 @@
         openBotSheet();
       };
 
-      // Watch Device Info, Diagnostics & Compat Self-Check (FIXED: reads snapshot + watch + tier/score/matrix/advice!)
+      // Watch Device Info, Diagnostics & Compat Self-Check (Full Snapshot + Real Badge/Detail!)
       stage.querySelector("#v2-sec-dev").onclick = async () => {
-        const [dRes, cRes, dgRes] = await Promise.all([
+        const [dRes, cRes, dgRes, bRes] = await Promise.all([
           V2.api("/api/v1/watch/device-info"),
           V2.api("/api/v1/watch/compat-check"),
-          V2.api(`/api/v1/watch/${encodeURIComponent(V2.state.activeToken)}/diag`)
+          V2.api(`/api/v1/watch/${encodeURIComponent(V2.state.activeToken)}/diag`),
+          V2.api("/api/v1/watch/binding-status")
         ]);
         const snap = (dRes.data && dRes.data.snapshot) || {};
         const wInfo = (dRes.data && dRes.data.watch) || {};
@@ -1930,23 +2160,30 @@
         const diag = (dgRes.data && (dgRes.data.diag || dgRes.data)) || {};
         const matrix = Array.isArray(cmp.matrix) ? cmp.matrix : [];
         const advice = Array.isArray(cmp.advice) ? cmp.advice : [];
-        const scrW = snap.screenWidth || (diag.screen && diag.screen.width) || "";
-        const scrH = snap.screenHeight || (diag.screen && diag.screen.height) || "";
+        const screenStr = snap.screen || cmp.screen || (snap.screenWidth && snap.screenHeight ? `${snap.screenWidth}×${snap.screenHeight}` : (diag.screen && diag.screen.width ? `${diag.screen.width}×${diag.screen.height}` : "240×240"));
+        const batStr = snap.battery !== undefined && snap.battery !== null ? `${snap.battery}%${snap.charging ? " (充电中)" : ""}` : "—";
+        const devCnt = (bRes.data && bRes.data.deviceCount !== undefined) ? `${bRes.data.deviceCount} 台网页会话` : "—";
         V2.openSheet({
           title: "手表设备信息与兼容自检",
           wide: true,
           bodyHtml: `
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;padding:14px;border-radius:var(--r-md);background:var(--bg-subtle);font-size:13px;margin-bottom:14px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;padding:14px;border-radius:var(--r-md);background:var(--bg-subtle);font-size:13px;margin-bottom:14px;">
               <div><span style="color:var(--ink-secondary);">手表型号</span><br/><b>${V2.esc(wInfo.model || snap.model || "未上报")}</b></div>
               <div><span style="color:var(--ink-secondary);">系统固件</span><br/><b>${V2.esc(wInfo.firmware || snap.osVersion || snap.firmware || "未上报")}</b></div>
-              <div><span style="color:var(--ink-secondary);">屏幕分辨率</span><br/><b class="tabular">${scrW && scrH ? `${scrW}×${scrH}` : V2.esc(snap.resolution || "240×240")}</b></div>
+              <div><span style="color:var(--ink-secondary);">屏幕分辨率</span><br/><b class="tabular">${V2.esc(screenStr)}</b></div>
               <div><span style="color:var(--ink-secondary);">兼容评分</span><br/><b class="tabular">${cmp.score !== undefined ? `${cmp.score} 分` : "—"} ${cmp.tier ? `(${V2.esc(cmp.tier)})` : ""}</b></div>
+              <div><span style="color:var(--ink-secondary);">电量 / 存储</span><br/><b class="tabular">${V2.esc(batStr)}${snap.storageText ? ` · ${V2.esc(snap.storageText)}` : ""}</b></div>
+              <div><span style="color:var(--ink-secondary);">客户端 / 活跃会话</span><br/><b>${V2.esc(snap.appVersion || "—")} · ${V2.esc(devCnt)}</b></div>
             </div>
             ${matrix.length ? `
               <div style="margin-bottom:14px;">
                 <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">安装与功能兼容矩阵</div>
                 <div style="display:flex;flex-direction:column;gap:6px;">
-                  ${matrix.map((m) => `<div style="display:flex;justify-content:space-between;padding:8px 12px;border-radius:var(--r-sm);background:var(--bg-subtle);font-size:13px;"><span>${V2.esc(m.label || m.name || m.key)}</span><b>${V2.esc(m.statusLabel || m.status || (m.ok ? "支持" : "受限"))}</b></div>`).join("")}
+                  ${matrix.map((m) => {
+                    const stLbl = m.badge || m.statusLabel || (m.status === "ok" ? "完美支持" : (m.status === "warn" ? "部分受限" : (m.status === "no" ? "固件不支持" : (m.ok ? "支持" : "受限"))));
+                    const stCol = m.status === "ok" || m.ok ? "var(--ok)" : (m.status === "warn" ? "#D97706" : "var(--danger)");
+                    return `<div style="padding:8px 12px;border-radius:var(--r-sm);background:var(--bg-subtle);font-size:13px;"><div style="display:flex;justify-content:space-between;gap:8px;"><span>${V2.esc(m.label || m.name || m.key)}</span><b style="color:${stCol};">${V2.esc(stLbl)}</b></div>${m.detail ? `<div style="font-size:11.5px;color:var(--ink-secondary);margin-top:3px;">${V2.esc(m.detail)}</div>` : ""}</div>`;
+                  }).join("")}
                 </div>
               </div>
             ` : ""}
@@ -1990,15 +2227,22 @@
         });
       };
 
-      // Revoke All Web Sessions
+      // Revoke All Web Sessions (clears local session cleanly too!)
       stage.querySelector("#v2-sec-revoke").onclick = async () => {
-        const yes = await V2.confirm("踢出全部网页会话", "将强制注销该手表在所有电脑/手机浏览器上的网页登录状态，确认继续？", { danger: true, okText: "确认踢出" });
+        const yes = await V2.confirm("踢出全部网页会话", "将强制注销该手表在所有电脑/手机浏览器（含当前页面）上的网页登录状态，确认继续？", { danger: true, okText: "确认踢出" });
         if (!yes) return;
         const r = await V2.api("/api/v1/watch/sessions/revoke", { method: "POST" });
-        V2.toast(r.ok ? "已踢出全部其他网页会话" : ((r.data && r.data.error) || "操作失败"));
+        if (r.ok) {
+          await V2.logoutWatch(V2.state.activeToken);
+          await V2.refreshSession();
+          V2.toast("已踢出全部网页会话，当前页已安全退出");
+          renderSettings(stage);
+        } else {
+          V2.toast((r.data && r.data.error) || "操作失败");
+        }
       };
 
-      // Switch / Rename / Real Logout Watch
+      // Switch / Rename (FIXED: use target watch's sessionToken & preserve activeToken!) / Real Logout Watch
       stage.querySelectorAll("[data-sw-tok]").forEach((b) => {
         b.onclick = async () => {
           V2.state.activeToken = b.dataset.swTok;
@@ -2011,6 +2255,7 @@
       stage.querySelectorAll("[data-ren-tok]").forEach((b) => {
         b.onclick = () => {
           const tok = b.dataset.renTok;
+          const targetWatch = (V2.state.watches || []).find((w) => w && w.token === tok);
           V2.openSheet({
             title: "修改手表备注名",
             bodyHtml: `<div class="v2-field"><label class="v2-label">备注名称</label><input class="v2-input" id="v2-ren-in" value="${V2.esc(b.dataset.renCur || "")}" maxlength="24" /></div>`,
@@ -2020,10 +2265,13 @@
               sh.querySelector("#v2-ren-ok").onclick = async () => {
                 const alias = sh.querySelector("#v2-ren-in").value.trim();
                 if (!alias) { V2.toast("备注不能为空"); return; }
-                const r = await V2.api("/api/v1/watch/rename", { method: "POST", body: JSON.stringify({ token: tok, alias }) });
+                const hdrs = { "X-Watch-Token": tok };
+                if (targetWatch && targetWatch.sessionToken) hdrs["X-Web-Session"] = targetWatch.sessionToken;
+                const r = await V2.api("/api/v1/watch/rename", { method: "POST", headers: hdrs, body: JSON.stringify({ token: tok, alias }) });
                 V2.closeSheet();
                 if (r.ok) {
-                  V2.upsertWatch({ token: tok, alias });
+                  if (targetWatch) targetWatch.alias = alias;
+                  V2.saveWatchesLocal();
                   V2.toast("备注已更新");
                   renderSettings(stage);
                 } else {
@@ -2046,16 +2294,47 @@
       });
     }
 
-    // FIXED: Compat Guide reads data.models + data.guides!
+    // Full 8-Column Compatibility Matrix + Guides (100% V1 Parity!)
     stage.querySelector("#v2-set-guide").onclick = async () => {
       const { data } = await V2.api("/api/v1/compat-guide");
       const guides = (data && Array.isArray(data.guides)) ? data.guides : [];
       const models = (data && Array.isArray(data.models)) ? data.models : [];
+      const cell = (v) => v === true ? `<span style="color:var(--ok);font-weight:700;">支持</span>` : (v === "safe" ? `<span style="color:var(--ok);">安全</span>` : (v === "warn" ? `<span style="color:#D97706;">注意</span>` : `<span style="color:var(--ink-tertiary);">不支持</span>`));
       V2.openSheet({
-        title: "机型兼容与使用指南",
+        title: "机型兼容矩阵与使用指南",
         wide: true,
         bodyHtml: `
-          ${models.length ? `<div style="margin-bottom:16px;"><div style="font-weight:700;margin-bottom:8px;">支持机型一览</div><div style="display:flex;gap:6px;flex-wrap:wrap;">${models.map((m) => `<span class="v2-chip" style="min-height:28px;font-size:12px;">${V2.esc(typeof m === "string" ? m : (m.name || m.model || ""))}</span>`).join("")}</div></div>` : ""}
+          ${data && data.summary ? `<div style="font-size:13px;color:var(--ink-secondary);margin-bottom:12px;line-height:1.6;">${V2.esc(data.summary)}</div>` : ""}
+          ${models.length ? `
+            <div style="overflow-x:auto;margin-bottom:16px;border:1px solid var(--border);border-radius:var(--r-md);">
+              <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:center;">
+                <thead>
+                  <tr style="background:var(--bg-subtle);color:var(--ink-secondary);">
+                    <th style="padding:8px;text-align:left;">机型 / 固件</th>
+                    <th style="padding:8px;">表盘</th><th style="padding:8px;">动图</th><th style="padding:8px;">图标</th>
+                    <th style="padding:8px;">字体</th><th style="padding:8px;">内置</th><th style="padding:8px;">整套</th><th style="padding:8px;">相册</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${models.map((m) => `
+                    <tr style="border-top:1px solid var(--divider);">
+                      <td style="padding:8px;text-align:left;"><b>${V2.esc(m.model || m.name || "")}</b><div style="font-size:11px;color:var(--ink-tertiary);">${V2.esc(m.firmware || "")}</div></td>
+                      <td style="padding:6px;">${cell(m.dial)}</td>
+                      <td style="padding:6px;">${cell(m.gifDial)}</td>
+                      <td style="padding:6px;">${cell(m.icon)}</td>
+                      <td style="padding:6px;">${cell(m.font)}</td>
+                      <td style="padding:6px;">${cell(m.themeBuiltIn)}</td>
+                      <td style="padding:6px;">${cell(m.themeCombo)}</td>
+                      <td style="padding:6px;">${cell(m.album)}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:16px;font-size:12.5px;color:var(--ink-secondary);">
+              ${models.filter((m) => m.notes).map((m) => `<div><b>${V2.esc(m.model)}</b>：${V2.esc(m.notes)}</div>`).join("")}
+            </div>
+          ` : ""}
           ${guides.length ? guides.map((g) => `<div style="margin-bottom:14px;"><div style="font-weight:700;margin-bottom:4px;">${V2.esc(g.title || "")}</div><div style="font-size:13.5px;color:var(--ink-secondary);line-height:1.65;white-space:pre-wrap;">${V2.esc(g.body || g.desc || (Array.isArray(g.steps) ? g.steps.join("\n") : ""))}</div></div>`).join("") : `<div style="font-size:14px;line-height:1.7;color:var(--ink-secondary);">1. 在手表上打开 Tovi Play，扫码或获取 8 位绑定令牌登录；<br/>2. 大体积 RPK（&gt;1MB）推荐使用手表端「方式 4 · 云端分片直写」。</div>`}
         `
       });
@@ -2477,6 +2756,7 @@
     renderAuthorOrProfile,
     renderSuspendedView,
     renderMessages,
+    renderEventsCenter,
     renderCredits,
     renderSettings,
     renderApplyCenter,

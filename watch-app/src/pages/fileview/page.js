@@ -120,7 +120,18 @@ module.exports = function (toviRequire) {
               events: { click: function () { this.handleBack(); } },
               children: [{ type: "image", attr: { src: "/common/img/ic/back.png" }, classList: ["ic16"] }]
             },
-            { type: "text", attr: { value: function () { return (this.dirty ? "*" : "") + this.shortTitle; } }, classList: function () { return ["hTitle", this.dirty ? "hTitleDirty" : "hTitleNorm"]; } },
+            {
+              type: "text",
+              attr: { value: function () { return (this.dirty ? "*" : "") + this.shortTitle; } },
+              shown: function () { return !TS.shouldUseMarquee((this.dirty ? "*" : "") + (this.fileName || this.shortTitle), 10, this.mqOn); },
+              classList: function () { return ["hTitle", this.dirty ? "hTitleDirty" : "hTitleNorm"]; }
+            },
+            {
+              type: "marquee",
+              attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return (this.dirty ? "*" : "") + (this.fileName || this.shortTitle); } },
+              shown: function () { return TS.shouldUseMarquee((this.dirty ? "*" : "") + (this.fileName || this.shortTitle), 10, this.mqOn); },
+              classList: function () { return ["hTitleMq", this.dirty ? "hTitleDirty" : "hTitleNorm"]; }
+            },
             {
               type: "div",
               attr: {},
@@ -416,6 +427,7 @@ module.exports = function (toviRequire) {
       ".modeBtn": { justifyContent: "center", alignItems: "center", width: "42px", height: "28px", borderRadius: "14px", backgroundColor: TS.COLORS.surfaceHigh, "opacity:active": "0.7" },
       ".ic16": { width: "16px", height: "16px" },
       ".hTitle": { width: "146px", fontSize: "14px", fontWeight: "bold", textAlign: "center", lines: 1, textOverflow: "ellipsis" },
+      ".hTitleMq": { width: "146px", height: "20px", fontSize: "14px", fontWeight: "bold" },
       ".hTitleNorm": { color: TS.COLORS.onSurface },
       ".hTitleDirty": { color: "#FCA5A5" },
       ".modeTxt": { width: "38px", fontSize: "11px", fontWeight: "bold", color: TS.COLORS.secondary, textAlign: "center" },
@@ -506,6 +518,9 @@ module.exports = function (toviRequire) {
           uri: "",
           fileName: "",
           shortTitle: "文件预览",
+          subMode: "marquee",
+          mqOn: true,
+          mqScrollAmount: "25",
           mode: "",
           guardReason: "",
           modeBadge: "TXT",
@@ -539,6 +554,7 @@ module.exports = function (toviRequire) {
       },
       onInit: function (params) {
         bridge.enableSwipeBack();
+        TS.syncMqPrefs(this, cache);
         this._tempAudioUri = "";
         this._allLines = null;
         this._editedMap = {};

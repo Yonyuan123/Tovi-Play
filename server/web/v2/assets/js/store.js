@@ -785,6 +785,7 @@
           const pg = Number(moreAppsBtn.dataset.page || 2);
           moreAppsBtn.disabled = true;
           const mr = await V2.api(`/api/v1/rpk/catalog?q=${encodeURIComponent(kw)}&page=${pg}&pageSize=30`);
+          if (mySeq !== searchSeq || (seq && !V2.isRouteActive(seq))) return;
           const next = (mr.data && mr.data.items) || [];
           const grid = resBox.querySelector("#v2-srch-apps");
           if (grid && next.length) grid.insertAdjacentHTML("beforeend", next.map((it, i) => V2.renderAppCard(it, i)).join(""));
@@ -799,6 +800,7 @@
           const pg = Number(moreThBtn.dataset.page || 2);
           moreThBtn.disabled = true;
           const mr = await V2.api(`/api/v1/catalog?category=all&q=${encodeURIComponent(kw)}&page=${pg}&pageSize=30`);
+          if (mySeq !== searchSeq || (seq && !V2.isRouteActive(seq))) return;
           const next = (mr.data && mr.data.items) || [];
           const grid = resBox.querySelector("#v2-srch-themes");
           if (grid && next.length) grid.insertAdjacentHTML("beforeend", next.map((it, i) => V2.renderAppCard(it, i)).join(""));
@@ -820,5 +822,10 @@
     runSearch(initQ);
   }
 
-  V2.store = { renderDiscover, renderApps, renderThemes, renderRanks, renderSearch };
+  function resetBatchState() {
+    storeState.batchMode = false;
+    if (storeState.batchIds && storeState.batchIds.clear) storeState.batchIds.clear();
+  }
+
+  V2.store = { renderDiscover, renderApps, renderThemes, renderRanks, renderSearch, resetBatchState };
 })();

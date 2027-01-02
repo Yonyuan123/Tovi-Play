@@ -70,7 +70,18 @@ module.exports = function (toviRequire) {
                       attr: {},
                       classList: ["infoCol"],
                       children: [
-                        { type: "text", attr: { value: function () { return this.u.name; } }, classList: ["nameTxt"] },
+                        {
+                          type: "text",
+                          attr: { value: function () { return this.u.name; } },
+                          shown: function () { return !TS.shouldUseMarquee(this.u.name, 9, this.mqOn); },
+                          classList: ["nameTxt"]
+                        },
+                        {
+                          type: "marquee",
+                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.u.name; } },
+                          shown: function () { return TS.shouldUseMarquee(this.u.name, 9, this.mqOn); },
+                          classList: ["nameTxtMq"]
+                        },
                         { type: "text", attr: { value: function () { return this.u.subText || (this.u.typeLabel + " · 可清理"); } }, classList: ["subTxt"] }
                       ]
                     },
@@ -209,6 +220,13 @@ module.exports = function (toviRequire) {
         fontWeight: "bold",
         color: TS.COLORS.onSurface
       },
+      ".nameTxtMq": {
+        width: "140px",
+        height: "24px",
+        fontSize: "16px",
+        fontWeight: "bold",
+        color: TS.COLORS.onSurface
+      },
       ".subTxt": {
         width: "140px",
         height: "18px",
@@ -283,11 +301,15 @@ module.exports = function (toviRequire) {
           spaceTitle: "可用空间 读取中...",
           spaceSub: "建议保留至少 2MB 剩余存储",
           unused: [{ isEmpty: true, name: "正在扫描闲置资源...", subText: "系统预置资源受保护不在此列", resourceId: "" }],
-          loading: false
+          loading: false,
+          subMode: "marquee",
+          mqOn: true,
+          mqScrollAmount: "25"
         };
       },
       onInit: function () {
         bridge.enableSwipeBack();
+        TS.syncMqPrefs(this, cache);
         this.reload();
       },
       reload: function () {

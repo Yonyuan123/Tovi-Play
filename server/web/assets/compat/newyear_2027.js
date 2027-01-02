@@ -46,37 +46,42 @@
   }
   function getAuthCreds() {
     try {
-      if (window.V2 && typeof window.V2.isAuthed === "function" && window.V2.isAuthed()) {
-        const w = window.V2.getActiveWatch && window.V2.getActiveWatch() || {};
-        const prof = window.V2.state && window.V2.state.profile || {};
-        return {
-          authed: true,
-          token: w.token || "",
-          session: w.sessionToken || "",
-          nickname: prof.nickname || w.alias || "2027 \u8155\u95F4\u540C\u884C\u8005"
-        };
+      const v2 = window.ToviV2;
+      if (v2 && typeof v2.isAuthed === "function" && v2.isAuthed()) {
+        const w = (typeof v2.getActiveWatch === "function" ? v2.getActiveWatch() : null) || {};
+        const prof = v2.state && v2.state.profile || {};
+        const tok = w.token || v2.state && v2.state.activeToken || "";
+        if (tok) {
+          return {
+            authed: true,
+            viaV2: true,
+            token: tok,
+            session: w.sessionToken || "",
+            nickname: prof.nickname || w.alias || "2027 \u8155\u95F4\u540C\u884C\u8005"
+          };
+        }
       }
     } catch (_) {
     }
     try {
-      const raw = safeLsGet("tovi_watches_v1");
-      const active = safeLsGet("tovi_active_watch_v1") || "";
+      const raw = safeLsGet("tovi_bound_watches_v3") || safeLsGet("tovi_watches_v1");
+      const active = safeLsGet("tovi_active_watch_v3") || safeLsGet("tovi_active_watch_v1") || "";
       if (raw) {
         const arr = JSON.parse(raw);
         if (Array.isArray(arr) && arr.length) {
           const w = arr.find((x) => x && x.token === active && !x._needsReauth) || arr.find((x) => x && x.token && !x._needsReauth);
           if (w && w.token) {
-            return { authed: true, token: w.token, session: w.sessionToken || "", nickname: w.alias || "2027 \u8155\u95F4\u540C\u884C\u8005" };
+            return { authed: true, viaV2: false, token: w.token, session: w.sessionToken || "", nickname: w.alias || "2027 \u8155\u95F4\u540C\u884C\u8005" };
           }
         }
       }
     } catch (_) {
     }
-    return { authed: false, token: "", session: "", nickname: "2027 \u8155\u95F4\u540C\u884C\u8005" };
+    return { authed: false, viaV2: false, token: "", session: "", nickname: "2027 \u8155\u95F4\u540C\u884C\u8005" };
   }
   function showMiniToast(msg) {
-    if (window.V2 && typeof window.V2.toast === "function") {
-      window.V2.toast(msg);
+    if (window.ToviV2 && typeof window.ToviV2.toast === "function") {
+      window.ToviV2.toast(msg);
       return;
     }
     let t = document.getElementById("ny27-mini-toast");
@@ -253,9 +258,9 @@
     const auth = getAuthCreds();
     if (!auth.authed) {
       showMiniToast("\u8BF7\u5148\u7ED1\u5B9A\u624B\u8868\u767B\u5F55\u540E\u9886\u53D6\u5143\u65E6 Credit \u798F\u5229");
-      if (window.V2 && window.V2.social && window.V2.social.openLoginSheet) {
+      if (window.ToviV2 && window.ToviV2.social && window.ToviV2.social.openLoginSheet) {
         closeModal();
-        window.V2.social.openLoginSheet();
+        window.ToviV2.social.openLoginSheet();
       }
       return;
     }
@@ -263,14 +268,21 @@
     btn.disabled = true;
     btn.textContent = "\u9886\u53D6\u4E2D...";
     try {
-      const hdrs = { "Content-Type": "application/json", "X-Watch-Token": auth.token };
-      if (auth.session) hdrs["X-Web-Session"] = auth.session;
+      const callApi = async (url, reqOpts) => {
+        if (auth.viaV2 && window.ToviV2 && typeof window.ToviV2.api === "function") {
+          const r2 = await window.ToviV2.api(url, reqOpts);
+          return r2.data || {};
+        }
+        const hdrs = { "Content-Type": "application/json", "X-Watch-Token": auth.token };
+        if (auth.session) hdrs["X-Web-Session"] = auth.session;
+        const r = await fetch(url, Object.assign({ headers: hdrs, credentials: "same-origin" }, reqOpts || {}));
+        return await r.json();
+      };
       const body = {};
       if (opts.code) body.code = opts.code;
       else if (opts.eventId) body.eventId = opts.eventId;
       else {
-        const evResp = await fetch("/api/v1/credits/events", { headers: hdrs });
-        const evData = await evResp.json();
+        const evData = await callApi("/api/v1/credits/events");
         const evs = evData && evData.events || [];
         const hit = evs.find((e) => e && !e.requiresCode && !e.hasTask && /2027|元旦|新年/.test(String(e.title || "")));
         if (!hit) {
@@ -281,12 +293,14 @@
         }
         body.eventId = hit.id || hit.eventId;
       }
-      const r = await fetch("/api/v1/credits/events/claim", { method: "POST", headers: hdrs, body: JSON.stringify(body) });
-      const data = await r.json();
+      const data = await callApi("/api/v1/credits/events/claim", { method: "POST", body: JSON.stringify(body) });
       if (data && data.ok) {
         btn.textContent = "\u5DF2\u9886\u53D6 \u2713";
         showMiniToast(`\u{1F389} \u9886\u53D6\u6210\u529F\uFF01+${data.reward} Credit\uFF08\u5F53\u524D\u4F59\u989D ${data.balance}\uFF09`);
         launchFireworks();
+        if (window.ToviV2 && typeof window.ToviV2.refreshSession === "function") {
+          window.ToviV2.refreshSession();
+        }
       } else {
         const err = data && data.error || "\u9886\u53D6\u5931\u8D25";
         if (/已领取/.test(err)) {

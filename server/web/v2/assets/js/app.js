@@ -31,8 +31,11 @@
     V2.state.route = full;
     const head = (segs[0] || "discover").toLowerCase();
     document.body.classList.toggle("v2-on-search", head === "search");
-    const navKey = (head === "home") ? "discover" : (head === "rank" ? "ranks" : (["discover", "apps", "themes", "ranks", "console", "settings"].includes(head) ? head : ""));
+    const navKey = (head === "home") ? "discover" : (head === "rank" ? "ranks" : (["discover", "apps", "themes", "ranks", "events", "console", "settings"].includes(head) ? head : ""));
     V2.updateNavHighlight(navKey);
+    if (head !== "themes" && V2.store && typeof V2.store.resetBatchState === "function") {
+      V2.store.resetBatchState();
+    }
 
     if (head === "discover" || head === "home") {
       await V2.store.renderDiscover(stage, seq);
@@ -58,6 +61,8 @@
       await V2.social.renderMessages(stage, seq);
     } else if (head === "credits" || head === "checkin") {
       await V2.social.renderCredits(stage, seq);
+    } else if (head === "events" || head === "activities") {
+      await V2.social.renderEventsCenter(stage, seq);
     } else if (head === "apply") {
       await V2.social.renderApplyCenter(stage, seq);
     } else if (head === "legal") {

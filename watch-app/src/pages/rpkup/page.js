@@ -119,8 +119,30 @@ module.exports = function (toviRequire) {
                   classList: ["card"],
                   events: { click: function () { this.pickSourceItem(this.it); } },
                   children: [
-                    { type: "text", attr: { value: function () { return this.it.title; } }, classList: ["rowTitle"] },
-                    { type: "text", attr: { value: function () { return this.it.sub; } }, classList: ["rowSub"] }
+                    {
+                      type: "text",
+                      attr: { value: function () { return this.it.title; } },
+                      shown: function () { return !TS.shouldUseMarquee(this.it.title, 12, this.mqOn); },
+                      classList: ["rowTitle"]
+                    },
+                    {
+                      type: "marquee",
+                      attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.it.title; } },
+                      shown: function () { return TS.shouldUseMarquee(this.it.title, 12, this.mqOn); },
+                      classList: ["rowTitleMq"]
+                    },
+                    {
+                      type: "text",
+                      attr: { value: function () { return this.it.sub; } },
+                      shown: function () { return !TS.shouldUseMarquee(this.it.sub, 16, this.mqOn); },
+                      classList: ["rowSub"]
+                    },
+                    {
+                      type: "marquee",
+                      attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.it.sub; } },
+                      shown: function () { return TS.shouldUseMarquee(this.it.sub, 16, this.mqOn); },
+                      classList: ["rowSubMq"]
+                    }
                   ]
                 }
               ]
@@ -148,13 +170,35 @@ module.exports = function (toviRequire) {
                           attr: {},
                           classList: ["idCol"],
                           children: [
-                            { type: "text", attr: { value: function () { return this.appName; } }, classList: ["rowTitle"] },
+                            {
+                              type: "text",
+                              attr: { value: function () { return this.appName; } },
+                              shown: function () { return !TS.shouldUseMarquee(this.appName, 10, this.mqOn); },
+                              classList: ["rowTitle"]
+                            },
+                            {
+                              type: "marquee",
+                              attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.appName; } },
+                              shown: function () { return TS.shouldUseMarquee(this.appName, 10, this.mqOn); },
+                              classList: ["rowTitleSmMq"]
+                            },
                             { type: "text", attr: { value: function () { return "v" + this.verName + " (" + this.sizeKb + "KB)"; } }, classList: ["rowSub"] }
                           ]
                         }
                       ]
                     },
-                    { type: "text", attr: { value: function () { return "包名: " + this.pkgName; } }, classList: ["metaTxt"] }
+                    {
+                      type: "text",
+                      attr: { value: function () { return "包名: " + this.pkgName; } },
+                      shown: function () { return !TS.shouldUseMarquee("包名: " + this.pkgName, 16, this.mqOn); },
+                      classList: ["metaTxt"]
+                    },
+                    {
+                      type: "marquee",
+                      attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return "包名: " + this.pkgName; } },
+                      shown: function () { return TS.shouldUseMarquee("包名: " + this.pkgName, 16, this.mqOn); },
+                      classList: ["metaTxtMq"]
+                    }
                   ]
                 }
               ]
@@ -340,12 +384,16 @@ module.exports = function (toviRequire) {
       ".tabTxt": { fontSize: "13px", fontWeight: "bold", color: "#FFFFFF" },
       ".card": { width: "224px", borderRadius: "16px", backgroundColor: TS.C.surface, paddingTop: "10px", paddingBottom: "10px", paddingLeft: "12px", paddingRight: "12px", flexDirection: "column" },
       ".rowTitle": { fontSize: "16px", fontWeight: "bold", color: TS.C.text },
+      ".rowTitleMq": { width: "200px", height: "22px", fontSize: "16px", fontWeight: "bold", color: TS.C.text },
+      ".rowTitleSmMq": { width: "148px", height: "22px", fontSize: "16px", fontWeight: "bold", color: TS.C.text },
       ".rowSub": { fontSize: "12px", color: TS.C.sub, marginTop: "3px" },
+      ".rowSubMq": { width: "200px", height: "18px", fontSize: "12px", color: TS.C.sub, marginTop: "3px" },
       ".subTxt": { width: "216px", fontSize: "13px", color: TS.C.sub, textAlign: "center", marginTop: "18px" },
       ".idRow": { width: "200px", flexDirection: "row", alignItems: "center" },
       ".appIc": { width: "42px", height: "42px", borderRadius: "10px", marginRight: "10px" },
       ".idCol": { width: "148px", flexDirection: "column" },
       ".metaTxt": { fontSize: "12px", color: TS.C.sub, marginTop: "6px" },
+      ".metaTxtMq": { width: "200px", height: "18px", fontSize: "12px", color: TS.C.sub, marginTop: "6px" },
       ".fieldRow": { width: "200px", paddingTop: "6px", paddingBottom: "6px", borderBottomWidth: "1px", borderBottomColor: TS.C.surface2, flexDirection: "column" },
       ".fLbl": { fontSize: "12px", color: TS.C.sub },
       ".fVal": { fontSize: "15px", fontWeight: "bold", color: TS.C.text, marginTop: "2px" },
@@ -410,12 +458,16 @@ module.exports = function (toviRequire) {
           allowWebDownload: true,
           allowHistoryDownload: true,
           imgUris: [],
-          termsOk: true
+          termsOk: true,
+          subMode: "marquee",
+          mqOn: true,
+          mqScrollAmount: "25"
         };
       },
       onInit: function () {
         var self = this;
         bridge.enableSwipeBack();
+        TS.syncMqPrefs(self, cache);
         var def = this.$app && this.$app.$def && this.$app.$def.data;
         this.loadingImgs = (def && def.loadingImgs) ? def.loadingImgs : [];
         this.loadInstalledApps();

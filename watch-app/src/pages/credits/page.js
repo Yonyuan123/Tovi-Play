@@ -205,7 +205,18 @@ module.exports = function (toviRequire) {
                   classList: ["evCard"],
                   events: { click: function () { this.claimPublicEvent(this.ev); } },
                   children: [
-                    { type: "text", attr: { value: function () { return this.ev.title + " (+" + this.ev.reward + ")"; } }, classList: ["evTitle"] },
+                    {
+                      type: "text",
+                      attr: { value: function () { return this.ev.title + " (+" + this.ev.reward + ")"; } },
+                      shown: function () { return !TS.shouldUseMarquee(this.ev.title + " (+" + this.ev.reward + ")", 15, this.mqOn); },
+                      classList: ["evTitle"]
+                    },
+                    {
+                      type: "marquee",
+                      attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.ev.title + " (+" + this.ev.reward + ")"; } },
+                      shown: function () { return TS.shouldUseMarquee(this.ev.title + " (+" + this.ev.reward + ")", 15, this.mqOn); },
+                      classList: ["evTitleMq"]
+                    },
                     { type: "text", attr: { value: function () { return this.ev.claimed ? "已领取" : (this.ev.exhausted ? "已领完" : (this.ev.requiresCode ? "需在上方输入口令" : (this.ev.hasTask ? (this.ev.taskDone ? "任务达成 · 点击领取" : ("进度 " + (this.ev.taskCurrent || 0) + "/" + (this.ev.taskTarget || 1))) : "点击立即领取"))); } }, classList: ["evSub"] }
                   ]
                 }
@@ -301,7 +312,18 @@ module.exports = function (toviRequire) {
                       attr: {},
                       classList: ["txTop"],
                       children: [
-                        { type: "text", attr: { value: function () { return this.tx.label; } }, classList: ["txTitle"] },
+                        {
+                          type: "text",
+                          attr: { value: function () { return this.tx.label; } },
+                          shown: function () { return !TS.shouldUseMarquee(this.tx.label, 11, this.mqOn); },
+                          classList: ["txTitle"]
+                        },
+                        {
+                          type: "marquee",
+                          attr: { scrollamount: function () { return this.mqScrollAmount; }, value: function () { return this.tx.label; } },
+                          shown: function () { return TS.shouldUseMarquee(this.tx.label, 11, this.mqOn); },
+                          classList: ["txTitleMq"]
+                        },
                         { type: "text", attr: { value: function () { return this.tx.deltaText; } }, classList: function () { return ["txDelta", this.tx.pos ? "txPos" : "txNeg"]; } }
                       ]
                     },
@@ -383,6 +405,7 @@ module.exports = function (toviRequire) {
       ".tonalTxt": { fontSize: "12px", fontWeight: "bold", color: TS.COLORS.teal },
       ".evCard": { width: "224px", padding: "10px", borderRadius: "14px", backgroundColor: TS.COLORS.surfaceHigh, borderWidth: "1px", borderColor: TS.COLORS.outline, flexDirection: "column" },
       ".evTitle": { width: "202px", fontSize: "13px", fontWeight: "bold", color: "#FFD54F" },
+      ".evTitleMq": { width: "202px", height: "19px", fontSize: "13px", fontWeight: "bold", color: "#FFD54F" },
       ".evSub": { width: "202px", fontSize: "11px", color: TS.COLORS.onSurfaceBody, marginTop: "3px" },
       ".entryCard": { width: "224px", padding: "12px", borderRadius: "16px", backgroundColor: TS.COLORS.card, borderWidth: "1px", borderColor: TS.COLORS.outline, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
       ".entryLeft": { width: "180px", flexDirection: "column" },
@@ -391,6 +414,7 @@ module.exports = function (toviRequire) {
       ".txCard": { width: "224px", padding: "10px", borderRadius: "14px", backgroundColor: TS.COLORS.card, borderWidth: "1px", borderColor: TS.COLORS.outline, flexDirection: "column" },
       ".txTop": { width: "202px", flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
       ".txTitle": { width: "144px", fontSize: "12px", fontWeight: "bold", color: TS.COLORS.onSurface },
+      ".txTitleMq": { width: "144px", height: "18px", fontSize: "12px", fontWeight: "bold", color: TS.COLORS.onSurface },
       ".txDelta": { fontSize: "13px", fontWeight: "bold" },
       ".txPos": { color: "#69F0AE" },
       ".txNeg": { color: "#FF8A65" },
@@ -459,12 +483,16 @@ module.exports = function (toviRequire) {
           unlockedCount: 0,
           maxPrice: 50,
           checkedInToday: false,
-          events: []
+          events: [],
+          subMode: "marquee",
+          mqOn: true,
+          mqScrollAmount: "25"
         };
       },
       onInit: function () {
         var self = this;
         bridge.enableSwipeBack();
+        TS.syncMqPrefs(self, cache);
         self._pager = SP.createPager({ textOnly: true, staticHeadCount: 0 });
         self._perf = perf.enterPage(false);
         var def = this.$app && this.$app.$def && this.$app.$def.data;
