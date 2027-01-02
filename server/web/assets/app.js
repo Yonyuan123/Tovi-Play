@@ -837,7 +837,7 @@
 
   function ensureV1GuestBanner() {
     let bar = document.getElementById("v1-guest-preview-bar");
-    const mainEl = document.querySelector(".tovi-main") || $("app-shell");
+    const mainEl = document.querySelector(".main-container") || document.querySelector("mdui-layout-main");
     if (!bar && mainEl) {
       bar = document.createElement("div");
       bar.id = "v1-guest-preview-bar";
@@ -1263,10 +1263,6 @@
   }
 
   function openAuthorProfile(token, initialTab) {
-    if (!isAuthenticated()) {
-      enforceAuthGate("请先绑定并登录手表账号后再查看作者主页");
-      return;
-    }
     const aid = String(token || "OFFICIAL").trim() || "OFFICIAL";
     if ((state.activeToken && aid === state.activeToken) || (state.activePublicId && aid === state.activePublicId)) {
       state.myProfileTab = initialTab || "works";
@@ -2857,8 +2853,8 @@
   }
 
   async function loadLobby() {
-    if (!isAuthenticated()) return;
     const grid = $("lobby-grid");
+    if (!grid) return;
     const reqSeq = ++state.lobbyReqSeq;
     grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:36px;color:rgb(var(--mdui-color-on-surface-variant));">正在加载资源...</div>`;
     const aw = getActiveWatch();
@@ -2943,10 +2939,6 @@
   }
 
   async function openItemDetail(itemId, opts) {
-    if (!isAuthenticated()) {
-      enforceAuthGate("请先绑定并登录手表账号后再查看作品详情");
-      return;
-    }
     opts = opts || {};
     const isRpkGuess = String(itemId || "").startsWith("rpk_");
     const { data } = await apiJson((isRpkGuess ? "/api/v1/rpk/item/" : "/api/v1/items/") + encodeURIComponent(itemId));

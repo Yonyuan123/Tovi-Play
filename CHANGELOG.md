@@ -8,6 +8,7 @@ All notable changes to **Tovi Play** are documented in this file.
 ### Added & Changed / 新增与变更
 - **Dedicated V2 Flagship Login Page (`#/login`) / V2 官网全新独立登录页**: Replaced the legacy popup sheet with a full-bleed Apple Gallery × Linear-style two-column login page featuring an interactive 240×240 OLED watch hardware preview (live clock + mode-reactive screen), sliding-thumb segmented switcher (`手表令牌` / `账号密码` / `扫码绑定`), monospace auto-formatted token input (`XXXX-XXXX`), password visibility toggle, reticle QR scanner viewfinder, and inline MFA verification — with full dark mode, 4-accent, and `prefers-reduced-motion` support.
 - **Web V2 General Availability & Default Routing / 新版 V2 官网全量开放并设为默认入口**: Opened Tovi Play 2.0 to 100% of users (`rolloutPct=100`, `reason=ga_all`) and switched the default `/` route to serve Web V2 directly while preserving one-click lossless rollback to Classic V1 (`/?ui=v1`, persistent `tovi_ui_ver=v1` cookie) in Settings, Avatar Drawer, and Login footer, as well as `/diy` and legacy-browser fallback.
+- **Classic V1 Guest-Mode Rendering & Dual-Channel Fix / 经典旧版 V1 访客模式渲染与双频道切换修复**: Fixed `ensureV1GuestBanner()` inserting into `#app-shell` (`<mdui-layout>`) instead of `.main-container` (breaking page layout), and unlocked guest preview across `loadLobby()`, `loadRpkCatalog()`, `openItemDetail()`, `openRpkDetail()`, `openAuthorProfile()`, and topbar Theme↔RPK channel switching.
 
 ## [5.8.1] - 2027-01-02
 

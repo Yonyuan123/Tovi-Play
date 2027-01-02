@@ -839,7 +839,7 @@
   }
   function ensureV1GuestBanner() {
     let bar = document.getElementById("v1-guest-preview-bar");
-    const mainEl = document.querySelector(".tovi-main") || $("app-shell");
+    const mainEl = document.querySelector(".main-container") || document.querySelector("mdui-layout-main");
     if (!bar && mainEl) {
       bar = document.createElement("div");
       bar.id = "v1-guest-preview-bar";
@@ -1245,10 +1245,6 @@
     }
   }
   function openAuthorProfile(token, initialTab) {
-    if (!isAuthenticated()) {
-      enforceAuthGate("\u8BF7\u5148\u7ED1\u5B9A\u5E76\u767B\u5F55\u624B\u8868\u8D26\u53F7\u540E\u518D\u67E5\u770B\u4F5C\u8005\u4E3B\u9875");
-      return;
-    }
     const aid = String(token || "OFFICIAL").trim() || "OFFICIAL";
     if (state.activeToken && aid === state.activeToken || state.activePublicId && aid === state.activePublicId) {
       state.myProfileTab = initialTab || "works";
@@ -2817,8 +2813,8 @@
     return card;
   }
   async function loadLobby() {
-    if (!isAuthenticated()) return;
     const grid = $("lobby-grid");
+    if (!grid) return;
     const reqSeq = ++state.lobbyReqSeq;
     grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:36px;color:rgb(var(--mdui-color-on-surface-variant));">\u6B63\u5728\u52A0\u8F7D\u8D44\u6E90...</div>`;
     const aw = getActiveWatch();
@@ -2902,10 +2898,6 @@
     mountIcons(panel);
   }
   async function openItemDetail(itemId, opts) {
-    if (!isAuthenticated()) {
-      enforceAuthGate("\u8BF7\u5148\u7ED1\u5B9A\u5E76\u767B\u5F55\u624B\u8868\u8D26\u53F7\u540E\u518D\u67E5\u770B\u4F5C\u54C1\u8BE6\u60C5");
-      return;
-    }
     opts = opts || {};
     const isRpkGuess = String(itemId || "").startsWith("rpk_");
     const { data } = await apiJson((isRpkGuess ? "/api/v1/rpk/item/" : "/api/v1/items/") + encodeURIComponent(itemId));

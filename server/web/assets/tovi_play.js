@@ -141,7 +141,7 @@
     const diyBtn = $("lobby-go-diy");
     if (diyBtn) diyBtn.classList.toggle("hidden", m === "rpk");
 
-    if (loadNow && m === "rpk" && bridge().isAuthenticated && bridge().isAuthenticated()) {
+    if (loadNow && m === "rpk") {
       loadRpkCatalog();
     }
   }
@@ -201,7 +201,6 @@
   }
 
   async function loadRpkCatalog() {
-    if (!bridge().isAuthenticated || !bridge().isAuthenticated()) return;
     const grid = $("rpk-lobby-grid");
     if (!grid) return;
     grid.innerHTML = `<div class="tp-empty-box">正在加载应用列表...</div>`;
@@ -410,10 +409,6 @@
   }
 
   async function openRpkDetail(appId) {
-    if (!bridge().isAuthenticated || !bridge().isAuthenticated()) {
-      snack("请先绑定并登录手表账号后再查看应用详情");
-      return;
-    }
     if (bridge().openItemDetail) {
       return bridge().openItemDetail(appId);
     }
@@ -1009,13 +1004,9 @@
 
   // ==================== 9. Init All Bindings ====================
   function initToviPlay() {
-    // Store mode topbar switcher (strictly gated behind login)
+    // Store mode topbar switcher (available to both authenticated users & guest preview)
     document.querySelectorAll(".tp-store-pill-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        if (!bridge().isAuthenticated || !bridge().isAuthenticated()) {
-          snack("请先绑定并登录手表账号后再切换商店频道");
-          return;
-        }
         const target = btn.dataset.storeMode;
         if (bridge().switchView) bridge().switchView("lobby");
         applyStoreMode(target, true);
@@ -1241,7 +1232,7 @@
       tpState.rpkLinksEditor = window.ToviRelatedLinksEditor.create("rpk-links-editor", []);
       tpState.updLinksEditor = window.ToviRelatedLinksEditor.create("upd-links-editor", []);
     }
-    applyStoreMode(tpState.storeMode, tpState.storeMode === "rpk" && !!(bridge().isAuthenticated && bridge().isAuthenticated()));
+    applyStoreMode(tpState.storeMode, tpState.storeMode === "rpk");
     loadTermsStatus();
   }
 

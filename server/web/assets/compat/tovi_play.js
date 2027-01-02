@@ -129,7 +129,7 @@
     }
     const diyBtn = $("lobby-go-diy");
     if (diyBtn) diyBtn.classList.toggle("hidden", m === "rpk");
-    if (loadNow && m === "rpk" && bridge().isAuthenticated && bridge().isAuthenticated()) {
+    if (loadNow && m === "rpk") {
       loadRpkCatalog();
     }
   }
@@ -184,7 +184,6 @@
     return card;
   }
   async function loadRpkCatalog() {
-    if (!bridge().isAuthenticated || !bridge().isAuthenticated()) return;
     const grid = $("rpk-lobby-grid");
     if (!grid) return;
     grid.innerHTML = `<div class="tp-empty-box">\u6B63\u5728\u52A0\u8F7D\u5E94\u7528\u5217\u8868...</div>`;
@@ -404,10 +403,6 @@
     setTimeout(() => selectUpdateTarget("rpk", appId), 120);
   }
   async function openRpkDetail(appId) {
-    if (!bridge().isAuthenticated || !bridge().isAuthenticated()) {
-      snack("\u8BF7\u5148\u7ED1\u5B9A\u5E76\u767B\u5F55\u624B\u8868\u8D26\u53F7\u540E\u518D\u67E5\u770B\u5E94\u7528\u8BE6\u60C5");
-      return;
-    }
     if (bridge().openItemDetail) {
       return bridge().openItemDetail(appId);
     }
@@ -986,10 +981,6 @@
   function initToviPlay() {
     document.querySelectorAll(".tp-store-pill-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        if (!bridge().isAuthenticated || !bridge().isAuthenticated()) {
-          snack("\u8BF7\u5148\u7ED1\u5B9A\u5E76\u767B\u5F55\u624B\u8868\u8D26\u53F7\u540E\u518D\u5207\u6362\u5546\u5E97\u9891\u9053");
-          return;
-        }
         const target = btn.dataset.storeMode;
         if (bridge().switchView) bridge().switchView("lobby");
         applyStoreMode(target, true);
@@ -1227,7 +1218,7 @@
       tpState.rpkLinksEditor = window.ToviRelatedLinksEditor.create("rpk-links-editor", []);
       tpState.updLinksEditor = window.ToviRelatedLinksEditor.create("upd-links-editor", []);
     }
-    applyStoreMode(tpState.storeMode, tpState.storeMode === "rpk" && !!(bridge().isAuthenticated && bridge().isAuthenticated()));
+    applyStoreMode(tpState.storeMode, tpState.storeMode === "rpk");
     loadTermsStatus();
   }
   window.ToviPlayUI = {
