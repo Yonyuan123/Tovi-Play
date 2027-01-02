@@ -75,26 +75,50 @@ def _refresh_rpk_pkg_pair(rpk_url, fallback_url="", public_base=""):
             fn = key[len("rpk_apps/"):].lstrip("/")
             return f"https://{cb}.cos.{cr}.myqcloud.com/{quoted}", (f"{pub_base}/rpk-media/pkgs/{fn}" if fn else fb)
     # Serve high-speed query-free S3 public CDN when public-read rules are active;
-    # otherwise fall back to Dual-Cert Primary (play.example.com) + Edge Relay (api.example.com).
+    # otherwise serve Low-RTT Edge Relay (api.example.com) PRIMARY + Dual-Cert Primary (play.example.com) FALLBACK.
     if cos_sync.s3_enabled() and key and key.startswith("rpk_apps/"):
         fn = key[len("rpk_apps/"):].lstrip("/")
         if cos_sync.is_s3_public_ready_nonblocking():
             pub_s3 = cos_sync.s3_public_url_for_key(key)
-            return pub_s3, (f"{pub_base}/rpk-media/pkgs/{fn}" if fn else fb)
+            return pub_s3, (f"{relay_base}/rpk-media/pkgs/{fn}" if fn else fb)
         if cos_sync.s3_is_private() and fn:
             hk_u = f"{pub_base}/rpk-media/pkgs/{fn}"
-            relay_u = f"{relay_base}/rpk-media/pkgs/{fn}"
-            return hk_u, (relay_u if relay_u != hk_u else "")
+            relay_u = f"{relay_base}/rpk-media/pkgs/{fn}" if relay_base else hk_u
+            return relay_u, (hk_u if hk_u != relay_u else "")
         sb, _, _, _, se, st, _ = cos_sync._get_s3_config()
         pub_s3 = cos_sync._s3_public_url(se, sb, key, st)
-        return pub_s3, (f"{pub_base}/rpk-media/pkgs/{fn}" if fn else fb)
+        return pub_s3, (f"{relay_base}/rpk-media/pkgs/{fn}" if fn else fb)
     if key and key.startswith("rpk_apps/"):
         fn = key[len("rpk_apps/"):].lstrip("/")
         if fn:
             hk_u = f"{pub_base}/rpk-media/pkgs/{fn}"
-            relay_u = f"{relay_base}/rpk-media/pkgs/{fn}"
-            return hk_u, (relay_u if relay_u != hk_u else "")
+            relay_u = f"{relay_base}/rpk-media/pkgs/{fn}" if relay_base else hk_u
+            return relay_u, (hk_u if hk_u != relay_u else "")
     return (fb or s), (fb if fb and fb != s else "")
+
+
+def _fast_s3_rpk_url(rpk_url, fallback_url=""):
+    """Build compact S3 Presigned V2 (or public) URL for watch Method 2/3 request.download/fetch."""
+    if not cos_sync.s3_enabled():
+        return ""
+    s = str(rpk_url or fallback_url or "").strip()
+    if not s:
+        return ""
+    key = cos_sync.extract_storage_key(s)
+    if not key:
+        no_qs = s.split("?", 1)[0]
+        if "/rpk-media/pkgs/" in no_qs:
+            fn = no_qs.split("/rpk-media/pkgs/", 1)[1].lstrip("/")
+            if fn:
+                key = f"rpk_apps/{fn}"
+    if not key or not key.startswith("rpk_apps/"):
+        return ""
+    try:
+        if cos_sync.is_s3_public_ready_nonblocking() or not cos_sync.s3_is_private():
+            return cos_sync.s3_public_url_for_key(key)
+        return cos_sync.sign_s3_get_url(key, expires=86400, quantize_sec=14400)
+    except Exception:
+        return ""
 
 
 def _refresh_rpk_pkg_url(rpk_url, fallback_url="", public_base=""):
@@ -201,6 +225,7 @@ def _compact_rpk_app(app_obj, caller_tok="", stats_map=None, watches_map=None, c
     icon_url = _normalize_rpk_media_url(app_obj.get("iconUrl"), media_base) or f"{public_base}/assets/logo_128.png"
     icon_watch = _normalize_rpk_media_url(app_obj.get("iconWatchUrl"), media_base) or icon_url
     rpk_url, rpk_fallback = _refresh_rpk_pkg_pair(app_obj.get("rpkUrl"), app_obj.get("rpkFallbackUrl") or "", public_base=public_base)
+    fast_s3_url = _fast_s3_rpk_url(app_obj.get("rpkUrl"), app_obj.get("rpkFallbackUrl") or "")
     size_bytes = int(app_obj.get("sizeBytes") or 0)
     size_kb = max(1, (size_bytes + 1023) // 1024)
     rcat = str(app_obj.get("rpkCategory") or "tool")
@@ -231,6 +256,7 @@ def _compact_rpk_app(app_obj, caller_tok="", stats_map=None, watches_map=None, c
     can_view_hist_detail = bool(allow_hist_dl or is_owner)
     eff_rpk_url = "" if hide_urls else rpk_url
     eff_rpk_fb = "" if hide_urls else rpk_fallback
+    eff_fast_s3 = "" if hide_urls else fast_s3_url
     raw_hist_versions = [v for v in (app_obj.get("versions") or [])[:rpk_engine.MAX_HISTORY_VERSIONS] if isinstance(v, dict)]
     status_str = str(app_obj.get("status") or "published")
     beta_info = beta_channel.get_beta_info(storage_dir, aid, viewer_token=caller_tok) if storage_dir else None
@@ -263,6 +289,7 @@ def _compact_rpk_app(app_obj, caller_tok="", stats_map=None, watches_map=None, c
         "previewCount": len(app_obj.get("previewImages") or []),
         "rpkUrl": eff_rpk_url,
         "rpkFallbackUrl": eff_rpk_fb,
+        "fastS3Url": eff_fast_s3,
         "resUrl": eff_rpk_url,
         "resUrlFallback": eff_rpk_fb,
         "creditPrice": credit_price,
@@ -300,6 +327,7 @@ def _compact_rpk_app(app_obj, caller_tok="", stats_map=None, watches_map=None, c
                 "features": (list(v.get("features") or []) if can_view_hist_detail else []),
                 "rpkUrl": ("" if (hide_urls or not can_view_hist_detail) else _refresh_rpk_pkg_pair(v.get("rpkUrl"), v.get("rpkFallbackUrl") or "", public_base=public_base)[0]),
                 "rpkFallbackUrl": ("" if (hide_urls or not can_view_hist_detail) else _refresh_rpk_pkg_pair(v.get("rpkUrl"), v.get("rpkFallbackUrl") or "", public_base=public_base)[1]),
+                "fastS3Url": ("" if (hide_urls or not can_view_hist_detail) else _fast_s3_rpk_url(v.get("rpkUrl"), v.get("rpkFallbackUrl") or "")),
             }
             for v in raw_hist_versions
         ]),

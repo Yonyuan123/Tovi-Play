@@ -69,25 +69,25 @@ CATALOG_PATH = os.path.join(STORAGE_DIR, "catalog.json")
 DIY_INDEX_PATH = os.path.join(STORAGE_DIR, "diy_index.json")
 DIAG_LOG_PATH = os.path.join(STORAGE_DIR, "diag.log")
 RPK_DIR = os.path.join(STORAGE_DIR, "rpk")
-STORE_VERSION = "5.8.2"
-STORE_VERSION_CODE = 582
+STORE_VERSION = "5.8.3"
+STORE_VERSION_CODE = 583
 STORE_FORCE_UPDATE = (os.environ.get("TOVI_FORCE_UPDATE", "1") == "1")
 STORE_CHANGELOG = (
-    "1. 【彻底取消虚假进度条】移除模拟下载百分比，改为真实阶段与实时耗时显示，仅在手表系统真正下载完成后才进入「解压/应用」阶段；\n"
-    "2. 【下载超时与系统队列防卡死】新增 HTTPS 超时自动切换 HTTP 直连重试、大字体放宽至 70–90 秒超时、每 6 秒实时检测后台完成状态，以及手表系统下载队列积压自检提示；\n"
-    "3. 【跑马灯完整内容不截断】全面修复首页/作者页/消息/榜单/内测/历史版本/详情页在跑马灯前被提前截断成省略号（…）的问题，解除低内存阈值隐藏封印，滚动展示完整内容。"
+    "1. 【彻底重构手表下载加速链路】主题/字体/表盘主源切换至国内低延迟边缘节点（解决跨境小窗口丢包导致假死），RPK 软件及自更新（方式2/3）支持高速对象存储直连加速；\n"
+    "2. 【彻底杜绝下载队列积压泄露 + 一键清队列】重写 downloadThemeRes 调度逻辑，不再在超时时重复提交导致系统 downloadingResList 不断膨胀，并在「设置 → 存储与清理」新增「深度清理下载队列」按钮；\n"
+    "3. 【修复 RPK 软件安装 403 网络错误】修复服务端 /rpk-media/pkgs/ 静态路径重定向异常，全面恢复软件安装与应用自更新。"
 )
-RPK_COS_URL = f"{COS_PUBLIC_BASE}/rpk/tovi_play_5.8.2.rpk"
+RPK_COS_URL = f"{COS_PUBLIC_BASE}/rpk/tovi_play_5.8.3.rpk"
 
-# Targeted beta rollout (aligned with v5.8.2 stable global rollout)
-BETA_VERSION = os.environ.get("TOVI_BETA_VERSION", "5.8.2").strip()
-BETA_VERSION_CODE = int(os.environ.get("TOVI_BETA_VERSION_CODE", "582") or 582)
+# Targeted beta rollout (aligned with v5.8.3 stable global rollout)
+BETA_VERSION = os.environ.get("TOVI_BETA_VERSION", "5.8.3").strip()
+BETA_VERSION_CODE = int(os.environ.get("TOVI_BETA_VERSION_CODE", "583") or 583)
 BETA_TARGET_TOKENS = {
     watch_store.normalize_token(t)
     for t in os.environ.get("TOVI_BETA_TARGETS", "").split(",")
     if watch_store.normalize_token(t)
 }
-BETA_RPK_FILENAME = os.environ.get("TOVI_BETA_RPK_FILE", "tovi_play_5.8.2.rpk").strip()
+BETA_RPK_FILENAME = os.environ.get("TOVI_BETA_RPK_FILE", "tovi_play_5.8.3.rpk").strip()
 
 
 def _resolve_latest_rpk_path():
@@ -450,23 +450,23 @@ def resolve_url_pair(u):
             s = f"{DL_BASE}/{s[len(prefix):]}"
             break
     # Watch-safe canonical query-free short URLs:
-    # 1. If S3 public-read prefix rules are active, serve direct query-free S3 CDN URL with origin fallback.
+    # 1. If S3 public-read prefix rules are active, serve direct query-free S3 CDN URL with Edge Relay fallback.
     # 2. Otherwise (private S3 presigned ?AWSAccessKeyId rejected by XTC native C++ downloadThemeRes),
-    #    serve Dual-Cert Primary (play.example.com) with Edge Relay (api.example.com) as fallback.
+    #    serve Low-RTT Edge Relay (api.example.com) PRIMARY with Dual-Cert Primary (play.example.com) FALLBACK.
     s_key = cos_sync.extract_storage_key(s)
     if s_key and s_key.startswith(("z/", "rpk/", "p/", "img/")):
         hk_u = f"{PUBLIC_BASE}/{s_key}"
-        relay_u = f"{WATCH_RELAY_BASE}/{s_key}"
+        relay_u = f"{WATCH_RELAY_BASE}/{s_key}" if WATCH_RELAY_BASE else hk_u
         if cos_sync.s3_enabled() and cos_sync.is_s3_public_ready_nonblocking():
             s3_pub = cos_sync.s3_public_url_for_key(s_key)
             if s3_pub:
-                return s3_pub, hk_u
+                return s3_pub, relay_u
         if s_key.startswith(("p/", "img/")):
-            return hk_u, (relay_u if relay_u != hk_u else "")
+            return relay_u, (hk_u if hk_u != relay_u else "")
         if cos_sync.s3_enabled() and cos_sync.s3_is_private():
             cb, cr, _, _, _ = cos_sync._get_cos_config()
             if not (cb and cr and cos_sync.is_cos_healthy_nonblocking()):
-                return hk_u, (relay_u if relay_u != hk_u else "")
+                return relay_u, (hk_u if hk_u != relay_u else "")
     p, fb = cos_sync.build_dual_urls(s)
     return (p or s), fb
 
@@ -5735,6 +5735,14 @@ async def handle_app_update(request):
     sz = os.path.getsize(latest_path) if os.path.isfile(latest_path) else 0
     has_upd = STORE_VERSION_CODE > client_code
     rpk_p, rpk_fb = _current_rpk_cos_pair()
+    fast_s3 = ""
+    if cos_sync.s3_enabled():
+        s3_rpk_key = f"rpk/tovi_play_{STORE_VERSION}.rpk"
+        fast_s3 = (
+            cos_sync.s3_public_url_for_key(s3_rpk_key)
+            if (cos_sync.is_s3_public_ready_nonblocking() or not cos_sync.s3_is_private())
+            else cos_sync.sign_s3_get_url(s3_rpk_key, expires=86400, quantize_sec=14400)
+        )
     rm_pub = _release_meta_fields(STORE_VERSION, sz, force_beta=False)
     return web.json_response({
         "ok": True,
@@ -5745,6 +5753,7 @@ async def handle_app_update(request):
         "changelog": STORE_CHANGELOG,
         "cosUrl": rpk_p,
         "cosUrlFallback": rpk_fb,
+        "fastS3Url": fast_s3,
         "directUrl": f"{PUBLIC_BASE}/rpk/latest.rpk",
         **rm_pub,
     })

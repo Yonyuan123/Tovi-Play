@@ -1383,7 +1383,8 @@ module.exports = function (toviRequire) {
             versionCode: this.appObj.versionCode,
             sizeBytes: this.appObj.sizeBytes,
             rpkUrl: this.appObj.rpkUrl,
-            rpkFallbackUrl: this.appObj.rpkFallbackUrl
+            rpkFallbackUrl: this.appObj.rpkFallbackUrl,
+            fastS3Url: this.appObj.fastS3Url || ""
           })
         });
       },

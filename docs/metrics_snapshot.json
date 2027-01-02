@@ -1,17 +1,17 @@
 {
   "sourceUrl": "https://play.tovistudio.top/api/v1/public-stats",
   "snapshotDate": "2027-01-02",
-  "updatedAt": 1798879770,
+  "updatedAt": 1798880880,
   "ecosystem": {
     "registeredWatches": 108,
     "internalTestWatches": 3,
-    "publishedRpkApps": 67,
+    "publishedRpkApps": 68,
     "publishedThemes": 155,
     "publishedDiyWorks": 117,
-    "totalPublishedWorks": 339,
-    "totalDownloads": 1558,
-    "totalLikes": 131,
-    "totalComments": 267
+    "totalPublishedWorks": 340,
+    "totalDownloads": 1563,
+    "totalLikes": 132,
+    "totalComments": 269
   },
   "categoryBreakdown": {
     "font": 84,
@@ -19,10 +19,10 @@
     "otherThemes": 71
   },
   "latestWatchClient": {
-    "versionName": "5.8.2",
-    "versionCode": 582,
-    "sizeBytes": 430803,
-    "sha256": "9720d1f5112f8eb39fea2fdefb99a982ab1d72bdf443ded5168f1bd396751d59"
+    "versionName": "5.8.3",
+    "versionCode": 583,
+    "sizeBytes": 432310,
+    "sha256": "2265201d9a3bac136410c59feaaf412a7e161e03f76e3ecf5cd29f4ade176178"
   },
   "fieldDiagBaseline": {
     "snapshotDate": "2026-12-31",

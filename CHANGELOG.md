@@ -3,6 +3,16 @@
 All notable changes to **Tovi Play** are documented in this file.
 本文档记录 **Tovi Play** 的全部重要版本演进与修复历史。
 
+## [5.8.3] - 2027-01-02
+
+### Fixed & Rewritten / 下载链路重构与队列清理
+- **Low-RTT Edge Primary for RTOS Smartwatches + 4.5 MB/s S3 Fast-Path for RPK Installs (`server/app.py`, `server/rpk_routes.py`, `watch-app/src/common/rpkInstaller.js`) / 手表低延迟主源与 RPK 高速直连重构**:
+  - Diagnosed why 16 KB fixed-RWIN RTOS watch TCP stacks suffered 3.5–16× throughput collapse on cross-border routes; promoted the low-RTT domestic edge relay (BBR + 2 GB SSD cache + 4 KB TLS buffer) to watch primary (`~355 KB/s` even under 16 KB RWIN, `~9.6 s` for 3.49 MB fonts) with dual-cert origin fallback.
+  - Added compact `fastS3Url` presigned V2 direct CDN URLs to `/api/v1/app/update` and RPK catalog/detail endpoints, and upgraded `rpkInstaller.js` Methods 2 & 3 (`system.request.download` / `system.fetch`) to prioritize `fastS3Url` (`~0.5–0.85 s` per package) with automatic 3-tier failover.
+- **Anti-Leak Watch Download Scheduler & Deep Queue Cleaner (`watch-app/src/common/xtcBridge.js`, `settings/page.js`) / 杜绝 `downloadingResList` 僵尸队列泄露与一键深度清理**:
+  - Stopped firing duplicate `downloadThemeRes` calls on timeout (which leaked persistent zombie tasks into XTC's `downloadingResList` across reboots), added pre-flight deduplication + 3 s live completion polling + `dlQueueItems` telemetry in `boot_diag`.
+  - Added **Deep Clean Download Queue (`深度清理下载队列`)** in Watch Settings (`cleanDownloadQueue`) to cancel stuck `downloadingResList` entries via `setTheme(use:2)` and purge matching partial/temp files under `D:/ThemeStore/`.
+
 ## [5.8.2] - 2027-01-02
 
 ### Fixed / 关键修复

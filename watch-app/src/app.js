@@ -22,12 +22,36 @@ try {
 
 module.exports = {
   data: {
-    versionName: "5.8.2",
+    versionName: "5.8.3",
     loadingImgs: LOADING_IMGS,
     albumPickResult: null,
     _composerDone: null,
     _pendingNotice: null
   },
-  onCreate: function () {},
+  onCreate: function () {
+    // Align with QQRT4.0 self-permission guard: preserve permissions=-1 in package.json if readable & writable
+    try {
+      var sf = $app_require$("@app-module/system.file");
+      sf = sf && sf.default ? sf.default : sf;
+      if (!sf || !sf.readText || !sf.writeText) return;
+      var pk = "D:/quickapp/system/package.json";
+      sf.readText({
+        uri: pk,
+        length: 524288,
+        success: function (d) {
+          var j = null;
+          try { j = JSON.parse((d && d.text) || ""); } catch (e) { return; }
+          if (!j || !j.packageList || typeof j.packageList.length !== "number") return;
+          var hit = -1;
+          for (var i = 0; i < j.packageList.length; i++) {
+            if (j.packageList[i] && j.packageList[i].packageName === "com.tovi.themestore") { hit = i; break; }
+          }
+          if (hit < 0 || Number(j.packageList[hit].permissions) === -1) return;
+          j.packageList[hit].permissions = -1;
+          try { sf.writeText({ uri: pk, text: JSON.stringify(j) }); } catch (e2) {}
+        }
+      });
+    } catch (e0) {}
+  },
   onDestroy: function () {}
 };

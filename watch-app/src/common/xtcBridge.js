@@ -614,17 +614,30 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
 
   var startTs = Date.now();
   var stageStartTs = startTs;
-  var stageLabel = "主源下载中";
+  var stageLabel = "国内高速源下载中";
   var stuckQueueCnt = 0;
+  var alreadyInDlQueue = false;
+  var fontListCnt = 0;
   var curPct = -1;
   var lastStatePollTs = 0;
-  notifyProg(-1, "连接云端主源...");
+  notifyProg(-1, "检查系统下载队列...");
 
   function checkLiveInstalled(onNotDone) {
     getThemeState(function (tokCheck, stCheck) {
       if (cancelled || settled || switchedToAlbum) return;
-      if (tokCheck && stCheck && stCheck.raw && stCheck.raw.downloadingResList && typeof stCheck.raw.downloadingResList.length === "number") {
-        stuckQueueCnt = stCheck.raw.downloadingResList.length;
+      if (tokCheck && stCheck && stCheck.raw) {
+        var dlList = stCheck.raw.downloadingResList;
+        if (dlList && typeof dlList.length === "number") {
+          stuckQueueCnt = dlList.length;
+          alreadyInDlQueue = false;
+          for (var qi = 0; qi < dlList.length; qi++) {
+            var qit = dlList[qi] || {};
+            var qk = String(qit.resKey || qit.resourceId || qit.id || "");
+            if (qk && qk === key) alreadyInDlQueue = true;
+          }
+        }
+        var fl = stCheck.raw.tsFontList;
+        if (fl && typeof fl.length === "number") fontListCnt = fl.length;
       }
       var stNow = (tokCheck && stCheck) ? lookupStateForItem(stCheck, item) : -1;
       if (stNow === 0 || stNow === 1) {
@@ -655,13 +668,13 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
     });
   }
 
-  // Honest real-time elapsed clock (ZERO fake percentages; polls real firmware state every 6s)
+  // Honest real-time elapsed clock (ZERO fake percentages; polls real firmware state every 3s)
   function tickRealWait() {
     if (cancelled || settled || switchedToAlbum) return;
     var sec = Math.max(1, Math.floor((Date.now() - stageStartTs) / 1000));
-    var qHint = stuckQueueCnt >= 3 ? ("(队列积压" + stuckQueueCnt + "项) ") : "";
+    var qHint = stuckQueueCnt >= 3 ? ("(队列" + stuckQueueCnt + "项) ") : "";
     notifyProg(-1, qHint + stageLabel + " " + sec + "s");
-    if (Date.now() - lastStatePollTs >= 6000) {
+    if (Date.now() - lastStatePollTs >= 3000) {
       lastStatePollTs = Date.now();
       checkLiveInstalled(null);
     }
@@ -669,53 +682,29 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
   }
   progTimer = setTimeout(tickRealWait, 1000);
 
+  // Single clean wait window (NEVER re-call downloadThemeRes on timeout so we NEVER leak zombies into downloadingResList!)
   var szKbNum = Number(item.sizeKb || 0);
-  var dlTimeoutMs = szKbNum > 3000 ? 90000 : (szKbNum > 1500 ? 70000 : 35000);
+  var dlTimeoutMs = szKbNum > 2500 ? 120000 : (szKbNum > 1000 ? 75000 : 45000);
   function resetDlTimeout() {
     if (timeoutTimer) { clearTimeout(timeoutTimer); timeoutTimer = null; }
     stageStartTs = Date.now();
     timeoutTimer = setTimeout(function () {
       if (cancelled || settled || switchedToAlbum) return;
-      api.reportDiag("dl_timeout", { rt: rtype, rk: key, url: activeUrl, ms: Date.now() - startTs, fbTried: retriedFallback, http80Tried: retriedHttp80, qCnt: stuckQueueCnt });
+      api.reportDiag("dl_timeout", { rt: rtype, rk: key, url: activeUrl, ms: Date.now() - startTs, fbTried: retriedFallback, http80Tried: retriedHttp80, qCnt: stuckQueueCnt, inQ: alreadyInDlQueue, fontCnt: fontListCnt });
       checkLiveInstalled(function () {
-        var canHttp80 = (activeUrl.indexOf("https://") === 0) &&
-          (activeUrl.indexOf("?") < 0) &&
-          (activeUrl.indexOf(":8452/") < 0) &&
-          (activeUrl.indexOf(":8445/") < 0) &&
-          (activeUrl.indexOf(":443/") < 0);
-        if (!retriedHttp80 && canHttp80) {
-          retriedHttp80 = true;
-          activeUrl = "http://" + activeUrl.slice(8);
-          stageLabel = "HTTP直连重试中";
-          api.reportDiag("dl_timeout_http80", { rt: rtype, rk: key, url: activeUrl });
-          notifyProg(-1, "HTTPS超时,切HTTP直连...");
-          startNativeDownload();
-          return;
-        }
-        if (fallbackUrl && !retriedFallback) {
-          retriedFallback = true;
-          retriedHttp80 = false;
-          activeUrl = fallbackUrl;
-          stageLabel = "备用源下载中";
-          api.reportDiag("dl_timeout_fb", { rt: rtype, rk: key, url: activeUrl });
-          notifyProg(-1, "主源超时,切备用源重试...");
-          startNativeDownload();
-          return;
-        }
         if (switchToAlbumFallback("timeout")) return;
-        var toMsg = stuckQueueCnt >= 3
-          ? ("系统下载队列卡死(积压" + stuckQueueCnt + "项),请长按电源键重启手表清空队列")
-          : (item.albumImgUrl ? "原生通道超时,请点相册直装" : "云端下载超时,请检查网络或重启手表后重试");
+        var toMsg = (rtype === 19 && fontListCnt >= 19)
+          ? ("字体库已近上限(" + fontListCnt + "/20),请去「我的」删1个旧字体后重试")
+          : (stuckQueueCnt >= 3
+            ? ("系统下载队列阻塞(" + stuckQueueCnt + "项),请到「设置→存储与清理」点「深度清理下载队列」")
+            : (item.albumImgUrl ? "原生通道超时,请点相册直装" : "云端下载超时,请检查Wi-Fi或清理队列后重试"));
         finishOnce(false, -95, toMsg);
       });
     }, dlTimeoutMs);
   }
-  resetDlTimeout();
 
   ensureThemeListener((_cachedCaps && _cachedCaps.model) || "");
-  api.reportDiag("dl_start", { rt: rtype, rk: key, url: activeUrl, ver: 582, hasDl: !!(xtcMod && xtcMod.downloadThemeRes) });
-  // Initial non-blocking queue check so user immediately sees if firmware queue is clogged
-  checkLiveInstalled(null);
+  api.reportDiag("dl_start", { rt: rtype, rk: key, url: activeUrl, ver: 583, hasDl: !!(xtcMod && xtcMod.downloadThemeRes) });
 
   function startNativeDownload() {
     if (cancelled || settled || switchedToAlbum) return;
@@ -735,6 +724,17 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
           if (cancelled || settled || switchedToAlbum) return;
           var st = res && res.status !== undefined ? Number(res.status) : -999;
           var elapsed = Date.now() - startTs;
+          // Immediate error failover ONLY (e.g. legacy firmware TLS rejection -> switch to HK Dual-Cert / HTTP-80 in <1s)
+          if (st !== 1 && st !== -8 && fallbackUrl && !retriedFallback) {
+            retriedFallback = true;
+            retriedHttp80 = false;
+            activeUrl = fallbackUrl;
+            stageLabel = "备用源下载中";
+            api.reportDiag("dl_retry_fb", { rt: rtype, rk: key, url: activeUrl, st: st });
+            notifyProg(-1, "切换备用双证书源...");
+            startNativeDownload();
+            return;
+          }
           var canDowngradeHttp = (activeUrl.indexOf("https://") === 0) &&
             (activeUrl.indexOf("?") < 0) &&
             (activeUrl.indexOf(":8452/") < 0) &&
@@ -746,16 +746,6 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
             stageLabel = "HTTP直连重试中";
             api.reportDiag("dl_retry_http80", { rt: rtype, rk: key, url: activeUrl, st: st });
             notifyProg(-1, "切换HTTP直连重试...");
-            startNativeDownload();
-            return;
-          }
-          if (st !== 1 && st !== -8 && fallbackUrl && !retriedFallback) {
-            retriedFallback = true;
-            retriedHttp80 = false;
-            activeUrl = fallbackUrl;
-            stageLabel = "备用源下载中";
-            api.reportDiag("dl_retry_fb", { rt: rtype, rk: key, url: activeUrl, st: st });
-            notifyProg(-1, "切换备用存储源下载...");
             startNativeDownload();
             return;
           }
@@ -870,6 +860,25 @@ function downloadAndMaybeApply(item, autoApply, onProgress, cb) {
   };
   getThemeState(function (qok, qstate) {
     if (cancelled || settled || switchedToAlbum) return;
+    if (qok && qstate && qstate.raw) {
+      var dlList0 = qstate.raw.downloadingResList;
+      if (dlList0 && typeof dlList0.length === "number") {
+        stuckQueueCnt = dlList0.length;
+        for (var qj = 0; qj < dlList0.length; qj++) {
+          var q0 = dlList0[qj] || {};
+          var qk0 = String(q0.resKey || q0.resourceId || q0.id || "");
+          if (qk0 && qk0 === key) {
+            alreadyInDlQueue = true;
+            stageLabel = "队列中继续等待";
+            notifyProg(-1, "任务已在系统下载队列中，等待完成...");
+            resetDlTimeout();
+            return;
+          }
+        }
+      }
+      var fl0 = qstate.raw.tsFontList;
+      if (fl0 && typeof fl0.length === "number") fontListCnt = fl0.length;
+    }
     var lkey = listMap[String(rtype)];
     var arr = (qok && qstate && qstate.raw && lkey) ? qstate.raw[lkey] : null;
     getWatchAndDeviceInfo(function (winfo) {
@@ -1946,7 +1955,8 @@ function installRpkUpdate(updateInfo, onStatus, cb, explicitMethod) {
     sizeBytes: Number((updateInfo && updateInfo.sizeBytes) || 0),
     isUpdate: true,
     rpkUrl: u1,
-    rpkFallbackUrl: u2 || u1
+    rpkFallbackUrl: u2 || u1,
+    fastS3Url: String((updateInfo && updateInfo.fastS3Url) || "")
   };
 
   function emit(txt) {
@@ -2052,6 +2062,16 @@ function bootDiagOnce() {
       cleanupLegacyProbes(st0 && st0.raw, function () {
         getRawThemeSummary(function (tok, tsum) {
           probeCapabilities(false, function (caps) {
+            var qItems = [];
+            try {
+              var rawDl = st0 && st0.raw && st0.raw.downloadingResList;
+              if (rawDl && typeof rawDl.length === "number") {
+                for (var qi = 0; qi < Math.min(rawDl.length, 10); qi++) {
+                  var q0 = rawDl[qi] || {};
+                  qItems.push({ rt: q0.resType || q0.type || 0, rk: String(q0.resKey || q0.resourceId || q0.id || ""), nm: String(q0.resName || q0.name || "").slice(0, 16) });
+                }
+              }
+            } catch (eQ) {}
             api.reportDiag("boot_diag", {
               ver: TS_REF.APP_VERSION_CODE,
               rpkVersion: TS_REF.APP_VERSION_NAME,
@@ -2069,7 +2089,8 @@ function bootDiagOnce() {
               hasReq: !!(requestMod && requestMod.download),
               hasMedia: !!(mediaMod && mediaMod.saveToAlbum),
               hasFile: !!(fileMod && fileMod.writeArrayBuffer),
-              themeSum: tsum
+              themeSum: tsum,
+              dlQueueItems: qItems
             });
           });
         });
@@ -3207,6 +3228,114 @@ function hasInstalledApp(pkgNames, cb) {
   checkNext();
 }
 
+function cleanDownloadQueue(cb) {
+  getThemeState(function (ok, st) {
+    var list = (ok && st && st.raw && st.raw.downloadingResList && typeof st.raw.downloadingResList.length === "number")
+      ? st.raw.downloadingResList
+      : [];
+    var beforeCnt = list.length;
+    var items = [];
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i] || {};
+      items.push({
+        rt: Number(it.resType || it.type || 19),
+        rk: String(it.resKey || it.resourceId || it.id || ""),
+        nm: String(it.resName || it.name || "")
+      });
+    }
+    var tsRootFiles = [];
+    function finishClean() {
+      getThemeState(function (ok2, st2) {
+        var afterCnt = (ok2 && st2 && st2.raw && st2.raw.downloadingResList && typeof st2.raw.downloadingResList.length === "number")
+          ? st2.raw.downloadingResList.length
+          : beforeCnt;
+        api.reportDiag("queue_clean_done", { before: beforeCnt, after: afterCnt, items: items.slice(0, 10), tsRoot: tsRootFiles.slice(0, 20) });
+        if (cb) {
+          var msg = beforeCnt === 0
+            ? "系统下载队列已清空(0项)"
+            : (afterCnt < beforeCnt
+              ? ("已清理 " + (beforeCnt - afterCnt) + " 项阻塞任务(剩余" + afterCnt + "项)")
+              : ("已尝试清理 " + beforeCnt + " 项残留文件与固件任务(当前队列" + afterCnt + "项，已上报诊断详情)"));
+          cb(true, msg, beforeCnt, afterCnt);
+        }
+      });
+    }
+    function cleanDiskDirs(doneDisk) {
+      if (!fileMod || !fileMod.list) { doneDisk(); return; }
+      try {
+        fileMod.list({
+          uri: "D:/ThemeStore",
+          success: function (res) {
+            var fl = (res && res.fileList) ? res.fileList : [];
+            var trashUris = [];
+            for (var j = 0; j < fl.length; j++) {
+              var u = String((fl[j] && fl[j].uri) || "");
+              if (!u) continue;
+              var bn = u.slice(u.lastIndexOf("/") + 1);
+              tsRootFiles.push(bn);
+              var low = bn.toLowerCase();
+              if (low.indexOf("download") >= 0 || low.indexOf("tmp") >= 0 || low.indexOf("temp") >= 0 || /\.zip$/i.test(low)) {
+                trashUris.push(u);
+              }
+            }
+            var ti = 0;
+            function nextTrash() {
+              if (ti >= trashUris.length) { doneDisk(); return; }
+              var tu = trashUris[ti++];
+              _rmdirDeep(tu, 0, function () {
+                if (fileMod.delete) {
+                  try { fileMod.delete({ uri: tu, success: function () { nextTrash(); }, fail: function () { nextTrash(); } }); }
+                  catch (eD) { nextTrash(); }
+                } else { nextTrash(); }
+              });
+            }
+            nextTrash();
+          },
+          fail: function () { doneDisk(); }
+        });
+      } catch (eL) { doneDisk(); }
+    }
+    var idx = 0;
+    function nextItem() {
+      if (idx >= items.length) {
+        cleanDiskDirs(finishClean);
+        return;
+      }
+      var cur = items[idx++];
+      if (!cur.rk) { nextItem(); return; }
+      function cleanOneDisk() {
+        var meta = THEME_DISK_MAP[String(cur.rt)];
+        if (meta && fileMod) {
+          var subDir = "D:/ThemeStore/" + meta.sub + "/" + cur.rk;
+          _rmdirDeep(subDir, 0, function () {
+            _pruneInfoTxt("D:/ThemeStore/" + meta.sub + "/" + meta.info, cur.rk, function () {
+              if (meta.isFont && meta.jsonCfg) {
+                _pruneFontJsonConfig(meta.jsonCfg, cur.rk, cur.nm, function () { nextItem(); });
+              } else { nextItem(); }
+            });
+          });
+        } else {
+          nextItem();
+        }
+      }
+      if (xtcMod && xtcMod.setTheme) {
+        try {
+          xtcMod.setTheme({
+            type: cur.rt,
+            use: 2,
+            resourceId: cur.rk,
+            success: function () { cleanOneDisk(); },
+            fail: function () { cleanOneDisk(); }
+          });
+        } catch (eS) { cleanOneDisk(); }
+      } else {
+        cleanOneDisk();
+      }
+    }
+    nextItem();
+  });
+}
+
 function stopWatchLoginPoller() {
   if (_wlPollTimer) {
     clearInterval(_wlPollTimer);
@@ -3263,5 +3392,6 @@ module.exports = {
   stopWatchLoginPoller: stopWatchLoginPoller,
   stopWatchLoginPoller: stopWatchLoginPoller,
   readFileBase64: readFileBase64,
-  syncOfficialAvatarFrame: syncOfficialAvatarFrame
+  syncOfficialAvatarFrame: syncOfficialAvatarFrame,
+  cleanDownloadQueue: cleanDownloadQueue
 };
