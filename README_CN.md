@@ -16,12 +16,13 @@
 [![Total Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fplay.tovistudio.top%2Fapi%2Fv1%2Fpublic-stats%2Fbadge%2Fdownloads)](https://play.tovistudio.top/v2#/ranks)
 
 ### 快捷入口与可独立核验数据（零个人隐私泄露）
-- **官方网站**：[https://play.tovistudio.top](https://play.tovistudio.top)（首页与登录页自动跟随浏览器系统语言切换 简体中文 / 繁體中文 / English / 日本語 / 한국어）
+- **官方网站（默认 V2 · 全服 12 语种）**：[https://play.tovistudio.top](https://play.tovistudio.top)（自动跟随浏览器系统语言切换 12 种语言，支持在设置中一键无损切回经典旧版 V1）
+- **实时生态快照（`2027-01-02`，详见 [`/api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats)）**：**108 台注册手表**（含 3 台维护者内部 QA 测试机） · **339 个已发布作品**（67 款 RPK 应用 / 155 个主题与字体 / 117 个 DIY 表盘） · **1,553+ 次累计下载** · **267 条社区评论** · **65 台真机上报 1,343 条诊断记录覆盖 10+ 硬件机型**
 - **真机实测与兼容报告（10+ 机型 / 267 条实测）**：[docs/DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBILITY.md)
-- **历史构建溯源与 SHA-256 清单（87 次迭代 / 立项首个文件与 `v1.0.0` 归档）**：[docs/BUILD_PROVENANCE.md](docs/BUILD_PROVENANCE.md)
-- **实时公开脱敏统计 JSON**：[`GET /api/v1/public-stats`](https://play.tovistudio.top/api/v1/public-stats)（仅输出聚合总量、匿名机型硬件分布比例及最新版 `.rpk` SHA-256，绝不含任何用户标识、邮箱、昵称或 IP；**诚实说明：当前总注册手表账号中包含 3 个维护者内部测试账号**）
-- **直接浏览真实线上社区作品**：[RPK 应用频道](https://play.tovistudio.top/v2#/apps) · [主题与字体频道](https://play.tovistudio.top/v2#/themes) · [实时热度榜](https://play.tovistudio.top/v2#/ranks)
-- **直接下载手表端安装包（`.rpk`）**：前往 **[GitHub Releases 下载页](https://github.com/Yonyuan123/Tovi-Play/releases)** 获取最新及近期历史版本安装包，其 `SHA-256` 与官网 `/rpk/latest.rpk` 完全一致。
+- **历史构建溯源与 SHA-256 清单（89 次迭代 / 立项首个文件与 `v1.0.0`–`v5.8.2` 归档）**：[docs/BUILD_PROVENANCE.md](docs/BUILD_PROVENANCE.md)
+- **核心源码直达（零依赖 CLI 与静态安全分析）**：[`tools/build_rpk.cjs`](tools/build_rpk.cjs) · [`tools/check_rpk.cjs`](tools/check_rpk.cjs) · [`tools/test_perf_guard.cjs`](tools/test_perf_guard.cjs) · [`server/rpk_engine.py`](server/rpk_engine.py) · [`server/validator.py`](server/validator.py) · [`server/sfon_compiler.py`](server/sfon_compiler.py)
+- **直接浏览真实线上社区作品**：[RPK 应用频道](https://play.tovistudio.top/#/apps) · [主题与字体频道](https://play.tovistudio.top/#/themes) · [实时热度榜](https://play.tovistudio.top/#/ranks)
+- **直接下载手表端安装包（`.rpk`）**：前往 **[GitHub Releases 下载页](https://github.com/Yonyuan123/Tovi-Play/releases)** 获取最新 `v5.8.2` 及全部 20 个里程碑版本安装包，其 `SHA-256` 与官网 `/rpk/latest.rpk` 完全一致。
 
 > **开源历史说明**：本项目于 **2026 年 12 月 10 日**正式立项（`v1.0.0`），闭源迭代至 `v5.7.8`（近期 `v5.7.5`～`v5.7.9` 安装包已归档至 Releases），于 **2026 年 12 月 31 日**（`v5.7.9`）正式以 **GNU AGPL-3.0** 协议公开开源；后续所有功能开发、缺陷修复与路线图推进均在 GitHub 持续增量提交并接受 CI 自动验证。
 
