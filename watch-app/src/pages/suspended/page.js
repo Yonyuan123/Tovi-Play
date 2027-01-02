@@ -54,7 +54,7 @@ module.exports = function (toviRequire) {
                   classList: ["warnCard"],
                   children: [
                     { type: "text", attr: { value: "安全锁已写入本机（离线持续生效 · 不可关闭），同步绑定设备识别码与手表令牌，禁止更换账号或设备绕过。" }, classList: ["warnTxt"] },
-                    { type: "text", attr: { value: "仅在收到官方签名解封指令后方可恢复。如需导出数据或提交正式申诉，请前往官网 play.example.com。" }, classList: ["tipTxt"] }
+                    { type: "text", attr: { value: "仅在收到官方签名解封指令后方可恢复。如需导出数据或提交正式申诉，请前往官网 play.tovistudio.top。" }, classList: ["tipTxt"] }
                   ]
                 }
               ]
@@ -148,6 +148,12 @@ module.exports = function (toviRequire) {
       onShow: function () {
         bridge.setSwipeBack(false);
         this.hydrateAndRender();
+      },
+      onHide: function () {
+        if (this._cdTimer) {
+          try { clearInterval(this._cdTimer); } catch (e) {}
+          this._cdTimer = null;
+        }
       },
       onDestroy: function () {
         if (this._cdTimer) {

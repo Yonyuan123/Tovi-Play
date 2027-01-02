@@ -145,6 +145,7 @@ function inflateRaw(src, expectedSize) {
       if (pos + 4 > srcLen) throw new Error("bad stored block");
       var slen = src[pos] | (src[pos + 1] << 8);
       pos += 4;
+      if (pos + slen > srcLen) throw new Error("truncated stored block");
       ensureCap(slen);
       for (var s = 0; s < slen; s++) {
         out[outPos++] = src[pos++];
@@ -204,6 +205,7 @@ function inflateRaw(src, expectedSize) {
           var dist = DIST_BASE[dIdx] + readBits(DIST_EXTRA[dIdx]);
           ensureCap(length);
           var from = outPos - dist;
+          if (from < 0) throw new Error("bad lz77 back-reference");
           for (var k = 0; k < length; k++) {
             out[outPos++] = out[from + k];
           }

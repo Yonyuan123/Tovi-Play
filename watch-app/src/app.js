@@ -22,7 +22,7 @@ try {
 
 module.exports = {
   data: {
-    versionName: "5.8.4",
+    versionName: "5.8.5",
     loadingImgs: LOADING_IMGS,
     albumPickResult: null,
     _composerDone: null,
@@ -53,5 +53,13 @@ module.exports = {
       });
     } catch (e0) {}
   },
-  onDestroy: function () {}
+  onDestroy: function () {
+    try {
+      var xtcOut = $app_require$("@app-module/system.xtc");
+      xtcOut = xtcOut && xtcOut.default ? xtcOut.default : xtcOut;
+      if (xtcOut && xtcOut.setAliveWhenScreenOff) {
+        xtcOut.setAliveWhenScreenOff({ aliveWhenScreenOff: false, isAlive: false, success: function () {}, fail: function () {} });
+      }
+    } catch (eOut) {}
+  }
 };

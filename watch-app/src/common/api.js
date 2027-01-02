@@ -12,12 +12,52 @@ var reqMod = nativeMod("system.request");
 var routerMod = nativeMod("system.router");
 var storageMod = nativeMod("system.storage");
 var fileMod = nativeMod("system.file");
+var netMod = nativeMod("system.network");
 var cache = toviRequire("cache");
 var TS = toviRequire("themeStyles");
 var perf = toviRequire("perfGuard");
 
+// Official-XTC-style lightweight offline fast-fail cache (avoids burning LTE/Wi-Fi retries when offline)
+var _netOffline = false;
+var _netLastCheckTs = 0;
+function checkOnlineFast(cb) {
+  if (!netMod || !netMod.getType) { cb(true); return; }
+  var nowTs = Date.now();
+  if (_netLastCheckTs > 0 && (nowTs - _netLastCheckTs) < 8000) {
+    cb(!_netOffline);
+    return;
+  }
+  _netLastCheckTs = nowTs;
+  var settledN = false;
+  var guardN = setTimeout(function () {
+    if (settledN) return;
+    settledN = true;
+    cb(true);
+  }, 400);
+  try {
+    netMod.getType({
+      success: function (res) {
+        if (settledN) return;
+        settledN = true;
+        clearTimeout(guardN);
+        var tp = String((res && res.type) || "").toLowerCase();
+        _netOffline = (tp === "none" || tp === "offline");
+        cb(!_netOffline);
+      },
+      fail: function () {
+        if (settledN) return;
+        settledN = true;
+        clearTimeout(guardN);
+        cb(true);
+      }
+    });
+  } catch (eN) {
+    if (!settledN) { settledN = true; clearTimeout(guardN); cb(true); }
+  }
+}
+
 // ==================== Tamper-Evident Offline Suspension Lock (Pure-ES5 HMAC-SHA256) ====================
-var _SUS_HMAC_KEY = "REPLACE_WITH_YOUR_32_HEX_HMAC_SECRET";
+var _SUS_HMAC_KEY = "TVP_SANCTION_HMAC_V3_7D2B9A4C6E10F835B41E9C2A73F60D84";
 var _SUS_STORAGE_KEY = "tovi_sus_lock_v2";
 var _SUS_SHADOW_FILE = "internal://files/.tovi_sec_lock";
 var _memSusLock = null;
@@ -268,6 +308,10 @@ function hydrateSuspensionLock(cb) {
     done(true, cur);
     return;
   }
+  if (_susHydrated) {
+    done(false, null);
+    return;
+  }
   var sVal = null;
   var fVal = null;
   var finished = 0;
@@ -418,6 +462,11 @@ function fetchJson(path, opts, cb) {
     cb(false, { ok: false, accountSuspended: true, suspension: lockedRec }, "ACCOUNT_SUSPENDED");
     return;
   }
+  checkOnlineFast(function (isOnline) {
+    if (!isOnline) {
+      cb(false, null, "NET offline");
+      return;
+    }
   cache.getApiBase(function (base) {
     if (!fetchMod || !fetchMod.fetch) {
       cb(false, null, "no system.fetch");
@@ -458,17 +507,18 @@ function fetchJson(path, opts, cb) {
           }
         }
         var baseTimeout = Math.max(6000, Number(opts.timeoutMs || 25000));
+        var isIdempotent = (method === "GET" || method === "HEAD");
         function runAttempt(useBase, canRetry) {
           var targetUrl = (opts.fullUrl ? String(opts.fullUrl) : (useBase + path));
           var doRealFetch = function (releaseSlot) {
           var settled = false;
-          // Tight 6s failover on primary attempt (both GET and non-upload POST) so blocked :8452 never stalls boot 50s!
-          var tMs = (canRetry && !opts.timeoutMs) ? Math.min(baseTimeout, 6000) : baseTimeout;
+          // Tight 6s failover on idempotent GET/HEAD primary attempt; NEVER double-fire non-idempotent POST on timeout!
+          var tMs = (canRetry && isIdempotent && !opts.timeoutMs) ? Math.min(baseTimeout, 6000) : baseTimeout;
           var wd = setTimeout(function () {
             if (settled) return;
             settled = true;
             if (releaseSlot) releaseSlot();
-            if (canRetry && altBase) {
+            if (canRetry && isIdempotent && altBase) {
               if (useBase === cache.DEFAULT_API_BASE && cache.markPrimaryDegraded) cache.markPrimaryDegraded();
               runAttempt(altBase, false);
               return;
@@ -506,19 +556,21 @@ function fetchJson(path, opts, cb) {
                 } else if (raw && typeof raw === "object") {
                   parsed = raw;
                 }
-                if (code >= 200 && code < 300 && parsed) {
-                  if (parsed.relayHint && cache.applyServerRelayHint) {
-                    cache.applyServerRelayHint(parsed.relayHint);
-                  }
-                  if (!opts._allowWhenSuspended && _inspectSuspensionPayload(parsed)) {
-                    doneFetch(false, parsed, "ACCOUNT_SUSPENDED", false);
-                    return;
-                  }
+                if (code >= 200 && code < 300) {
                   if (parsed === null && typeof raw === "string" && raw.length > 0) {
                     doneFetch(false, null, "BAD_JSON", true);
                     return;
                   }
-                  doneFetch(true, parsed, "", false);
+                  if (parsed) {
+                    if (parsed.relayHint && cache.applyServerRelayHint) {
+                      cache.applyServerRelayHint(parsed.relayHint);
+                    }
+                    if (!opts._allowWhenSuspended && _inspectSuspensionPayload(parsed)) {
+                      doneFetch(false, parsed, "ACCOUNT_SUSPENDED", false);
+                      return;
+                    }
+                  }
+                  doneFetch(true, parsed || {}, "", false);
                 } else {
                   if (parsed && _inspectSuspensionPayload(parsed)) {
                     doneFetch(false, parsed, "ACCOUNT_SUSPENDED", false);
@@ -562,6 +614,7 @@ function fetchJson(path, opts, cb) {
         });
       });
     });
+  });
   });
 }
 
@@ -863,12 +916,17 @@ function getCompatGuide(cb) {
 }
 
 function reportDiag(tag, obj) {
-  if (!fetchMod || !fetchMod.fetch) return;
+  if (!fetchMod || !fetchMod.fetch || _netOffline) return;
+  var tagStr = String(tag || "log").slice(0, 48);
+  // Power hygiene: drop non-essential telemetry in low-power mode to avoid unnecessary radio wakeups
+  if (perf && perf.isLowPower && perf.isLowPower()) {
+    var critical = (tagStr === "boot_diag" || tagStr === "dl_ok" || tagStr === "dl_fail" || tagStr === "dl_timeout" || tagStr === "app_update_install");
+    if (!critical) return;
+  }
   try {
     cache.getApiBase(function (base) {
       cache.getPref("tovi_watch_token", "", function (tok) {
         try {
-          var tagStr = String(tag || "log").slice(0, 48);
           var bodyObj = {
             t: tagStr,
             d: obj && typeof obj === "object" ? obj : { msg: String(obj || "") },
@@ -1196,6 +1254,14 @@ function getMyBetaWorks(cb) {
   fetchJson("/api/v1/beta/mine", {}, cb);
 }
 
+function getToviChatSsoTicket(cb) {
+  fetchJson("/api/v1/watch/sso-ticket", { method: "POST", body: { targetApp: "tovi-chat" } }, cb);
+}
+
+function getToviChatMeta(cb) {
+  fetchJson("/api/v1/ecosystem/tovi-chat", {}, cb);
+}
+
 module.exports = {
   fetchJson: fetchJson,
   getCatalog: getCatalog,
@@ -1286,5 +1352,6 @@ module.exports = {
   requestVerifiedUnlock: requestVerifiedUnlock,
   enforceSuspendedScreen: enforceSuspendedScreen,
   _hmacSha256Hex: _hmacSha256Hex,
-  fetchJson: fetchJson
+  getToviChatSsoTicket: getToviChatSsoTicket,
+  getToviChatMeta: getToviChatMeta
 };

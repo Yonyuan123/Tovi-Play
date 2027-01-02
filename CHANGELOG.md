@@ -3,6 +3,19 @@
 All notable changes to **Tovi Play** are documented in this file.
 本文档记录 **Tovi Play** 的全部重要版本演进与修复历史。
 
+## [5.8.5] - 2027-01-02
+
+### Performance, Power Optimization, Bug Fixes & Tovi Chat Prep / 极速下载、官方级省电、核心 Bug 修复与 Tovi Chat 准备
+- **4x–15x Faster Port-443 S3 Watch Download Pipeline (`server/app.py`, `watch-app/src/common/xtcBridge.js`) / 华东标准 443 端口高速下载链路**:
+  - Promoted compact port-443 S3 Presigned V2 URLs (`145 B < 255 B`, `TLSv1.2 RSA`, benchmarked at **`442.7 KB/s` / `7.72 s`** on a 16 KB RTOS window vs `30.40 s` / `112 KB/s` cross-border) to primary for `/z/` theme/font/dial downloads, with automatic per-session legacy-firmware fallback memory (`_s3NativeRejected`) back to query-free port-443 origin.
+- **Official-XTC-Benchmarked Battery & Power Architecture (`perfGuard.js`, `xtcBridge.js`, `api.js`, `themeStyles.js`, `app.js`, 6 pages) / 对照官方 XTC 包深度省电优化**:
+  - Audited 14 official XTC packages (`com.xtc.theme`, `com.xtc.soundrecorder`, `com.xtc.moment`, `NovaManager`, `QQRT v4.0.1`): fixed leaked 4.5 s background `startWatchLoginPoller` loops in `settings`, `mine`, and `bind`, replaced with exponential backoff (`20s → 40s → 60s` passive, capped `4.5s` fast on `bind`), and paused `setInterval` on `onHide` in `watchauth`, `suspended`, and `device`.
+  - Fixed official `setAliveWhenScreenOff` parameter (`aliveWhenScreenOff: bool` matching `com.xtc.soundrecorder`), added cross-module ref-counted wake-lock (`acquireWakeLock`/`releaseWakeLock` + 180 s watchdog + `app.onDestroy` release), stopped holding JS wake-lock during native C++ `downloadThemeRes` (matching `com.xtc.theme`), added `system.battery` ≤ 20% adaptive low-power mode (auto-pausing marquee & non-critical diag), and added `system.network.getType` 8 s cached offline fast-fail.
+- **7 Core Stability & Race-Condition Bug Fixes (`detail`, `api`, `fileEngine`, `rpkInstaller`, `xtcBridge`, `miniUnzip`, `device`) / 集中修复 7 项 P0/P1 真 Bug**:
+  - Merged duplicate `onDestroy` in `detail/page.js` (which permanently leaked `perfGuard._heavyDepth` after 2 visits), fixed `downloadAndMaybeApply` `alreadyInDlQueue` 120 s hang, fixed `fileEngine.js` `checkedGet` exception wake-lock leak & `uploadEphemeral().cancel()` cleanup, fixed `api.js` unreachable `BAD_JSON` failover & non-idempotent POST 6 s retry hazard, fixed `rpkInstaller.js` Method 2 premature `invokePkg` & Method 4 fast-abort, and added `miniUnzip.js` deflate bounds checks.
+- **Tovi Chat（掌上 QQRT）Ecosystem Foundation (`server/app.py`, `api.js`, `xtcBridge.js`, `rpkInstaller.js`, `docs/TOVI_CHAT_PREP.md`) / Tovi Chat 生态准备**:
+  - Added `GET /api/v1/ecosystem/tovi-chat`, `POST /api/v1/watch/sso-ticket` (5-minute HMAC-SHA256 SSO ticket), `com.tovi.chat` uninstall protection, `bridge.launchToviChat()` dual-package launcher (`com.tovi.chat` / `com.qqbot.watch`), and full architecture blueprint in `docs/TOVI_CHAT_PREP.md`.
+
 ## [5.8.4] - 2027-01-02
 
 ### Fixed / 实机根因修复

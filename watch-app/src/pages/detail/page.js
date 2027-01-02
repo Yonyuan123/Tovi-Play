@@ -1652,9 +1652,6 @@ module.exports = function (toviRequire) {
         if (this._perf) this._perf.pause();
         perf.trimMemory(cache);
       },
-      onDestroy: function () {
-        if (this._perf) this._perf.destroy();
-      },
       syncFont: function () {
         var self = this;
         cache.getPref("tovi_font_scale", "0", function (fs) {
@@ -1669,7 +1666,9 @@ module.exports = function (toviRequire) {
         });
       },
       onDestroy: function () {
-        bridge.removeThemeListener();
+        this._destroyed = true;
+        this.busy = false;
+        if (this._perf) this._perf.destroy();
         if (this._timers && this._timers.length) {
           for (var i = 0; i < this._timers.length; i++) clearTimeout(this._timers[i]);
           this._timers = [];
@@ -1962,7 +1961,7 @@ module.exports = function (toviRequire) {
         }
         var rawList = (cm && cm.images && cm.images.length) ? cm.images : [];
         var imgs = [];
-        var apiOrigin = (cache && cache.DEFAULT_API_BASE) || "https://play.example.com";
+        var apiOrigin = (cache && cache.DEFAULT_API_BASE) || "https://play.tovistudio.top";
         for (var i = 0; i < rawList.length && imgs.length < 3; i++) {
           var u = String(rawList[i] || "").trim();
           if (!u) continue;
@@ -2194,6 +2193,7 @@ module.exports = function (toviRequire) {
           self.dlStatus = "准备下载...";
           self.syncUi();
           cache.getPref("tovi_auto_apply", "1", function (aaVal) {
+            if (!self.busy || self._destroyed) return;
             var shouldAutoApply = (String(aaVal || "1") !== "0");
             self._dlHandle = bridge.downloadAndMaybeApply(
               self.item,

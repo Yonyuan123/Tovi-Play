@@ -89,7 +89,7 @@ module.exports = function (toviRequire) {
                     { type: "text", attr: { value: function () { return "令牌: " + (this.displayToken || this.token || "..."); } }, classList: ["infoStrong"] },
                     { type: "text", attr: { value: function () { return this.bindStatusText; } }, classList: ["infoBindState"] },
                     { type: "text", attr: { value: function () { return this.profileLine || ("机型: " + (this.model || "XTC Watch")); } }, classList: ["infoSub"] },
-                    { type: "text", attr: { value: "网页访问: https://play.example.com" }, classList: ["infoUrl"] },
+                    { type: "text", attr: { value: "网页访问: https://play.tovistudio.top" }, classList: ["infoUrl"] },
                     {
                       type: "text",
                       attr: { value: "支持扫码绑定或网页输入令牌后在本页弹窗授权" },
@@ -318,44 +318,43 @@ module.exports = function (toviRequire) {
           qrUrl: "",
           qrHint: "动态码每60秒自动刷新 · 点此立即刷新",
           qrRemain: 60,
-          _qrTimer: null,
           busy: false
         };
       },
       onInit: function () {
         bridge.enableSwipeBack();
         this.loadBinding();
-        this.startQrAutoRefresh();
-        if (bridge.startWatchLoginPoller) bridge.startWatchLoginPoller(4000);
       },
       onShow: function () {
         if (!this._qrTimer) this.startQrAutoRefresh();
-        if (bridge.startWatchLoginPoller) bridge.startWatchLoginPoller(4000);
+        if (bridge.startWatchLoginPoller) bridge.startWatchLoginPoller("fast");
       },
       onHide: function () {
         if (this._qrTimer) {
           clearInterval(this._qrTimer);
           this._qrTimer = null;
         }
+        if (bridge.stopWatchLoginPoller) bridge.stopWatchLoginPoller();
       },
       onDestroy: function () {
         if (this._qrTimer) {
           clearInterval(this._qrTimer);
           this._qrTimer = null;
         }
+        if (bridge.stopWatchLoginPoller) bridge.stopWatchLoginPoller();
       },
       startQrAutoRefresh: function () {
         var self = this;
         if (self._qrTimer) clearInterval(self._qrTimer);
         self._qrTimer = setInterval(function () {
           if (self._qrFetching) return;
-          self.qrRemain = Math.max(0, self.qrRemain - 5);
+          self.qrRemain = Math.max(0, self.qrRemain - 15);
           if (self.qrRemain <= 0) {
             self.refreshQrTicket();
           } else {
             self.qrHint = "动态码约 " + self.qrRemain + " 秒后自动刷新";
           }
-        }, 5000);
+        }, 15000);
       },
       refreshQrTicket: function () {
         var self = this;
