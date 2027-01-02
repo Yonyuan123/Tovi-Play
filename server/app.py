@@ -2266,11 +2266,50 @@ async def handle_diy_lookup(request):
     return web.json_response({"ok": False, "error": "diy code not found"}, status=404)
 
 
+def _maybe_browser_s3_redirect(request, s3_key: str):
+    """For standard web browsers (GET + Mozilla UA), 302-redirect heavy binary downloads
+    directly to S3 CDN (presigned V2 URL if private, public URL if public),
+    offloading origin bandwidth 100% for smartwatch clients (xtc/XTCWatch/empty UA stay direct 200)."""
+    if request.method != "GET" or not cos_sync.s3_enabled():
+        return None
+    if request.query.get("direct") == "1":
+        return None
+    ua = str(request.headers.get("User-Agent") or "")
+    ua_low = ua.lower()
+    if "mozilla/" not in ua_low or "xtc" in ua_low or "tovi" in ua_low:
+        return None
+    key = str(s3_key or "").lstrip("/")
+    if not key:
+        return None
+    try:
+        if cos_sync.is_s3_public_ready_nonblocking() or not cos_sync.s3_is_private():
+            target_url = cos_sync.s3_public_url_for_key(key)
+        else:
+            target_url = cos_sync.sign_s3_get_url(key, expires=3600, quantize_sec=600)
+        if not target_url:
+            return None
+        return web.Response(
+            status=302,
+            headers={
+                "Location": target_url,
+                "Cache-Control": "no-store",
+                "Access-Control-Allow-Origin": "*",
+                "X-Offload-CDN": "s3-302",
+            },
+        )
+    except Exception:
+        return None
+
+
 async def handle_static_asset(request, kind):
     cat = request.match_info.get("cat", "").strip().lower()
     fn = request.match_info.get("filename", "").strip()
     if cat not in ALLOWED_CATS or not SAFE_NAME_RE.match(fn):
         return web.Response(status=404, text="not found")
+    if kind == "z":
+        redir = _maybe_browser_s3_redirect(request, f"z/{cat}/{fn}")
+        if redir is not None:
+            return redir
     target = os.path.join(STORAGE_DIR, kind, cat, fn)
     if not os.path.isfile(target) and cos_enabled():
         try:
@@ -6265,6 +6304,10 @@ async def handle_rpk_download(request):
     target = _resolve_latest_rpk_path() if fn in ("latest.rpk", "tovi_play_latest.rpk") else os.path.join(RPK_DIR, fn)
     if not os.path.isfile(target):
         return web.Response(status=404, text="rpk not found")
+    s3_fn = os.path.basename(target) if fn in ("latest.rpk", "tovi_play_latest.rpk") else fn
+    redir = _maybe_browser_s3_redirect(request, f"rpk/{s3_fn}")
+    if redir is not None:
+        return redir
     resp = web.FileResponse(target)
     resp.headers["Content-Type"] = "application/octet-stream"
     resp.headers["Content-Disposition"] = f'attachment; filename="{fn}"'

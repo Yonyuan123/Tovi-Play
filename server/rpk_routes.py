@@ -1919,6 +1919,28 @@ def register_rpk_routes(app, deps):
         top_seg = sub.split("/", 1)[0]
         if top_seg not in ("icons", "previews", "pkgs"):
             return web.Response(status=404, text="not found")
+        if top_seg == "pkgs" and request.method == "GET" and cos_sync.s3_enabled() and request.query.get("direct") != "1":
+            ua_low = str(request.headers.get("User-Agent") or "").lower()
+            if "mozilla/" in ua_low and "xtc" not in ua_low and "tovi" not in ua_low:
+                try:
+                    s3_key = f"rpk_apps/{sub[len('pkgs/'):]}"
+                    turl = (
+                        cos_sync.s3_public_url_for_key(s3_key)
+                        if (cos_sync.is_s3_public_ready_nonblocking() or not cos_sync.s3_is_private())
+                        else cos_sync.sign_s3_get_url(s3_key, expires=3600, quantize_sec=600)
+                    )
+                    if turl:
+                        return web.Response(
+                            status=302,
+                            headers={
+                                "Location": turl,
+                                "Cache-Control": "no-store",
+                                "Access-Control-Allow-Origin": "*",
+                                "X-Offload-CDN": "s3-302",
+                            },
+                        )
+                except Exception:
+                    pass
         root = os.path.realpath(os.path.join(_sd(), "rpk_store"))
         target = os.path.realpath(os.path.join(root, *sub.split("/")))
         if not target.startswith(root + os.sep):
